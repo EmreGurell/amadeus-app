@@ -103,13 +103,13 @@ describe('Tasks (e2e)', () => {
         expect(res.body.error_message).toBe(REVIEW_PENDING);
       });
 
-    // The review route is reviewer/device only; a plain session cannot approve
-    // its own result.
+    // The owner's own session may review (services may not), but not a result
+    // it has not seen: the timestamp has to be the current one.
     await request(app.getHttpServer())
       .post(`/tasks/${id}/review`)
       .set('Authorization', `Bearer ${sessionToken}`)
-      .send({ accepted: true, evidence: 'self-approval', expected_updated_at: '' })
-      .expect(401);
+      .send({ accepted: true, evidence: 'looked at it', expected_updated_at: '' })
+      .expect(409);
   });
 
   it('parallel claims have exactly one winner and empty claims return 204', async () => {

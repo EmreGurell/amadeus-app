@@ -30,7 +30,7 @@ const palette = {
   pickerChip: '#2c2c2d',
   panelBorder: '#2a2a2b',
   textDim: '#8c8c90',
-  success: '#7fd9c4',
+  success: '#f0f0f1',
   error: '#ff5c5c',
   warning: '#c9973f',
   errorSoft: '#ff8585',

@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -57,7 +58,7 @@ func TestGatewayStopsWhenTheSecretTransferCannotBeRead(t *testing.T) {
 	cmd := exec.Command(bin, "-addr", freeAddr(t), "-cli-auto-update=false", "-allowed-origins", "none", "-harness-dir", "")
 	cmd.Dir = dir
 	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + dir, "TMPDIR=" + dir, "AMADEUS_SECRET_FD=9"}
-	var logs bytes.Buffer
+	var logs lockedBuffer
 	cmd.Stderr, cmd.Stdout = &logs, &logs
 	done := make(chan error, 1)
 	if err := cmd.Start(); err != nil {
@@ -102,7 +103,7 @@ func hidesSecrets(t *testing.T, extraEnv []string) {
 		envfilter.EnvTasksToken + "=" + fakeTasksToken,
 	}
 	cmd.Env = append(cmd.Env, extraEnv...)
-	var logs bytes.Buffer
+	var logs lockedBuffer
 	cmd.Stderr, cmd.Stdout = &logs, &logs
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
@@ -150,6 +151,24 @@ func hidesSecrets(t *testing.T, extraEnv []string) {
 	if strings.Contains(logs.String(), fakeGatewayToken) || strings.Contains(logs.String(), fakeTasksToken) {
 		t.Error("the log shows a secret value")
 	}
+}
+
+// lockedBuffer is read while the process still writes to it.
+type lockedBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *lockedBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *lockedBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
 }
 
 func redactFake(s string) string {

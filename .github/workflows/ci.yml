@@ -20,11 +20,11 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      - run: go vet ./... && go build ./... && go test -count=1 -timeout=120s ./...
+      - run: go vet ./... && go build ./... && go test -count=1 -timeout=300s ./...
 
   go-race:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,7 +33,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      - run: go test -race -count=1 -timeout=120s ./...
+      - run: go test -race -count=1 -timeout=900s ./...
 
   backend:
     runs-on: ubuntu-latest

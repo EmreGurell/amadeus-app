@@ -95,9 +95,13 @@ func TestShellBudgetEdgeDecisions(t *testing.T) {
 			if got := OnceOnly(req); got != want[name].onceOnly {
 				t.Errorf("OnceOnly = %v, want %v", got, want[name].onceOnly)
 			}
-			if elapsed := time.Since(start); elapsed > 2*time.Second {
+			if elapsed := time.Since(start); elapsed > budgetTestLimit {
 				t.Errorf("took %v", elapsed)
 			}
 		})
 	}
 }
+
+// Generous on purpose: a shared machine under the race detector is many times
+// slower, and what is being caught grows far past this.
+const budgetTestLimit = 10 * time.Second
