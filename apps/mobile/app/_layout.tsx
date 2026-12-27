@@ -1,0 +1,26 @@
+import { Stack, useRouter } from 'expo-router';
+import { useCallback, useEffect } from 'react';
+import { StatusBar } from 'expo-status-bar';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { FontGate } from '../src/presentation/components/FontGate.tsx';
+import { configureNotifications, useNotificationOpen } from '../src/presentation/notifications.ts';
+import { colors } from '../src/presentation/theme.ts';
+
+export default function RootLayout() {
+  const router = useRouter();
+  useEffect(() => { configureNotifications(); }, []);
+  useNotificationOpen(useCallback((href: string) => router.navigate(href as never), [router]));
+  return <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.background }}>
+    <SafeAreaProvider>
+      <StatusBar style="light" />
+      <FontGate>
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+          <Stack.Screen name="(app)" />
+          <Stack.Screen name="pairing" />
+          <Stack.Screen name="tasks/[id]" />
+        </Stack>
+      </FontGate>
+    </SafeAreaProvider>
+  </GestureHandlerRootView>;
+}

@@ -1,0 +1,390 @@
+{
+  "version": 1,
+  "revision": "2026-10-29-1",
+  "servers": {
+    "stdio": {
+      "default": {
+        "effect": "unknown",
+        "approval": "prompt"
+      },
+      "tools": {
+        "actions_get": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "actions_list": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "actions_run_trigger": {
+          "effect": "write",
+          "approval": "prompt"
+        },
+        "add_comment_to_pending_review": {
+          "effect": "write",
+          "approval": "prompt"
+        },
+        "add_issue_comment": {
+          "effect": "write",
+          "approval": "prompt"
+        },
+        "add_reply_to_pull_request_comment": {
+          "effect": "write",
+          "approval": "prompt"
+        },
+        "assign_copilot_to_issue": {
+          "effect": "write",
+          "approval": "prompt"
+        },
+        "assign_copilot_to_issue_with_intent": {
+          "effect": "write",
+          "approval": "prompt"
+        },
+        "create_branch": {
+          "effect": "write",
+          "approval": "prompt"
+        },
+        "create_gist": {
+          "effect": "write",
+          "approval": "prompt"
+        },
+        "create_or_update_file": {
+          "effect": "write",
+          "approval": "prompt"
+        },
+        "create_pull_request": {
+          "effect": "write",
+          "approval": "prompt"
+        },
+        "create_pull_request_with_copilot": {
+          "effect": "write",
+          "approval": "prompt"
+        },
+        "create_repository": {
+          "effect": "write",
+          "approval": "prompt"
+        },
+        "create_repository_ruleset": {
+          "effect": "write",
+          "approval": "prompt"
+        },
+        "custom_properties_read": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "custom_properties_write": {
+          "effect": "write",
+          "approval": "prompt"
+        },
+        "delete_file": {
+          "effect": "write",
+          "approval": "prompt"
+        },
+        "delete_repository": {
+          "effect": "write",
+          "approval": "prompt"
+        },
+        "discussion_comment_write": {
+          "effect": "write",
+          "approval": "prompt"
+        },
+        "dismiss_notification": {
+          "effect": "write",
+          "approval": "prompt"
+        },
+        "fork_repository": {
+          "effect": "write",
+          "approval": "prompt"
+        },
+        "get_code_quality_finding": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "get_code_scanning_alert": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "get_commit": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "get_copilot_space": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "get_dependabot_alert": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "get_discussion": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "get_discussion_comments": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "get_file_contents": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "get_gist": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "get_global_security_advisory": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "get_job_logs": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "get_label": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "get_latest_release": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "get_me": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "get_notification_details": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "get_release_by_tag": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "get_repository_tree": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "get_secret_scanning_alert": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "get_tag": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "get_team_members": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "get_teams": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "github_support_docs_search": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "issue_read": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "issue_write": {
+          "effect": "write",
+          "approval": "prompt"
+        },
+        "label_write": {
+          "effect": "write",
+          "approval": "prompt"
+        },
+        "list_branches": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "list_code_scanning_alerts": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "list_commits": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "list_copilot_spaces": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "list_dependabot_alerts": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "list_discussion_categories": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "list_discussions": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "list_gists": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "list_global_security_advisories": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "list_issue_fields": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "list_issue_types": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "list_issues": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "list_label": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "list_notifications": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "list_org_repository_security_advisories": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "list_pull_requests": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "list_releases": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "list_repository_collaborators": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "list_repository_security_advisories": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "list_secret_scanning_alerts": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "list_starred_repositories": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "list_tags": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "manage_notification_subscription": {
+          "effect": "write",
+          "approval": "prompt"
+        },
+        "manage_repository_notification_subscription": {
+          "effect": "write",
+          "approval": "prompt"
+        },
+        "mark_all_notifications_read": {
+          "effect": "write",
+          "approval": "prompt"
+        },
+        "merge_pull_request": {
+          "effect": "write",
+          "approval": "prompt"
+        },
+        "projects_get": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "projects_list": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "projects_write": {
+          "effect": "write",
+          "approval": "prompt"
+        },
+        "pull_request_read": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "pull_request_review_write": {
+          "effect": "write",
+          "approval": "prompt"
+        },
+        "push_files": {
+          "effect": "write",
+          "approval": "prompt"
+        },
+        "repository_ruleset_read": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "request_copilot_review": {
+          "effect": "write",
+          "approval": "prompt"
+        },
+        "search_code": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "search_commits": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "search_issues": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "search_orgs": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "search_pull_requests": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "search_repositories": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "search_users": {
+          "effect": "read",
+          "approval": "auto"
+        },
+        "star_repository": {
+          "effect": "write",
+          "approval": "prompt"
+        },
+        "sub_issue_write": {
+          "effect": "write",
+          "approval": "prompt"
+        },
+        "unstar_repository": {
+          "effect": "write",
+          "approval": "prompt"
+        },
+        "update_gist": {
+          "effect": "write",
+          "approval": "prompt"
+        },
+        "update_pull_request": {
+          "effect": "write",
+          "approval": "prompt"
+        },
+        "update_pull_request_branch": {
+          "effect": "write",
+          "approval": "prompt"
+        }
+      }
+    }
+  }
+}

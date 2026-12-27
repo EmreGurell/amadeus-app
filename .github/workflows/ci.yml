@@ -1,0 +1,109 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - run: go vet ./... && go build ./... && go test -count=1 -timeout=120s ./...
+
+  go-race:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - run: go test -race -count=1 -timeout=120s ./...
+
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: apps/dashboard/backend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: apps/dashboard/backend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npx --no-install tsc --noEmit
+      # Keep all suites visible; no forceExit, retries or unproven exclusions.
+      - name: Jest
+        timeout-minutes: 25
+        run: npm test -- --runInBand
+      - name: Legacy end-to-end tests
+        if: ${{ !cancelled() }}
+        timeout-minutes: 25
+        run: npm run test:e2e -- --runInBand
+
+  dashboard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/dashboard-v2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: apps/dashboard-v2/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npx --no-install tsc --noEmit
+      - run: npx --no-install vitest run
+      - name: Node tests
+        if: ${{ !cancelled() }}
+        run: node --test tests/*.test.mjs
+      - name: Release scripts
+        if: ${{ !cancelled() }}
+        working-directory: .
+        run: node --test scripts/release/release.test.mjs
+
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          # The mobile test script passes a directory to node --test;
+          # Node 24 treats it as a module path rather than discovering tests.
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npx --no-install tsc --noEmit
+      - run: npm test

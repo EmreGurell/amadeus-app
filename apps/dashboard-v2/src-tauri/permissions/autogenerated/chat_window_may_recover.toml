@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-chat-window-may-recover"
+description = "Enables the chat_window_may_recover command without any pre-configured scope."
+commands.allow = ["chat_window_may_recover"]
+
+[[permission]]
+identifier = "deny-chat-window-may-recover"
+description = "Denies the chat_window_may_recover command without any pre-configured scope."
+commands.deny = ["chat_window_may_recover"]

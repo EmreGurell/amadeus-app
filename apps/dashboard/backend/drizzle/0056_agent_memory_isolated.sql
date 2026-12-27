@@ -1,0 +1,1 @@
+ALTER TABLE `agents` ADD `memory_isolated` integer DEFAULT false NOT NULL;

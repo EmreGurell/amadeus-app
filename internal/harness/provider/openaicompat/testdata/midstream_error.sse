@@ -1,0 +1,5 @@
+# Shape from OpenRouter's errors page: a top-level error beside a choice that finishes with "error".
+data: {"id":"gen-1","choices":[{"index":0,"delta":{"content":"yar"},"finish_reason":null}]}
+
+data: {"id":"gen-1","object":"chat.completion.chunk","provider":"X","error":{"code":502,"message":"Provider disconnected unexpectedly","metadata":{"error_type":"provider_unavailable"}},"choices":[{"index":0,"delta":{"content":""},"finish_reason":"error"}]}
+

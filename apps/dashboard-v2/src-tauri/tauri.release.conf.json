@@ -1,0 +1,25 @@
+{
+  "identifier": "app.amadeus.desktop",
+  "bundle": {
+    "createUpdaterArtifacts": true,
+    "resources": {
+      "../../../dist-release/runtime": "runtime"
+    },
+    "macOS": {
+      "minimumSystemVersion": "13.5"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["English", "Turkish"]
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-auth-provider-unlink"
+description = "Enables the auth_provider_unlink command without any pre-configured scope."
+commands.allow = ["auth_provider_unlink"]
+
+[[permission]]
+identifier = "deny-auth-provider-unlink"
+description = "Denies the auth_provider_unlink command without any pre-configured scope."
+commands.deny = ["auth_provider_unlink"]

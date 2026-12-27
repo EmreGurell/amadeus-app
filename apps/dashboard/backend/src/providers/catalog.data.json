@@ -1,0 +1,111 @@
+{
+  "providers": [
+    {
+      "id": "claude",
+      "label": "Claude",
+      "unit": "Hesap",
+      "kind": "cloud_cli",
+      "config_env": "CLAUDE_CONFIG_DIR",
+      "command": "claude",
+      "login_args": ["auth", "login", "--claudeai"],
+      "login_hint": "Gerçek bir Claude girişi başlatılacak - terminale dokunmadan.",
+      "logo_id": "claude"
+    },
+    {
+      "id": "codex",
+      "label": "Codex",
+      "unit": "Hesap",
+      "kind": "cloud_cli",
+      "config_env": "CODEX_HOME",
+      "command": "codex",
+      "login_args": ["login", "--device-auth"],
+      "login_hint": "Gerçek bir Codex girişi başlatılacak - terminale dokunmadan.",
+      "logo_id": "openai"
+    },
+    {
+      "id": "ollama",
+      "label": "Ollama",
+      "unit": "Model",
+      "kind": "local",
+      "command": "ollama",
+      "login_hint": "Yerel model - listeden seç, girişe gerek yok.",
+      "logo_id": "ollama"
+    },
+    {
+      "id": "openrouter",
+      "label": "OpenRouter",
+      "unit": "Hesap",
+      "kind": "api",
+      "base_url": "https://openrouter.ai/api/v1",
+      "key_required": true,
+      "logo_id": "openrouter"
+    },
+    {
+      "id": "deepseek",
+      "label": "DeepSeek",
+      "unit": "Hesap",
+      "kind": "api",
+      "base_url": "https://api.deepseek.com",
+      "key_required": true,
+      "logo_id": "deepseek"
+    },
+    {
+      "id": "moonshot",
+      "label": "Kimi (Moonshot)",
+      "unit": "Hesap",
+      "kind": "api",
+      "base_url": "https://api.moonshot.ai/v1",
+      "key_required": true,
+      "logo_id": "moonshot"
+    },
+    {
+      "id": "lmstudio",
+      "label": "LM Studio",
+      "unit": "Hesap",
+      "kind": "api",
+      "base_url": "http://localhost:1234/v1",
+      "on_device": true,
+      "logo_id": "lmstudio"
+    },
+    {
+      "id": "openai-compat",
+      "label": "Özel (OpenAI uyumlu)",
+      "unit": "Hesap",
+      "kind": "api",
+      "logo_id": "openai-compat"
+    },
+    {
+      "id": "copilot",
+      "label": "GitHub Copilot",
+      "unit": "Hesap",
+      "kind": "coming_soon",
+      "logo_id": "githubcopilot"
+    },
+    {
+      "id": "grok",
+      "label": "xAI / Grok",
+      "unit": "Hesap",
+      "kind": "coming_soon",
+      "logo_id": "sparkles"
+    },
+    {
+      "id": "cursor",
+      "label": "Cursor",
+      "unit": "Hesap",
+      "kind": "coming_soon",
+      "logo_id": "cursor"
+    },
+    {
+      "id": "antigravity",
+      "label": "Antigravity",
+      "unit": "Hesap",
+      "kind": "cloud_cli",
+      "config_env": "AMADEUS_ANTIGRAVITY_DIR",
+      "command": "agy",
+      "login_args": ["login"],
+      "login_hint": "Bu bilgisayardaki Antigravity girişi kullanılır; giriş yoksa tarayıcıda Google girişi açılır.",
+      "single_login": true,
+      "logo_id": "rocket"
+    }
+  ]
+}

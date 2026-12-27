@@ -1,0 +1,8 @@
+{
+  "bundle": {
+    "resources": {
+      "../../voice-helper/build/AmadeusVoice.app": "AmadeusVoice.app",
+      "../../voice-helper/build/whisper-cli": "whisper-cli"
+    }
+  }
+}

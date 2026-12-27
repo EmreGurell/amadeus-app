@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-auth-provider-setup"
+description = "Enables the auth_provider_setup command without any pre-configured scope."
+commands.allow = ["auth_provider_setup"]
+
+[[permission]]
+identifier = "deny-auth-provider-setup"
+description = "Denies the auth_provider_setup command without any pre-configured scope."
+commands.deny = ["auth_provider_setup"]

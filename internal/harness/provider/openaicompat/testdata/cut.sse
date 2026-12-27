@@ -1,0 +1,3 @@
+# The connection closes cleanly before finish_reason and [DONE].
+data: {"choices":[{"index":0,"delta":{"content":"yarım kal"}}]}
+

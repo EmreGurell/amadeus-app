@@ -1,0 +1,467 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/inter";
+@import "streamdown/styles.css";
+@import "./components/beautiful-ui/beautiful-ui.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-heading: var(--font-sans);
+  --font-sans: "Inter Variable", sans-serif;
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-ring: var(--ring);
+  --color-tint: var(--tint);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-composer-surface: var(--composer-surface);
+  --color-picker-border: var(--picker-border);
+  --color-picker-input: var(--picker-input);
+  --color-picker-selected: var(--picker-selected);
+  --color-picker-chip: var(--picker-chip);
+  --color-panel-border: var(--panel-border);
+  --color-text-dim: var(--text-dim);
+  --color-success: var(--success);
+  --color-added: var(--added);
+  --color-error: var(--error);
+  --color-warning: var(--warning);
+  --color-error-soft: var(--error-soft);
+  --color-error-soft-hover: var(--error-soft-hover);
+  --color-avatar: var(--avatar);
+  --color-composer-ink: var(--composer-ink);
+  --color-settings-background: var(--settings-background);
+  --color-settings-frame: var(--settings-frame);
+  --color-settings-strip: var(--settings-strip);
+  --color-settings-selected: var(--settings-selected);
+  --color-settings-row-divider: var(--settings-row-divider);
+  /* The app's corners: 6 small marks, 8 buttons and fields, 12 cards and menus, 16 windows; "full" only for round
+     icon buttons, switches, avatars and chips. */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --radius-3xl: 20px;
+  --radius-4xl: 24px;
+  --animate-spin: app-spin 60s linear infinite;
+  --animate-pulse: app-pulse 20s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+/* Tailwind's spin (1s a turn) and pulse (2s), many rounds to one iteration. WebKit runs both on the compositor but
+   wakes the page at the end of every iteration and then recomputes the layers of everything on it, which takes tens
+   of milliseconds under a long transcript. tests/infinite-animations.test.ts keeps endless animations to this. */
+@keyframes app-spin {
+  to { transform: rotate(21600deg); }
+}
+@keyframes app-pulse {
+  0%, 10%, 20%, 30%, 40%, 50%, 60%, 70%, 80%, 90%, 100% { opacity: 1; }
+  5%, 15%, 25%, 35%, 45%, 55%, 65%, 75%, 85%, 95% { opacity: 0.5; }
+}
+
+:root {
+  color-scheme: dark;
+  --chat-font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --shell-alpha: 0.62;
+  --sidebar-alpha: 0.8;
+  --menu-blur: 44px;
+  --settings-dialog-width: min(1180px, calc(100vw - 96px));
+  --settings-dialog-height: min(820px, calc(100dvh - 96px));
+  --background: rgb(8 8 8 / var(--shell-alpha));
+  /* The page behind the chat; its alpha is the user's choice (lib/chat-background.ts). */
+  --chat-page: rgb(8 8 8 / var(--chat-page-alpha, var(--shell-alpha)));
+  /* Xterm needs an opaque colour; use the same surface across the entire column. */
+  --workspace-background: #060606;
+  --foreground: #f0f0f1;
+  --card: #161617;
+  --card-foreground: #f0f0f1;
+  --popover: oklch(0.33 0 0 / 0.34);
+  --popover-foreground: #f0f0f1;
+  --primary: #f0f0f1;
+  --primary-foreground: #0e0f11;
+  --secondary: #1f1f20;
+  --secondary-foreground: #f0f0f1;
+  --muted: #1f1f20;
+  --muted-foreground: #a5a5a8;
+  --accent: #1f1f20;
+  --accent-foreground: #f0f0f1;
+  --destructive: #ff5c5c;
+  --border: #2e2e30;
+  --input: #3a3a3c;
+  /* What has the focus. Neutral on purpose: a red outline reads as an error. */
+  --ring: #9b9ba0;
+  /* The person's accent colour (Ayarlar > Görünüm): text selection, charts, small marks. */
+  --tint: #e5484d;
+  --radius: 8px;
+  --sidebar: rgb(13 13 13 / var(--sidebar-alpha));
+  --sidebar-hover: rgb(255 255 255 / 0.11);
+  --sidebar-foreground: #f0f0f1;
+  --sidebar-primary: #f0f0f1;
+  --sidebar-primary-foreground: #0e0f11;
+  --sidebar-accent: #1f1f20;
+  --sidebar-accent-foreground: #f0f0f1;
+  --sidebar-border: #262627;
+  --sidebar-ring: #9b9ba0;
+  --surface: #1f1f20;
+  --surface-raised: #161617;
+  --composer-surface: #242425;
+  --picker-border: #2b2b2c;
+  --picker-input: #111112;
+  --picker-selected: #29292a;
+  --picker-chip: #2c2c2d;
+  --panel-border: #2a2a2b;
+  --text-dim: #8c8c90;
+  /* Done, connected, chosen: white. Green is kept for added lines (--added), where it means something against red. */
+  --success: #f0f0f1;
+  --added: #82c99c;
+  --error: #ff5c5c;
+  --warning: #c9973f;
+  --error-soft: #ff8585;
+  --error-soft-hover: #ffb0b0;
+  --avatar: #7c5cff;
+  --composer-ink: #0e0f11;
+  --settings-background: #101011;
+  --settings-frame: #38383a;
+  --settings-strip: #181819;
+  --settings-selected: #2c2c2e;
+  --settings-row-divider: #2b2b2d;
+  --customize-panel: #161617;
+  --customize-input: #101011;
+  --customize-border: #38383a;
+  --customize-divider: #2b2b2d;
+  --customize-label: #b4b4b8;
+  --customize-hint: #8c8c90;
+  --customize-selected: #333335;
+  --customize-primary: #f0f0f1;
+  --customize-primary-ink: #0e0f11;
+  --customize-accent: #f0f0f1;
+  --customize-unselected: #4a4a4c;
+  --brand-openrouter: #94A3B8;
+  --brand-obsidian: #9b6bff;
+  --tone-050506: #050505;
+  --tone-131417: #0f0f0f;
+  --tone-151516: #101010;
+  --tone-151618: #111111;
+  --tone-15171a: #121212;
+  --tone-202123: #1c1c1c;
+  --tone-202226: #1d1d1d;
+  --tone-222327: #1e1e1e;
+  --tone-242528: #202020;
+  --tone-25262a: #212121;
+  --tone-292a2e: #252525;
+  --tone-292b30: #262626;
+  --tone-2a1c1d: #2a1c1d;
+  --tone-2a2b30: #262626;
+  --tone-2a2c30: #272727;
+  --tone-2b2021: #2b1c1d;
+  --tone-303238: #2d2d2d;
+  --tone-34363a: #313131;
+  --tone-34363b: #313131;
+  --tone-3c3f46: #3a3a3a;
+  --tone-41434a: #3e3e3e;
+  --tone-60a5fa: #60a5fa;
+  --tone-666a73: #8c8c8c;
+  --tone-6c9be8: #6c9be8;
+  --tone-777b83: #8c8c8c;
+  --tone-9a9da4: #9d9d9d;
+  --tone-a0a4ad: #a4a4a4;
+  --tone-b8bbc2: #bbbbbb;
+  --tone-b9bbc1: #bbbbbb;
+  --tone-d2d4d8: #d4d4d4;
+  --tone-d99e42: #d99e42;
+  --tone-e08a8a: #e08a8a;
+  --tone-e27d7d: #e27d7d;
+  --tone-e56a70: #e56a70;
+  --tone-ff7070: #ff7070;
+  --tone-ff8990: #ff8990;
+  --overlay-scrim: rgba(0, 0, 0, 0.52);
+  --shadow-popover-sm: 0 14px 45px rgba(0, 0, 0, 0.5);
+  --shadow-popover-md: 0 18px 60px rgba(0, 0, 0, 0.55);
+  --shadow-dialog-md: 0 22px 70px rgba(0, 0, 0, 0.55);
+  --shadow-dialog-lg: 0 24px 80px rgba(0, 0, 0, 0.55);
+}
+
+/* Scrollbars are the system's own: on macOS they show while scrolling, on Windows the WebView's overlay bars do the same
+   (scrollBarStyle "fluentOverlay" on every window, see src-tauri). No colour or width is set here: a styled bar loses
+   that behaviour and takes room. Only strips that move sideways or have marks of their own go without one. */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    background: transparent;
+  }
+
+  html {
+    @apply font-sans;
+  }
+
+  body {
+    @apply m-0 overflow-hidden text-foreground antialiased;
+  }
+
+  button,
+  textarea {
+    font: inherit;
+  }
+
+  /* The system's own form parts in the app's colours: no blue ticks, no system arrow. */
+  :is(input[type="checkbox"]:not(.peer), input[type="radio"]) {
+    appearance: none;
+    display: inline-grid;
+    place-content: center;
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    margin: 0;
+    border: 1.5px solid #6e6e72;
+    border-radius: 5px;
+    background: transparent;
+  }
+  /* :is() above weighs as much as its checkbox half, so this must weigh the same. */
+  input[type="radio"]:not(.peer) { border-radius: 50%; }
+  :is(input[type="checkbox"]:not(.peer), input[type="radio"]):checked {
+    border-color: var(--customize-accent);
+    background: var(--customize-accent);
+  }
+  input[type="checkbox"]:not(.peer):checked::before {
+    content: "";
+    width: 9px;
+    height: 5px;
+    border: solid var(--primary-foreground);
+    border-width: 0 0 2px 2px;
+    transform: translateY(-1px) rotate(-45deg);
+  }
+  input[type="radio"]:checked::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--primary-foreground);
+  }
+  :is(input[type="checkbox"]:not(.peer), input[type="radio"]):disabled { opacity: 0.45; }
+  :is(input[type="checkbox"]:not(.peer), input[type="radio"]):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+  /* Lists in written text: the marks stand inside the column, and a to-do line has its box instead of a dot. */
+  :is([data-streamdown="ordered-list"], [data-streamdown="unordered-list"]) { padding-left: 1.5em; list-style-position: outside; }
+  [data-streamdown="list-item"]:has(> input[type="checkbox"], > p > input[type="checkbox"]) { margin-left: -1.5em; list-style: none; }
+  [data-streamdown="list-item"] input[type="checkbox"] { vertical-align: -3px; margin-right: 6px; }
+
+  /* One arrow for everything that folds open. */
+  summary { list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary:not(.list-none)::before {
+    content: "";
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-right: 8px;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    vertical-align: 1px;
+    transform: rotate(-45deg);
+    transition: transform 120ms ease;
+  }
+  details[open] > summary:not(.list-none)::before { transform: translateY(-1px) rotate(45deg); }
+}
+
+/* Selects draw the app's own arrow; unlayered and important, a control's own padding and background would cover it. */
+select:not([multiple]):not([size]) {
+  appearance: none;
+  padding-right: 28px !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23a5a5a8' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4.5 6.25 3.5 3.5 3.5-3.5'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 8px center !important;
+}
+
+/* Pre-Ventura glass values, kept selectable as the "Klasik" theme. */
+html[data-theme-preset="classic"] {
+  --shell-alpha: 0.62;
+  --sidebar-alpha: 0.7;
+  --menu-blur: 0px;
+  --background: rgb(20 20 21 / var(--shell-alpha));
+  --chat-page: rgb(20 20 21 / var(--chat-page-alpha, var(--shell-alpha)));
+  --workspace-background: #131314;
+  --popover: #1a1a1b;
+  --sidebar: rgb(20 20 21 / var(--sidebar-alpha));
+  --sidebar-hover: transparent;
+}
+
+html[data-accent="indigo"] { --tint: oklch(0.673 0.182 276.935); }
+html[data-accent="teal"] { --tint: oklch(0.765 0.177 163); }
+html[data-accent="rose"] { --tint: oklch(0.718 0.202 350); }
+html[data-accent="amber"] { --tint: oklch(0.828 0.189 84); }
+
+/* Frosted glass is reserved for short-lived overlays: a backdrop-filter is
+   re-sampled by the compositor on every frame that anything behind it changes,
+   so large persistent panels over a streaming chat kept the GPU busy. The
+   overlay look is set once here; the fallbacks below only swap the variables. */
+:root {
+  --overlay-surface: color-mix(in srgb, var(--surface-raised) 78%, transparent);
+  --overlay-filter: blur(12px) saturate(115%);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root { --overlay-surface: var(--surface-raised); --overlay-filter: none; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root { --overlay-surface: var(--surface-raised); --overlay-filter: none; }
+}
+.glass-surface,
+.bg-popover,
+[data-slot="dropdown-menu-content"] {
+  background-color: var(--overlay-surface) !important;
+  -webkit-backdrop-filter: var(--overlay-filter);
+  backdrop-filter: var(--overlay-filter);
+}
+/* A dialog is read, not glanced at: nothing of the page shows through it. */
+[data-slot="dialog-content"] {
+  background-color: var(--surface-raised) !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/* Persistent panels stay opaque: translucent without blur reads poorly. */
+:is(section, aside).bg-card,
+:is(section, div, aside, article)[class*="bg-[var(--customize-panel)]"][class*="rounded"],
+:is(section, div).bg-surface-raised[class*="rounded"]:not(.composer-context-glass) {
+  background-color: var(--surface-raised) !important;
+}
+
+/* Infinite animations pause while the window is hidden (see window-visibility.ts). */
+html[data-window-hidden="true"] *,
+html[data-window-hidden="true"] *::before,
+html[data-window-hidden="true"] *::after {
+  animation-play-state: paused !important;
+}
+
+html ::selection {
+  background: color-mix(in srgb, var(--tint) 35%, transparent);
+}
+
+/* One rest tone for navigation rows and project rows. */
+.app-sidebar-glass { --sidebar-nav-rest: #a5a5a8; }
+
+/* The list is the only scrolling region of the sidebar: header, navigation and
+   footer stay fixed. Fading the edges softens the cut where rows slide away. */
+.sidebar-scroll-frame {
+  container-type: inline-size;
+  overflow: hidden;
+}
+
+.sidebar-scroll {
+  height: 100%;
+  width: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* Only the bottom edge fades; rows under pinned headings are masked per element. */
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 14px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 14px), transparent 100%);
+}
+
+/* Section headings pin to the top of the scrolling list; a heading is bounded by
+   its own <section>, so the next section's heading takes its place. No background:
+   the glass sidebar shows through; rows sliding underneath are masked out by
+   updatePinnedFades() in app-sidebar.tsx. */
+.sidebar-section-heading {
+  background: transparent;
+}
+
+.sidebar-scroll-content {
+  /* Headings retain white-backdrop contrast; rows use dark sidebar references. */
+  --muted-foreground: #d6d6da;
+  --sidebar-thread-rest: #a9aab1;
+  --text-dim: #b6b7bd;
+  width: 100cqw;
+  padding-top: 8px;
+  padding-bottom: 14px;
+}
+
+/* Hover is only a calmer-to-brighter title, like the navigation rows: no box, no glow. */
+.sidebar-scroll-content .sidebar-row-glow .sidebar-row-title {
+  transition: color 120ms ease;
+}
+
+.sidebar-scroll-content .sidebar-row-glow:is(:hover, :focus-visible) .sidebar-row-title,
+.sidebar-scroll-content .sidebar-project-row:has(:focus-visible) .sidebar-row-title {
+  color: var(--foreground);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-scroll-content .sidebar-row-glow .sidebar-row-title {
+    transition: none;
+  }
+}
+
+html[data-reduced-motion="true"] .sidebar-scroll-content .sidebar-row-glow .sidebar-row-title {
+  transition: none !important;
+}
+
+/* FitAddon subtracts padding from .xterm itself when computing rows and columns. */
+.workspace-terminal .xterm {
+  height: 100%;
+  padding: 18px 20px 8px;
+}
+
+[data-agent-editor] input[readonly] {
+  color: var(--muted-foreground);
+}
+
+[data-agent-editor][data-validation="on"] :is(input, textarea, select):invalid {
+  border-color: var(--error);
+  box-shadow: 0 0 0 1px var(--error);
+}
+
+.is-user,
+.is-assistant {
+  font-family: var(--chat-font-family);
+}
+
+.is-user :is(pre, code, .font-mono),
+.is-assistant :is(pre, code, .font-mono) {
+  font-family: var(--chat-font-family);
+}
+
+html[data-reduced-motion="true"] *,
+html[data-reduced-motion="true"] *::before,
+html[data-reduced-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  scroll-behavior: auto !important;
+  transition-duration: 0.01ms !important;
+}
+
+html[data-reduced-motion="true"] [data-beam] {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+}

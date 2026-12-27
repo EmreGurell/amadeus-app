@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-server-set-default"
+description = "Enables the server_set_default command without any pre-configured scope."
+commands.allow = ["server_set_default"]
+
+[[permission]]
+identifier = "deny-server-set-default"
+description = "Denies the server_set_default command without any pre-configured scope."
+commands.deny = ["server_set_default"]

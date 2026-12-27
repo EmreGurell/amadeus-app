@@ -1,0 +1,5 @@
+# Ignored files a sub-agent's own copy (git worktree) starts with; .gitignore
+# syntax. Secrets (.env, keys) are never copied, also when listed here.
+/apps/dashboard-v2/node_modules/
+/apps/dashboard/backend/node_modules/
+/apps/mobile/node_modules/

@@ -1,0 +1,6 @@
+{"type":"session","seq":1,"session_id":"synthetic-session","cli_session_id":"synthetic-cli-session"}
+{"type":"text","seq":2,"delta":"Merhaba. "}
+{"type":"text","seq":3,"delta":"Örnek akış hazırlanıyor."}
+{"type":"tool_use","seq":4,"tool":"example_tool","call_id":"synthetic-call","input":{}}
+{"type":"tool_result","seq":5,"tool":"example_tool","call_id":"synthetic-call","output":"Sentetik sonuç"}
+{"type":"done","seq":6}

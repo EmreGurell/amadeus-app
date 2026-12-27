@@ -1,0 +1,123 @@
+{
+  "note": "The exact POST /rules bodies the gateway's CronCreate sends, one per schedule type. The backend test (rules.service.spec.ts) and the Go test (internal/harness/tools/cron_write_test.go) both read this file, so a change on one side that the other does not accept fails a test.",
+  "bodies": [
+    {
+      "name": "once",
+      "body": {
+        "name": "Tek seferlik",
+        "prompt": "Check the build and report.",
+        "enabled": true,
+        "trigger_kind": "schedule",
+        "trigger_config": {
+          "type": "once",
+          "at": "2027-06-01T09:00:00+03:00"
+        },
+        "mode": "single",
+        "requested_agent_id": "hera",
+        "runner": "desktop",
+        "pre_approved": [],
+        "timezone": "Europe/Istanbul",
+        "created_via": "agent",
+        "created_session_id": "chat-1",
+        "created_agent_id": "hera",
+        "deliver_to": "origin_chat",
+        "created_conversation_id": "chat-1"
+      }
+    },
+    {
+      "name": "interval",
+      "body": {
+        "name": "Saatlik",
+        "prompt": "Check the build and report.",
+        "enabled": true,
+        "trigger_kind": "schedule",
+        "trigger_config": {
+          "type": "interval",
+          "every_minutes": 60
+        },
+        "mode": "single",
+        "requested_agent_id": "hera",
+        "runner": "desktop",
+        "pre_approved": [],
+        "timezone": "Europe/Istanbul",
+        "created_via": "agent",
+        "created_session_id": "chat-1",
+        "created_agent_id": "hera",
+        "deliver_to": "origin_chat",
+        "created_conversation_id": "chat-1"
+      }
+    },
+    {
+      "name": "daily",
+      "body": {
+        "name": "Günlük",
+        "prompt": "Check the build and report.",
+        "enabled": true,
+        "trigger_kind": "schedule",
+        "trigger_config": {
+          "type": "daily",
+          "at": "09:00"
+        },
+        "mode": "single",
+        "requested_agent_id": "hera",
+        "runner": "desktop",
+        "pre_approved": [],
+        "timezone": "Europe/Istanbul",
+        "created_via": "agent",
+        "created_session_id": "chat-1",
+        "created_agent_id": "hera",
+        "deliver_to": "origin_chat",
+        "created_conversation_id": "chat-1"
+      }
+    },
+    {
+      "name": "weekly",
+      "body": {
+        "name": "Haftalık",
+        "prompt": "Check the build and report.",
+        "enabled": true,
+        "trigger_kind": "schedule",
+        "trigger_config": {
+          "type": "weekly",
+          "days": [
+            "mon",
+            "thu"
+          ],
+          "at": "18:30"
+        },
+        "mode": "single",
+        "requested_agent_id": "hera",
+        "runner": "server",
+        "pre_approved": [],
+        "timezone": "Europe/Istanbul",
+        "created_via": "agent",
+        "created_session_id": "chat-1",
+        "created_agent_id": "hera",
+        "deliver_to": "origin_chat",
+        "created_conversation_id": "chat-1"
+      }
+    },
+    {
+      "name": "result_chat",
+      "body": {
+        "name": "Ayrı sohbet",
+        "prompt": "Check the build and report.",
+        "enabled": true,
+        "trigger_kind": "schedule",
+        "trigger_config": {
+          "type": "daily",
+          "at": "09:00"
+        },
+        "mode": "single",
+        "requested_agent_id": "hera",
+        "runner": "desktop",
+        "pre_approved": [],
+        "timezone": "Europe/Istanbul",
+        "created_via": "agent",
+        "created_session_id": "chat-1",
+        "created_agent_id": "hera",
+        "deliver_to": "result_chat"
+      }
+    }
+  ]
+}

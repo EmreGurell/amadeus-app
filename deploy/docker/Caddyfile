@@ -1,0 +1,34 @@
+# Reverse proxy for prod.compose.yml. AMADEUS_SITE_ADDRESS decides the mode:
+#   amadeus.example.com   a real domain: Caddy gets and renews a Let's Encrypt
+#                         certificate itself, redirects 80 to 443, and sends
+#                         X-Forwarded-Proto: https (the backend then uses
+#                         __Host- cookies; the gateway is started with
+#                         -behind-tls-proxy for exactly this setup).
+#   http://localhost      TLS-less trial on this machine: plain HTTP only, no
+#                         certificate, no redirect. Never use it on a server
+#                         that other people can reach.
+{
+	# The admin API stays inside the container (the healthcheck asks it).
+	admin 127.0.0.1:2019
+}
+
+{$AMADEUS_SITE_ADDRESS} {
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		-Server
+	}
+
+	# flush_interval -1: chat answers stream (SSE/NDJSON) and must not be
+	# buffered. Caddy keeps the original Host (checked by AMADEUS_PUBLIC_HOSTS)
+	# and adds X-Forwarded-For/-Proto itself.
+	reverse_proxy backend:3100 {
+		flush_interval -1
+		transport http {
+			# Long turns: the answer may be silent for minutes.
+			response_header_timeout 15m
+		}
+	}
+}

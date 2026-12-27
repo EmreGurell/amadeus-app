@@ -1,0 +1,190 @@
+# Amadeus on one Docker host (the VPS deploy, S6): backend + gateway behind a
+# Caddy reverse proxy. Use it through prod.sh, which passes the right flags:
+#
+#   ./prod.sh init                  # once: writes prod.env (owner, tokens)
+#   ./prod.sh up                    # build and start everything
+#
+# Raw form (prod.env must be given with --env-file, because compose reads the
+# ${...} values below from it as well as handing it to the containers):
+#   docker compose --env-file prod.env -f prod.compose.yml up -d --build
+#
+# What is exposed: only the proxy publishes ports (80/443, or one loopback port
+# for a TLS-less trial; see AMADEUS_SITE_ADDRESS in prod.env.example). The
+# backend has no published port and the gateway has no listener beyond loopback
+# of the backend's network namespace, so neither can be reached from outside.
+# Clients reach the gateway only through the backend's /gateway proxy, with a
+# sign-in session.
+#
+# Nothing here runs as root except volume-init, a one-shot that hands the
+# volumes to uid 1000 (node) and exits. claude/codex are not in the image
+# (see gateway.Dockerfile for the AGENT_CLIS build arg).
+name: amadeus-prod
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+x-hardening: &hardening
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging: *logging
+
+services:
+  volume-init:
+    image: amadeus-backend:${AMADEUS_IMAGE_TAG:-prod}
+    user: "0:0"
+    <<: *hardening
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    network_mode: none
+    entrypoint:
+      - sh
+      - -c
+      - find /data /gateway /caddy-data /caddy-config \( ! -user 1000 -o ! -group 1000 \) -exec chown -h 1000:1000 {} + && chmod 700 /gateway/.secrets
+    volumes:
+      - backend-data:/data
+      - gateway-data:/gateway
+      - gateway-accounts:/gateway/accounts
+      - gateway-secrets:/gateway/.secrets
+      - caddy-data:/caddy-data
+      - caddy-config:/caddy-config
+    restart: "no"
+
+  backend:
+    build:
+      context: ../../apps/dashboard/backend
+    image: amadeus-backend:${AMADEUS_IMAGE_TAG:-prod}
+    user: node
+    <<: *hardening
+    read_only: true
+    tmpfs: [/tmp]
+    env_file:
+      - path: ${AMADEUS_ENV_FILE:-prod.env}
+        required: true
+    environment:
+      AMADEUS_DASHBOARD_DB_PATH: /data/dashboard.db
+      # The skill secrets the backend writes land where the gateway reads them
+      # (same volume, same uid).
+      AMADEUS_SECRETS_DIR: /gateway/.secrets
+      # Key for the desktop's own loopback sign-in; a server has no use for it,
+      # so keep it in the throwaway tmpfs instead of a backed-up volume.
+      AMADEUS_LOCAL_OWNER_KEY_PATH: /tmp/local-owner.key
+      # The exact hostnames clients use (no ports; the proxy keeps the Host
+      # header) plus 127.0.0.1, which the gateway in this network namespace
+      # and the healthcheck use to reach the backend.
+      AMADEUS_PUBLIC_HOSTS: ${AMADEUS_PUBLIC_HOSTS:?set AMADEUS_PUBLIC_HOSTS in prod.env},127.0.0.1
+      # The gateway shares this container's network, so it is on loopback.
+      AMADEUS_GATEWAY_URL: http://127.0.0.1:8080
+      AMADEUS_GATEWAY_PROXY: "on"
+      PORT: "3100"
+    expose: ["3100"]
+    volumes:
+      - backend-data:/data
+      - gateway-secrets:/gateway/.secrets
+      # The backend reads a finished login's identity from here (read-only).
+      - gateway-accounts:/gateway/accounts:ro
+    depends_on:
+      volume-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    healthcheck:
+      # The backend rejects Host headers outside AMADEUS_PUBLIC_HOSTS, so the
+      # probe sends the first of them.
+      test: ["CMD", "node", "-e", "require('http').get({host:'127.0.0.1',port:3100,path:'/auth/status',headers:{host:process.env.AMADEUS_PUBLIC_HOSTS.split(',')[0]}},(r)=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 20s
+
+  gateway:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/gateway.Dockerfile
+    image: amadeus-gateway:${AMADEUS_IMAGE_TAG:-prod}
+    user: node
+    <<: *hardening
+    read_only: true
+    tmpfs: [/tmp]
+    env_file:
+      - path: ${AMADEUS_ENV_FILE:-prod.env}
+        required: true
+    environment:
+      # Shadow-write chat transcripts to <harness>/chat-journal.db (backed up
+      # together with the other databases).
+      AMADEUS_CHAT_JOURNAL: "1"
+    # Same network namespace as the backend: the gateway keeps its loopback-only
+    # listener (-behind-tls-proxy is set in the Dockerfile) and the backend
+    # finds it on 127.0.0.1:8080. No ports of its own.
+    network_mode: "service:backend"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    volumes:
+      - gateway-data:/gateway
+      - gateway-accounts:/gateway/accounts
+      - gateway-secrets:/gateway/.secrets
+    healthcheck:
+      # Any HTTP answer (401 without a token) means the listener is up.
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/v1/accounts').then(() => process.exit(0), () => process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 20s
+
+  proxy:
+    image: caddy:2-alpine
+    user: "1000:1000"
+    <<: *hardening
+    read_only: true
+    tmpfs: [/tmp]
+    # The caddy binary carries file capabilities, so exec fails unless the one
+    # it needs (binding 80/443 as non-root) is kept; everything else stays dropped.
+    cap_add: [NET_BIND_SERVICE]
+    environment:
+      AMADEUS_SITE_ADDRESS: ${AMADEUS_SITE_ADDRESS:?set AMADEUS_SITE_ADDRESS in prod.env}
+    ports:
+      - "${AMADEUS_HTTP_BIND:-0.0.0.0}:${AMADEUS_HTTP_PORT:-80}:80"
+      - "${AMADEUS_HTTP_BIND:-0.0.0.0}:${AMADEUS_HTTPS_PORT:-443}:443"
+      - "${AMADEUS_HTTP_BIND:-0.0.0.0}:${AMADEUS_HTTPS_PORT:-443}:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 10s
+
+  # Run on demand by backup.sh / restore.sh (profile "tools": `up` ignores it).
+  # No network; it sees every data volume and the backup script.
+  backup:
+    image: amadeus-backend:${AMADEUS_IMAGE_TAG:-prod}
+    profiles: [tools]
+    user: node
+    <<: *hardening
+    network_mode: none
+    entrypoint: ["node", "/opt/tools/amadeus-backup.js"]
+    environment:
+      NODE_PATH: /app/node_modules
+    volumes:
+      - ./tools/amadeus-backup.js:/opt/tools/amadeus-backup.js:ro
+      - backend-data:/data
+      - gateway-data:/gateway
+      - gateway-accounts:/gateway/accounts
+      - gateway-secrets:/gateway/.secrets
+
+volumes:
+  backend-data:
+  gateway-data:
+  gateway-accounts:
+  gateway-secrets:
+  caddy-data:
+  caddy-config:

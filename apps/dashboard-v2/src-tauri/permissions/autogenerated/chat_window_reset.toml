@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-chat-window-reset"
+description = "Enables the chat_window_reset command without any pre-configured scope."
+commands.allow = ["chat_window_reset"]
+
+[[permission]]
+identifier = "deny-chat-window-reset"
+description = "Denies the chat_window_reset command without any pre-configured scope."
+commands.deny = ["chat_window_reset"]

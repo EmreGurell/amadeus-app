@@ -1,0 +1,1 @@
+ALTER TABLE `rules` ADD `expires_at` integer;

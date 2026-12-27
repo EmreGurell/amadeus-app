@@ -1,0 +1,25 @@
+// A single translucent material; nested opaque fills would hide the native vibrancy.
+.app-sidebar-glass {
+  font-family: -apple-system, BlinkMacSystemFont, "Inter Variable", sans-serif;
+  background: rgb(52 51 55 / .22) !important;
+  -webkit-backdrop-filter: blur(32px) saturate(115%);
+  backdrop-filter: blur(32px) saturate(115%);
+  border-right-color: rgb(255 255 255 / .065);
+}
+.composer-glass [data-slot="input-group"], .composer-context-glass {
+  background: rgb(62 62 67 / .24) !important;
+  -webkit-backdrop-filter: blur(32px) saturate(115%);
+  backdrop-filter: blur(32px) saturate(115%);
+}
+.composer-glass [data-slot="input-group"]:not(:has([data-slot="input-group-control"]:focus-visible)):not(:has([aria-invalid="true"])) {
+  border-color: rgb(255 255 255 / .075) !important;
+}
+.composer-context-glass { background: rgb(48 48 52 / .18) !important; }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .app-sidebar-glass { background: var(--surface-raised) !important; }
+  .composer-glass [data-slot="input-group"], .composer-context-glass { background: var(--composer-surface) !important; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .app-sidebar-glass { background: var(--surface-raised) !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .composer-glass [data-slot="input-group"], .composer-context-glass { background: var(--composer-surface) !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}

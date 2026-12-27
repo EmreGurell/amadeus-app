@@ -1,0 +1,61 @@
+# DOĞRULANMADI: yollar ve ters proxy'nin host-loopback erişimi sunucuda kontrol edilmelidir.
+[Unit]
+Description=Amadeus gateway with server task runner
+Wants=network-online.target
+After=network-online.target
+Conflicts=amadeus-gateway.service
+StartLimitIntervalSec=300s
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=amadeus
+Group=amadeus
+WorkingDirectory=/srv/amadeus
+EnvironmentFile=/etc/amadeus/gateway.env
+Environment=HOME=/srv/amadeus/home
+Environment=XDG_CACHE_HOME=/srv/amadeus/home/.cache
+# Runner unit'i boş kaynakla gateway'i başlatmaz; ExecStart'a -tasks-source
+# yalnız AMADEUS_TASKS_SOURCE gerçekten doluyken ulaşılır.
+ExecStartPre=/usr/bin/test "x${AMADEUS_TASKS_SOURCE}" != x
+ExecStart=/usr/local/bin/amadeus-gateway \
+  -addr 127.0.0.1:8080 \
+  -behind-tls-proxy \
+  -allow-insecure=false \
+  -allowed-workdir-roots /srv/amadeus/workspaces \
+  -allowed-origins none \
+  -accounts-cache /srv/amadeus/state/accounts.cache.yaml \
+  -agents-cache /srv/amadeus/state/agents.cache.yaml \
+  -skills-cache /srv/amadeus/state/skills.cache.yaml \
+  -vault-config /srv/amadeus/state/vault-config.json \
+  -approval-log /srv/amadeus/state/approvals.jsonl \
+  -accounts-config-base-dir /srv/amadeus/accounts \
+  -receipt-dir /srv/amadeus/receipts \
+  -harness-dir /srv/amadeus/harness \
+  -graphify-command /srv/amadeus/home/tools/graphify-0.9.56/bin/graphify \
+  -tasks-source=${AMADEUS_TASKS_SOURCE} \
+  -runner-label sunucu \
+  -tasks-poll-interval 10s \
+  -secrets-dir /srv/amadeus/.secrets \
+  -vault-clone /srv/amadeus/vault-clone \
+  -worktree-base-dir /srv/amadeus/work \
+  -skills-dir /srv/amadeus/skills
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=45s
+ProtectSystem=strict
+# Codex's sandbox creates its mount registry under /tmp.
+PrivateTmp=true
+ReadWritePaths=/srv/amadeus/home
+ReadWritePaths=/srv/amadeus/state
+ReadWritePaths=/srv/amadeus/accounts
+ReadWritePaths=/srv/amadeus/receipts
+ReadWritePaths=/srv/amadeus/harness
+ReadWritePaths=/srv/amadeus/.secrets
+ReadWritePaths=/srv/amadeus/vault-clone
+ReadWritePaths=/srv/amadeus/work
+ReadWritePaths=/srv/amadeus/skills
+ReadWritePaths=/srv/amadeus/workspaces
+
+[Install]
+WantedBy=multi-user.target

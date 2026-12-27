@@ -1,0 +1,1 @@
+ALTER TABLE `project_sources` ADD `content_version` integer DEFAULT 1 NOT NULL;

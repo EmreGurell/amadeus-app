@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-avatar-library-list"
+description = "Enables the avatar_library_list command without any pre-configured scope."
+commands.allow = ["avatar_library_list"]
+
+[[permission]]
+identifier = "deny-avatar-library-list"
+description = "Denies the avatar_library_list command without any pre-configured scope."
+commands.deny = ["avatar_library_list"]

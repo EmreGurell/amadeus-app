@@ -1,0 +1,40 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "chat-windows",
+  "description": "Local standalone chat views; no terminal, browser or credential mutation.",
+  "local": true,
+  "permissions": [
+    "core:default",
+    "dialog:allow-open",
+    "allow-api-request",
+    "allow-api-request-cancel",
+    "allow-api-stream",
+    "allow-api-stream-cancel",
+    "allow-attachment-upload",
+    "allow-attachment-delete",
+    "allow-attachment-open",
+    "allow-attachment-status",
+    "allow-agent-avatar",
+    "allow-server-list",
+    "allow-desktop-home-dir",
+    "allow-clipboard-write-text",
+    "allow-save-download",
+    "allow-notify-subagent-approval",
+    "allow-notify-agent-notice",
+    "allow-set-subagent-approval-badge",
+    "allow-chat-window-activity-begin",
+    "allow-chat-window-activity-end",
+    "allow-chat-window-claim-seed",
+    "allow-chat-window-ready",
+    "allow-chat-window-may-recover",
+    "allow-chat-window-close-request",
+    "allow-chat-window-close-commit",
+    "allow-chat-window-claim-returned",
+    "allow-chat-window-promote",
+    "allow-chat-window-owner",
+    "allow-chat-window-close-cancel"
+  ],
+  "webviews": [
+    "chat-*"
+  ]
+}

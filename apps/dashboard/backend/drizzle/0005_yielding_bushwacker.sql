@@ -1,0 +1,1 @@
+ALTER TABLE `skills` ADD `source_path` text;

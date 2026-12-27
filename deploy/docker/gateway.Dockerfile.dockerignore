@@ -1,0 +1,9 @@
+# Allowlist: the repo root holds node_modules and Rust targets that must not be
+# sent to the daemon.
+*
+!go.mod
+!go.sum
+!internal
+!apps/gateway
+!deploy/docker/gateway-entrypoint.sh
+**/*_test.go

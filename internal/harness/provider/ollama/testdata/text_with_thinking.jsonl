@@ -1,0 +1,9 @@
+# captured: 2026-09-02, qwen3:8b, POST /api/chat stream=true think=true (kısaltıldı: ilk 6 + son 2 satır)
+{"model":"qwen3:8b","created_at":"2026-09-02T10:46:07.111464Z","message":{"role":"assistant","content":"","thinking":"Okay"},"done":false}
+{"model":"qwen3:8b","created_at":"2026-09-02T10:46:07.15417Z","message":{"role":"assistant","content":"","thinking":","},"done":false}
+{"model":"qwen3:8b","created_at":"2026-09-02T10:46:07.196089Z","message":{"role":"assistant","content":"","thinking":" the"},"done":false}
+{"model":"qwen3:8b","created_at":"2026-09-02T10:46:07.23818Z","message":{"role":"assistant","content":"","thinking":" user"},"done":false}
+{"model":"qwen3:8b","created_at":"2026-09-02T10:46:07.280245Z","message":{"role":"assistant","content":"","thinking":" is"},"done":false}
+{"model":"qwen3:8b","created_at":"2026-09-02T10:46:07.322229Z","message":{"role":"assistant","content":"","thinking":" asking"},"done":false}
+{"model":"qwen3:8b","created_at":"2026-09-02T10:46:12.183832Z","message":{"role":"assistant","content":"ört"},"done":false}
+{"model":"qwen3:8b","created_at":"2026-09-02T10:46:12.225621Z","message":{"role":"assistant","content":""},"done":true,"done_reason":"stop","total_duration":5379430125,"load_duration":1910375,"prompt_eval_count":21,"prompt_eval_duration":167413000,"eval_count":125,"eval_duration":5201772000}

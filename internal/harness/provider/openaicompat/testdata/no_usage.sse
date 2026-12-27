@@ -1,0 +1,6 @@
+# A server that sends no usage at all.
+data: {"choices":[{"index":0,"delta":{"content":"selam"}}]}
+
+data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}
+
+data: [DONE]

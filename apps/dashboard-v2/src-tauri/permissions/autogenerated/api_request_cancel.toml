@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-api-request-cancel"
+description = "Enables the api_request_cancel command without any pre-configured scope."
+commands.allow = ["api_request_cancel"]
+
+[[permission]]
+identifier = "deny-api-request-cancel"
+description = "Denies the api_request_cancel command without any pre-configured scope."
+commands.deny = ["api_request_cancel"]

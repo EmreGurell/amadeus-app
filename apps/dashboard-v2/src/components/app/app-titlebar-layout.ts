@@ -1,0 +1,5 @@
+export const APP_TITLEBAR_HEIGHT_PX = 46;
+export const APP_TITLEBAR_CONTROL_SIZE_PX = 32;
+export const APP_TITLEBAR_CONTROL_GAP_PX = 8;
+export const APP_TITLEBAR_CONTROL_INSET = "max(0.75rem, var(--traffic-lights-inset, 0px))";
+export const APP_TITLEBAR_CONTENT_INSET = `calc(${APP_TITLEBAR_CONTROL_INSET} + ${APP_TITLEBAR_CONTROL_SIZE_PX}px + ${APP_TITLEBAR_CONTROL_GAP_PX}px)`;

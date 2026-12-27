@@ -1,0 +1,161 @@
+// The app's icons: OpenAI's set (the one ChatGPT and Codex draw), under the names the app already used.
+// One not in the set is drawn here in the same weight. Service marks live in components/app/icons.tsx.
+import type { ReactNode, SVGProps } from "react";
+import * as glyphs from "./openai";
+
+export type IconProps = Omit<SVGProps<SVGSVGElement>, "width" | "height"> & { size?: number | string };
+type Glyph = (props: SVGProps<SVGSVGElement>) => React.JSX.Element;
+
+// The set is filled outlines, so a stroke width has nothing to act on and is dropped.
+export function icon(name: string, Draw: Glyph, defaultSize: number = 24) {
+  return function Icon({ size = defaultSize, strokeWidth: _strokeWidth, className, ...props }: IconProps) {
+    const named = props["aria-label"] !== undefined || props["aria-labelledby"] !== undefined || props.role !== undefined;
+    return <Draw {...(named ? {} : { "aria-hidden": true })} {...props} className={`icon-${name}${className ? ` ${className}` : ""}`} height={size} width={size} />;
+  };
+}
+
+const drawn = (children: ReactNode): Glyph => (props) => <svg fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+  viewBox="0 0 24 24" {...props}>{children}</svg>;
+
+export const X = icon("x", glyphs.X);
+export const Search = icon("search", glyphs.Search);
+export const Plus = icon("plus", glyphs.Plus);
+export const Minus = icon("minus", glyphs.Minus);
+export const Check = icon("check", glyphs.Check);
+export const ChevronDown = icon("chevron-down", glyphs.ChevronDown);
+export const ChevronUp = icon("chevron-up", glyphs.ChevronUp);
+export const ChevronLeft = icon("chevron-left", glyphs.ChevronLeft);
+export const ChevronRight = icon("chevron-right", glyphs.ChevronRight);
+export const Trash2 = icon("trash-2", glyphs.Trash);
+export const MoreHorizontal = icon("more-horizontal", glyphs.DotsHorizontal);
+export const Ellipsis = icon("ellipsis", glyphs.DotsHorizontal);
+export const FileText = icon("file-text", glyphs.FileDocument);
+export const FilePlus2 = icon("file-plus-2", glyphs.UploadDocuments);
+export const Zap = icon("zap", glyphs.Bolt);
+export const Bell = icon("bell", glyphs.Bell);
+export const Terminal = icon("terminal", glyphs.Terminal);
+export const Users = icon("users", glyphs.Members);
+export const UsersRound = icon("users-round", glyphs.Members);
+export const UserRound = icon("user-round", glyphs.User);
+export const Play = icon("play", glyphs.PlayTriangle);
+export const Pause = icon("pause", glyphs.PauseSm);
+export const Link = icon("link", glyphs.Link);
+export const Link2 = icon("link-2", glyphs.Link);
+export const Eye = icon("eye", glyphs.Eye);
+export const EyeOff = icon("eye-off", glyphs.EyeOff);
+export const Copy = icon("copy", glyphs.Copy);
+export const CopyMinus = icon("copy-minus", glyphs.SquareCheckboxUnchecked);
+export const Square = icon("square", glyphs.SquareCheckboxUnchecked);
+export const Brain = icon("brain", glyphs.Brain);
+export const BrainCircuit = icon("brain-circuit", glyphs.Brain);
+export const Bot = icon("bot", glyphs.RobotHead);
+export const WandSparkles = icon("wand-sparkles", glyphs.Sparkles);
+export const Sparkles = icon("sparkles", glyphs.Sparkles);
+export const Plug = icon("plug", glyphs.Plugin);
+export const NotebookText = icon("notebook-text", glyphs.Notebook);
+export const ListChecks = icon("list-checks", glyphs.Tasks);
+export const Keyboard = icon("keyboard", glyphs.Keyboard);
+export const Clock = icon("clock", glyphs.Clock);
+export const Clock3 = icon("clock-3", glyphs.Clock);
+export const AlarmClock = icon("alarm-clock", glyphs.Stopwatch);
+export const CircleCheck = icon("circle-check", glyphs.CheckCircle);
+export const CircleX = icon("circle-x", glyphs.XCircle);
+export const CircleAlert = icon("circle-alert", glyphs.ExclamationMarkCircle);
+export const Circle = icon("circle", glyphs.EmptyCircle);
+export const ArrowLeft = icon("arrow-left", glyphs.ArrowLeft);
+export const ArrowRight = icon("arrow-right", glyphs.ArrowRight);
+export const ArrowUp = icon("arrow-up", glyphs.ArrowUp);
+export const ArrowDown = icon("arrow-down", glyphs.ArrowDown);
+export const ArrowRightLeft = icon("arrow-right-left", glyphs.CompareArrows);
+export const Upload = icon("upload", glyphs.Share);
+export const Download = icon("download", glyphs.Download);
+export const ShieldCheck = icon("shield-check", glyphs.ShieldCheck);
+export const RotateCw = icon("rotate-cw", glyphs.ArrowRotateCw);
+export const RotateCcw = icon("rotate-ccw", glyphs.ArrowRotateCcw);
+export const RefreshCw = icon("refresh-cw", glyphs.Regenerate);
+export const MessageCircle = icon("message-circle", glyphs.Chat);
+export const MessageSquare = icon("message-square", glyphs.Comment);
+export const Mail = icon("mail", glyphs.Mail);
+export const Image = icon("image", glyphs.ImageSquare);
+export const ImagePlus = icon("image-plus", glyphs.ImageSquare);
+export const Globe = icon("globe", glyphs.Globe);
+export const Folder = icon("folder", glyphs.Folder);
+export const FolderClosed = icon("folder-closed", glyphs.Folder);
+export const FolderOpen = icon("folder-open", glyphs.FolderOpen);
+export const FolderCog = icon("folder-cog", glyphs.FolderOpen);
+export const FolderLock = icon("folder-lock", glyphs.ShieldLock);
+export const ExternalLink = icon("external-link", glyphs.ExternalLink);
+export const CalendarClock = icon("calendar-clock", glyphs.CalendarAlt);
+export const CalendarDays = icon("calendar-days", glyphs.Calendar);
+export const VolumeX = icon("volume-x", glyphs.SoundOffSpeaker);
+export const Volume2 = icon("volume-2", glyphs.SoundOnReadOutLoudSpeaker);
+export const TextSearch = icon("text-search", glyphs.SearchFeed);
+export const SlidersHorizontal = icon("sliders-horizontal", glyphs.SettingsSlider);
+export const Settings2 = icon("settings-2", glyphs.SettingsSlider);
+export const Shuffle = icon("shuffle", glyphs.Shuffle);
+export const Radio = icon("radio", glyphs.Status);
+export const Paperclip = icon("paperclip", glyphs.Paperclip);
+export const PanelRight = icon("panel-right", glyphs.SidebarRight);
+export const Palette = icon("palette", glyphs.ColorTheme);
+export const Package = icon("package", glyphs.Cube);
+export const Cpu = icon("cpu", glyphs.Cube);
+export const Monitor = icon("monitor", glyphs.Desktop);
+export const Mic = icon("mic", glyphs.Mic);
+export const MicOff = icon("mic-off", glyphs.MicOff);
+export const MemoryStick = icon("memory-stick", glyphs.Storage);
+export const Database = icon("database", glyphs.Storage);
+export const Maximize2 = icon("maximize-2", glyphs.ExpandLg);
+export const LockKeyhole = icon("lock-keyhole", glyphs.Lock);
+export const KeyRound = icon("key-round", glyphs.Key);
+export const History = icon("history", glyphs.History);
+export const Hand = icon("hand", glyphs.HandRaised);
+export const GitPullRequest = icon("git-pull-request", glyphs.PullRequestOpen);
+export const ClipboardPaste = icon("clipboard-paste", glyphs.Clipboard);
+export const AppWindow = icon("app-window", glyphs.Widget);
+export const Archive = icon("archive", glyphs.Archive);
+export const ArchiveRestore = icon("archive-restore", glyphs.Unarchive);
+export const Settings = icon("settings", glyphs.SettingsCog);
+export const CircleArrowUp = icon("circle-arrow-up", glyphs.Upgrade);
+export const ChartColumn = icon("chart-column", glyphs.BarChart);
+export const Gauge = icon("gauge", glyphs.SpeedometerLatencySpeed);
+export const Smartphone = icon("smartphone", glyphs.Mobile);
+export const AudioLines = icon("audio-lines", glyphs.VoiceLight);
+export const Shapes = icon("shapes", glyphs.ToolsSkills);
+export const SquarePen = icon("square-pen", glyphs.ComposeEditSquare);
+export const FolderPlus = icon("folder-plus", glyphs.FolderPlus);
+export const PanelLeft = icon("panel-left", glyphs.SidebarLeft);
+export const Funnel = icon("funnel", glyphs.Filter);
+export const GitBranch = icon("git-branch", glyphs.Branch);
+export const Wrench = icon("wrench", glyphs.Tools);
+export const CornerDownLeft = icon("corner-down-left", glyphs.ArrowCurvedLeft);
+export const BookOpen = icon("book-open", glyphs.BookOpen);
+export const Briefcase = icon("briefcase", glyphs.Suitcase);
+export const ChartNoAxesColumn = icon("chart-no-axes-column", glyphs.BarChart);
+export const Code = icon("code", glyphs.Code);
+export const FlaskConical = icon("flask-conical", glyphs.Flask);
+export const Heart = icon("heart", glyphs.Heart);
+export const Info = icon("info", glyphs.InfoCircle);
+export const Pen = icon("pen", glyphs.Pencil);
+export const Pencil = icon("pencil", glyphs.Pencil);
+export const Star = icon("star", glyphs.Star);
+export const ArrowUpRight = icon("arrow-up-right", glyphs.ArrowUpRight);
+export const Diff = icon("diff", glyphs.Compare);
+export const GitCommitHorizontal = icon("git-commit-horizontal", glyphs.Commit);
+export const GitCompare = icon("git-compare", glyphs.Compare);
+export const Laptop = icon("laptop", glyphs.Desktop);
+export const ClipboardList = icon("clipboard-list", glyphs.Tasks);
+export const MessageCircleQuestionMark = icon("message-circle-question-mark", glyphs.CircleQuestion);
+export const Scissors = icon("scissors", glyphs.Scissor);
+export const Smile = icon("smile", glyphs.SimpleSmile);
+export const SpellCheck = icon("spell-check", glyphs.Spelling);
+
+export const LoaderCircle = icon("loader-circle", drawn(<path d="M21 12a9 9 0 1 1-6.2-8.56" />));
+export const Coffee = icon("coffee", drawn(<><path d="M4 9.5h13v6a4.5 4.5 0 0 1-4.5 4.5h-4A4.5 4.5 0 0 1 4 15.5z" /><path d="M17 11h1.25a2.75 2.75 0 0 1 0 5.5H17" /><path d="M8.25 3v2.75M12.75 3v2.75" /></>));
+export const Target = icon("target", drawn(<><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="4" /></>));
+export const Columns2 = icon("columns-2", drawn(<><rect height="16" rx="3" width="18" x="3" y="4" /><path d="M12 4v16" /></>));
+export const FolderMinus = icon("folder-minus", drawn(<><path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><path d="M9.5 13.25h5" /></>));
+export const FileX = icon("file-x", drawn(<><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="m10 11.5 4 4M14 11.5l-4 4" /></>));
+
+export { Check as CheckIcon, ChevronDown as ChevronDownIcon, ChevronLeft as ChevronLeftIcon, ChevronRight as ChevronRightIcon, ChevronUp as ChevronUpIcon,
+  ArrowDown as ArrowDownIcon, Copy as CopyIcon, Download as DownloadIcon, LoaderCircle as Loader2Icon, Paperclip as PaperclipIcon, Search as SearchIcon,
+  Terminal as TerminalIcon, Trash2 as Trash2Icon, X as XIcon, CornerDownLeft as CornerDownLeftIcon, Image as ImageIcon, Plus as PlusIcon, Square as SquareIcon };

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-chat-window-claim-seed"
+description = "Enables the chat_window_claim_seed command without any pre-configured scope."
+commands.allow = ["chat_window_claim_seed"]
+
+[[permission]]
+identifier = "deny-chat-window-claim-seed"
+description = "Denies the chat_window_claim_seed command without any pre-configured scope."
+commands.deny = ["chat_window_claim_seed"]

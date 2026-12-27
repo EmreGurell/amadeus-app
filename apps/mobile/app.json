@@ -1,0 +1,31 @@
+{
+  "expo": {
+    "name": "Amadeus",
+    "slug": "amadeus-mobile",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "scheme": "amadeus",
+    "icon": "./assets/icon.png",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "app.amadeus.mobile",
+      "entitlements": {
+        "aps-environment": "development"
+      }
+    },
+    "android": {
+      "package": "app.amadeus.mobile",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#14120b"
+      }
+    },
+    "plugins": [
+      "expo-secure-store",
+      "expo-router",
+      "expo-notifications",
+      "expo-font"
+    ]
+  }
+}

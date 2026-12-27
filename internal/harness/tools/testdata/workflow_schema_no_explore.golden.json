@@ -1,0 +1,23 @@
+{
+  "description": "Yazdığın kısa bir JavaScript betiğini çalıştırır; betik okuma araçlarını kendisi çağırır ve sana yalnız döndürdüğü sonuç gelir (ara çıktılar bağlamına girmez). Çok dosyada aynı işi yapmak için kullan (say, süz, karşılaştır, topla). Tek dosya ya da tek arama için doğrudan Read / Grep kullan.\nBetik bir async fonksiyonun gövdesidir: await ve return geçerli. Kullanılabilenler: tools.Read, tools.Grep, tools.Glob, tools.CodeGraph (varsa); argümanları o aracın şemasıyla aynı nesne, sonuç aracın metin çıktısı (string; Read satır numaralıdır), araç hatası Error olarak fırlar. Promise.all ile paralel çağırabilirsin. log(...) günlük satırı ekler. require, import, dosya, ağ, zamanlayıcı ve console yok.\nÖrnek:\nconst out = await tools.Grep({pattern: \"TODO\", glob: \"**/*.go\", output_mode: \"count\", max_results: 500});\nconst rows = out.split(\"\\n\").map(l =\u003e l.match(/^(.*): (\\d+)$/)).filter(Boolean);\nreturn rows.map(m =\u003e ({file: m[1], n: Number(m[2])})).sort((a, b) =\u003e b.n - a.n).slice(0, 3);\nSınırlar: 300 sn, 500 araç çağrısı, yanıt en çok 30000 karakter. Aynı anda tek Workflow çalışır: birden çok işi tek betikte topla, aynı mesajda iki Workflow çağırma.",
+  "name": "Workflow",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "script": {
+        "type": "string",
+        "description": "JavaScript betiği (async fonksiyon gövdesi), en çok 32 KiB"
+      },
+      "title": {
+        "type": "string",
+        "maxLength": 80,
+        "description": "Ne yaptığını anlatan kısa başlık (kullanıcıya gösterilir)"
+      }
+    },
+    "required": [
+      "script",
+      "title"
+    ],
+    "additionalProperties": false
+  }
+}

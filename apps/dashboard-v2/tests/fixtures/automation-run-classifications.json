@@ -1,0 +1,109 @@
+[
+  {
+    "name": "completed task succeeds",
+    "run": { "outcome": "created", "task_status": "done", "detail": null },
+    "expected": "success"
+  },
+  {
+    "name": "sent connector succeeds",
+    "run": {
+      "outcome": "created",
+      "task_status": "done",
+      "detail": { "delivery": [{ "type": "connector", "status": "sent" }] }
+    },
+    "expected": "success"
+  },
+  {
+    "name": "run error fails",
+    "run": { "outcome": "error", "task_status": null, "detail": null },
+    "expected": "failure"
+  },
+  {
+    "name": "task error fails",
+    "run": { "outcome": "created", "task_status": "error", "detail": null },
+    "expected": "failure"
+  },
+  {
+    "name": "cancelled task is neutral",
+    "run": {
+      "outcome": "created",
+      "task_status": "error",
+      "task_error": "cancelled: Kullanıcı tarafından çalıştırılmadan iptal edildi",
+      "detail": null
+    },
+    "expected": "neutral"
+  },
+  {
+    "name": "failed connector fails",
+    "run": {
+      "outcome": "created",
+      "task_status": "done",
+      "detail": { "delivery": [{ "type": "connector", "status": "failed" }] }
+    },
+    "expected": "failure"
+  },
+  {
+    "name": "unavailable connector fails",
+    "run": {
+      "outcome": "created",
+      "task_status": "done",
+      "detail": { "delivery": [{ "type": "connector", "status": "blocked_adapter_unavailable" }] }
+    },
+    "expected": "failure"
+  },
+  {
+    "name": "pending connector is pending",
+    "run": {
+      "outcome": "created",
+      "task_status": "done",
+      "detail": { "delivery": [{ "type": "connector", "status": "pending_result" }] }
+    },
+    "expected": "pending"
+  },
+  {
+    "name": "active task stays neutral",
+    "run": { "outcome": "created", "task_status": "running", "detail": null },
+    "expected": "neutral",
+    "expected_label": "Görev sürüyor",
+    "expected_dot_tone": "bg-text-dim"
+  },
+  {
+    "name": "pending task waits for a runner",
+    "run": { "outcome": "created", "task_status": "pending", "detail": null },
+    "expected": "neutral",
+    "expected_label": "Çalıştırıcı bekleniyor",
+    "expected_dot_tone": "bg-text-dim"
+  },
+  {
+    "name": "skipped run stays neutral",
+    "run": { "outcome": "skipped", "task_status": null, "detail": null },
+    "expected": "neutral"
+  },
+  {
+    "name": "unposted connector stays neutral",
+    "run": {
+      "outcome": "created",
+      "task_status": "done",
+      "detail": { "delivery": [{ "type": "connector", "status": "ready_unposted" }] }
+    },
+    "expected": "neutral"
+  },
+  {
+    "name": "unposted agent chat follows completed task state",
+    "run": {
+      "outcome": "created",
+      "task_status": "done",
+      "detail": { "delivery": [{ "type": "agent_chat", "status": "ready_unposted" }] }
+    },
+    "expected": "success"
+  },
+  {
+    "name": "unposted agent chat follows active task state",
+    "run": {
+      "outcome": "created",
+      "task_status": "running",
+      "detail": { "delivery": [{ "type": "agent_chat", "status": "ready_unposted" }] }
+    },
+    "expected": "neutral"
+  }
+]

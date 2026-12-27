@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-notify-subagent-approval"
+description = "Enables the notify_subagent_approval command without any pre-configured scope."
+commands.allow = ["notify_subagent_approval"]
+
+[[permission]]
+identifier = "deny-notify-subagent-approval"
+description = "Denies the notify_subagent_approval command without any pre-configured scope."
+commands.deny = ["notify_subagent_approval"]

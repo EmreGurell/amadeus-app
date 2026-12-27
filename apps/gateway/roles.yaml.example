@@ -1,0 +1,14 @@
+# Amadeus Faz 4 - rol->brand eşleme. accounts.yaml'ın aksine sır/yerel yol
+# içermez, gerçek roles.yaml de commit edilebilir (henüz kesinleşmedi, bkz.
+# Amadeus#3 adım 3).
+roles:
+  - id: ceo
+    brand: claude
+    extra_args: ["--model", "opus"]
+  - id: coder
+    brand: claude
+    # acceptEdits: coder must write real files non-interactively - without it
+    # claude -p silently skips the write (no error, no file).
+    extra_args: ["--model", "sonnet", "--permission-mode", "acceptEdits"]
+  - id: qa
+    brand: codex

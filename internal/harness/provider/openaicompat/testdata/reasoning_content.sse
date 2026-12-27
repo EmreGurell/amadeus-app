@@ -1,0 +1,10 @@
+# Shape from DeepSeek's thinking mode and Chat Completions pages: reasoning_content before content, usage on the last content chunk with the cache hit count.
+data: {"choices":[{"index":0,"delta":{"role":"assistant","content":null,"reasoning_content":"önce "},"finish_reason":null}],"usage":null}
+
+data: {"choices":[{"index":0,"delta":{"content":null,"reasoning_content":"düşün"},"finish_reason":null}],"usage":null}
+
+data: {"choices":[{"index":0,"delta":{"content":"cevap","reasoning_content":null},"finish_reason":null}],"usage":null}
+
+data: {"choices":[{"index":0,"delta":{"content":""},"finish_reason":"stop"}],"usage":{"prompt_tokens":50,"completion_tokens":9,"prompt_cache_hit_tokens":30,"prompt_cache_miss_tokens":20}}
+
+data: [DONE]

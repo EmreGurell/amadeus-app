@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-chat-window-close-commit"
+description = "Enables the chat_window_close_commit command without any pre-configured scope."
+commands.allow = ["chat_window_close_commit"]
+
+[[permission]]
+identifier = "deny-chat-window-close-commit"
+description = "Denies the chat_window_close_commit command without any pre-configured scope."
+commands.deny = ["chat_window_close_commit"]

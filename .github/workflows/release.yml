@@ -1,0 +1,204 @@
+# A tag makes a release: v1.2.3 goes to the stable channel, v1.2.3-beta.1 to beta.
+# What has to be set up once: scripts/release/README.md
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  # Two releases at once could move the beta channel backwards.
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  package:
+    strategy:
+      matrix:
+        include:
+          - { os: macos-26, runtime: darwin-arm64, triple: aarch64-apple-darwin, bundles: 'app,dmg', name: aarch64 }
+          - { os: macos-26, runtime: darwin-x64, triple: x86_64-apple-darwin, bundles: 'app,dmg', name: x64 }
+          - { os: windows-latest, runtime: win32-x64, triple: x86_64-pc-windows-msvc, bundles: nsis, name: x64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    environment: release
+    defaults:
+      run:
+        shell: bash
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          # A release is built from the tag alone, not from what another run left behind.
+          cache: false
+      - name: Rust target
+        run: rustup target add ${{ matrix.triple }}
+      - name: Version from the tag
+        run: |
+          node --input-type=module -e '
+            import { parseTag } from "./scripts/release/version.mjs";
+            import { writeFileSync } from "node:fs";
+            writeFileSync("version.conf.json", JSON.stringify({ version: parseTag(process.env.TAG).version }));
+          '
+      - name: Update signing key
+        env:
+          KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: test -n "$KEY" || { echo "::error::TAURI_SIGNING_PRIVATE_KEY is not set (scripts/release/README.md)"; exit 1; }
+      - name: Apple certificate
+        if: runner.os == 'macOS'
+        env:
+          CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          API_KEY_FILE: ${{ secrets.APPLE_API_KEY_FILE }}
+        run: |
+          if [ -z "$CERTIFICATE" ]; then
+            case "$TAG" in *-beta.*) ;; *) echo "::error::A stable release needs APPLE_CERTIFICATE"; exit 1 ;; esac
+            echo "::warning::No APPLE_CERTIFICATE: macOS will refuse to open this beta until the person allows it by hand"
+            exit 0
+          fi
+          keychain="$RUNNER_TEMP/release.keychain-db"
+          password="$(openssl rand -hex 24)"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 7200 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          printf '%s' "$CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          identity="$(security find-identity -v -p codesigning "$keychain" | grep -o '"Developer ID Application[^"]*"' | head -1 | tr -d '"')"
+          test -n "$identity" || { echo "::error::The certificate is not a Developer ID Application certificate"; exit 1; }
+          printf '%s' "$API_KEY_FILE" > "$RUNNER_TEMP/apple-api-key.p8"
+          {
+            echo "APPLE_SIGNING_IDENTITY=$identity"
+            echo "AMADEUS_HELPER_IDENTITY=$identity"
+            echo "APPLE_API_KEY_PATH=$RUNNER_TEMP/apple-api-key.p8"
+          } >> "$GITHUB_ENV"
+      - run: npm ci --no-audit --no-fund
+        working-directory: apps/dashboard/backend
+      - run: npm ci --no-audit --no-fund
+        working-directory: apps/dashboard-v2
+      - name: Services inside the package
+        run: node scripts/release/build-runtime.mjs ${{ matrix.runtime }}
+      # Everything npm and cargo run happens here, where no secret is in reach.
+      - name: App
+        working-directory: apps/dashboard-v2
+        env:
+          # Where the package looks for its updates: the project that built it.
+          AMADEUS_RELEASE_REPO: ${{ github.repository }}
+        run: |
+          npx --no-install tauri build --no-bundle --target ${{ matrix.triple }} --features standalone \
+            --config src-tauri/tauri.release.conf.json --config ../../version.conf.json
+      - name: Package and sign
+        working-directory: apps/dashboard-v2
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          API_KEY: ${{ secrets.APPLE_API_KEY }}
+        run: |
+          # With these two set, tauri also notarizes the app.
+          if [ -n "${APPLE_API_KEY_PATH:-}" ]; then export APPLE_API_ISSUER="$API_ISSUER" APPLE_API_KEY="$API_KEY"; fi
+          npx --no-install tauri bundle --target ${{ matrix.triple }} --features standalone --bundles ${{ matrix.bundles }} \
+            --config src-tauri/tauri.release.conf.json --config ../../version.conf.json
+      - name: Collect
+        env:
+          FROM: apps/dashboard-v2/src-tauri/target/${{ matrix.triple }}/release/bundle
+        run: |
+          mkdir packages
+          version="${TAG#v}"
+          if [ "$RUNNER_OS" = macOS ]; then
+            # Tauri gives both macOS archives the same name.
+            cp "$FROM/macos/Amadeus.app.tar.gz" "packages/Amadeus_${version}_${{ matrix.name }}.app.tar.gz"
+            cp "$FROM/macos/Amadeus.app.tar.gz.sig" "packages/Amadeus_${version}_${{ matrix.name }}.app.tar.gz.sig"
+            cp "$FROM"/dmg/*.dmg "packages/Amadeus_${version}_${{ matrix.name }}.dmg"
+          else
+            cp "$FROM"/nsis/*-setup.exe "packages/Amadeus_${version}_x64-setup.exe"
+            cp "$FROM"/nsis/*-setup.exe.sig "packages/Amadeus_${version}_x64-setup.exe.sig"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages-${{ matrix.runtime }}
+          path: packages
+          if-no-files-found: error
+
+  publish:
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          path: packages
+          merge-multiple: true
+      - name: Release
+        run: |
+          # The message of an annotated tag is what people read in the app.
+          : > notes.md
+          read -r type sha < <(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq '"\(.object.type) \(.object.sha)"')
+          if [ "$type" = tag ]; then gh api "repos/$GH_REPO/git/tags/$sha" --jq .message > notes.md; fi
+          node scripts/release/latest.mjs manifest "$GH_REPO" "$TAG" packages notes.md packages/latest.json
+          # Neither channel goes back: an older stable version that comes out late is not the latest.
+          kind=--latest
+          case "$TAG" in
+            *-beta.*) kind=--prerelease ;;
+            *)
+              current="$(gh release list --exclude-drafts --exclude-pre-releases --limit 100 --json tagName,isLatest --jq '.[] | select(.isLatest) | .tagName')"
+              if [ -n "$current" ]; then
+                mkdir stable
+                gh release download "$current" --pattern latest.json --dir stable
+                result=0
+                node scripts/release/latest.mjs newer packages/latest.json stable/latest.json || result=$?
+                if [ "$result" = 10 ]; then kind=--latest=false; else test "$result" = 0; fi
+              fi ;;
+          esac
+          # A draft until every file is there: nobody is offered half a release.
+          gh release create "$TAG" --verify-tag --draft --title "Amadeus ${TAG#v}" --notes-file notes.md
+          gh release upload "$TAG" packages/*
+          gh release edit "$TAG" --draft=false "$kind"
+      - name: Beta channel
+        run: |
+          # The beta address always names the newest version, a stable one too.
+          mkdir now
+          if [ -n "$(gh release list --limit 1000 --json tagName --jq '.[] | select(.tagName == "beta") | .tagName')" ]; then
+            # Not there yet is the first time; anything else that goes wrong stops here.
+            if [ -n "$(gh release view beta --json assets --jq '.assets[] | select(.name == "latest.json") | .name')" ]; then
+              gh release download beta --pattern latest.json --dir now
+            fi
+          else
+            gh release create beta --prerelease --target "$GITHUB_SHA" --title "Beta kanalı" \
+              --notes "Uygulamanın beta kanalı bu adrese bakar. İndirmek için sürümlerden birini seç."
+          fi
+          if [ -f now/latest.json ]; then
+            result=0
+            node scripts/release/latest.mjs newer packages/latest.json now/latest.json || result=$?
+            if [ "$result" = 10 ]; then echo "The beta channel already has a newer version"; exit 0; fi
+            test "$result" = 0
+          fi
+          gh release upload beta packages/latest.json --clobber

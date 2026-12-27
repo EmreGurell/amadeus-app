@@ -1,0 +1,15 @@
+/* See offscreen-turns.tsx.
+ *
+ * Skipping brings paint containment, which clips at the turn's box. The box is widened for shadows and focus rings,
+ * with equal negative margins so nothing moves. Menus that reach further belong to a hovered or focused turn, which
+ * is therefore never contained. */
+[data-chat-turn-skip] {
+  width: auto;
+  margin: -8px;
+  padding: 8px;
+  contain-intrinsic-height: auto var(--chat-turn-height);
+}
+
+:not([data-chat-draw-all]) > [data-chat-turn-skip]:not(:hover):not(:focus-within) {
+  content-visibility: auto;
+}

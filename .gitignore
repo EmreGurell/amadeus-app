@@ -1,0 +1,53 @@
+.claude/settings.local.json
+.DS_Store
+.secrets/
+/accounts.yaml
+/agents.yaml
+/agents.cache.yaml
+/accounts.cache.yaml
+/skills.cache.yaml
+/roles.yaml
+/receipts/
+.gstack/
+/accounts/
+/skills/
+/approvals.jsonl
+
+# Graphify is a local, derived code index. The source tree remains authoritative;
+# committing the multi-megabyte snapshot would inflate every clone.
+/graphify-out/
+
+# Local runtime state. These directories contain live SQLite/WAL files and a
+# working vault checkout; neither is source code or a portable fixture.
+/harness/
+/attachments/
+/vault-clone/
+/vault-index/
+/vault-clone.active-repo
+/vault-clone.active-token-hash
+/vault-clone.active-auth-mode
+/vault-clone.git-token
+/vault-config.json
+/user-profile.json
+/.user-profile.json-*.tmp
+/.context/codex-session-id
+
+# Root-level tool caches (vitest writes node_modules/.vite here).
+/node_modules/
+
+# Production deploy (deploy/docker/prod.sh): real secrets and backups never enter git.
+/deploy/docker/prod.env
+/deploy/docker/backups/
+
+# Linux binaries built by bench/harbor/build.sh for the Harbor adapter.
+/bench/harbor/dist/
+__pycache__/
+# Harbor run output (transcripts; may contain secrets a model printed).
+/jobs/
+
+# Release packages (scripts/release).
+/dist-release/
+
+# One person's own build (bundle id, checkout path).
+/apps/dashboard-v2/src-tauri/tauri.local.conf.json
+/apps/dashboard-v2/src-tauri/Info.local.plist

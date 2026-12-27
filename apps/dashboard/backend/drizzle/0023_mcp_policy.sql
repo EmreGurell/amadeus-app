@@ -1,0 +1,1 @@
+ALTER TABLE `skills` ADD `mcp_policy` text;

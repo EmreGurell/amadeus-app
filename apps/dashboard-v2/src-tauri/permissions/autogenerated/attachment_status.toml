@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-attachment-status"
+description = "Enables the attachment_status command without any pre-configured scope."
+commands.allow = ["attachment_status"]
+
+[[permission]]
+identifier = "deny-attachment-status"
+description = "Denies the attachment_status command without any pre-configured scope."
+commands.deny = ["attachment_status"]

@@ -1,0 +1,98 @@
+# A stand-in for the remote Amadeus server while developing remote sign-in.
+# Same image as the VPS deploy; the data lives in a named volume so the
+# account survives restarts. Reach it from the desktop app as
+# http://localhost:3200 (requests arrive through Docker's port forward, so the
+# backend sees them as remote, not as direct loopback).
+#
+#   docker compose -f deploy/docker/remote-dev.compose.yml up --build -d
+#   docker compose -f deploy/docker/remote-dev.compose.yml down        # keep data
+#   docker compose -f deploy/docker/remote-dev.compose.yml down -v     # wipe data
+#
+# A server that listens beyond loopback refuses to start without
+# AMADEUS_PUBLIC_HOSTS (the exact hostnames its clients use, no ports). It is set
+# below for the port-forwarded http://localhost:3200; a real server lists its own
+# domain, e.g. AMADEUS_PUBLIC_HOSTS=amadeus.example.com
+#
+# Browser sign-in with Google or GitHub is optional: put the server's own OAuth
+# client in remote-dev.env (redirect URI <AMADEUS_PUBLIC_URL>/auth/callback):
+#   AMADEUS_PUBLIC_URL=http://localhost:3200
+#   AMADEUS_OAUTH_GOOGLE_CLIENT_ID=...    AMADEUS_OAUTH_GOOGLE_CLIENT_SECRET=...
+#   AMADEUS_OAUTH_GITHUB_CLIENT_ID=...    AMADEUS_OAUTH_GITHUB_CLIENT_SECRET=...
+#
+# The owner account is declared in remote-dev.env (gitignored), as on a real
+# server:
+#   AMADEUS_OWNER_USERNAME=...
+#   AMADEUS_OWNER_PASSWORD_HASH='scrypt$...'
+# Keep the single quotes: compose expands every $ in an unquoted value and the
+# backend then refuses the mangled hash. Make the hash without the password
+# touching argv:
+#   docker compose -f deploy/docker/remote-dev.compose.yml run --rm -T --no-deps \
+#     backend node dist/cli/hash-password < password.txt
+#
+# The gateway (S1) runs beside the backend and clients reach it only through
+# the backend's /gateway proxy, with their sign-in session. Two shared secrets
+# go in the same remote-dev.env (any long random strings; keep the quotes):
+#   AMADEUS_GATEWAY_TOKEN=...   guards the gateway's own API (backend -> gateway)
+#   AMADEUS_TASKS_TOKEN=...     lets the gateway read its rosters from the backend
+# Without them the gateway refuses to start. claude/codex are not in the image
+# unless built in; see gateway.Dockerfile.
+# Not shared yet: the secrets the backend writes for skills (root-owned, 0600)
+# are not readable by the unprivileged gateway; that belongs to the real server
+# deploy (S6).
+name: amadeus-remote-dev
+
+services:
+  backend:
+    build:
+      context: ../../apps/dashboard/backend
+    env_file:
+      - path: remote-dev.env
+        required: false
+    environment:
+      AMADEUS_DASHBOARD_DB_PATH: /data/dashboard.db
+      AMADEUS_SECRETS_DIR: /data/secrets
+      # Required: the backend does not start without it (see the note above).
+      AMADEUS_PUBLIC_HOSTS: localhost,127.0.0.1
+      # The gateway shares this container's network, so it is on loopback.
+      AMADEUS_GATEWAY_URL: http://127.0.0.1:8080
+      AMADEUS_GATEWAY_PROXY: "on"
+      PORT: "3100"
+    ports:
+      - "127.0.0.1:3200:3100"
+    volumes:
+      - backend-data:/data
+      # Where the gateway keeps each account's CLI config. The backend reads
+      # the signed-in identity from there after a login, so it needs the same
+      # path (read-only).
+      - gateway-accounts:/gateway/accounts:ro
+    # The gateway reads its rosters once at startup (a stale cache would stick
+    # for its whole run), so it waits for this.
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3100/auth/status').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  gateway:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/gateway.Dockerfile
+    env_file:
+      - path: remote-dev.env
+        required: false
+    # Same network namespace as the backend: the gateway keeps its loopback-only
+    # listener (nothing else can reach it) and the backend finds it on
+    # 127.0.0.1:8080. No ports of its own.
+    network_mode: "service:backend"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    volumes:
+      - gateway-data:/gateway
+      - gateway-accounts:/gateway/accounts
+
+volumes:
+  backend-data:
+  gateway-data:
+  gateway-accounts:

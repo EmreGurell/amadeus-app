@@ -1,0 +1,22 @@
+# Amadeus V1 hesap havuzu - gerçek accounts.yaml gitignored (VPS'e özel yollar).
+# Her hesap ayrı bir config-dir üzerinden izole ediliyor:
+#   Claude -> CLAUDE_CONFIG_DIR, Codex -> CODEX_HOME
+accounts:
+  - id: claude-1
+    brand: claude
+    config_env: CLAUDE_CONFIG_DIR
+    config_path: /home/amadeus/.config/amadeus/claude-1
+    command: claude
+    active: true
+  - id: claude-2
+    brand: claude
+    config_env: CLAUDE_CONFIG_DIR
+    config_path: /home/amadeus/.config/amadeus/claude-2
+    command: claude
+    active: true
+  - id: codex-1
+    brand: codex
+    config_env: CODEX_HOME
+    config_path: /home/amadeus/.config/amadeus/codex-1
+    command: codex
+    active: true

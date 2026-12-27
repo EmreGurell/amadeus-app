@@ -1,0 +1,22 @@
+/* The seek bar of the chat's audio player; --played is the part already heard. */
+.audio-seek {
+  appearance: none;
+  height: 16px;
+  background: transparent;
+  cursor: pointer;
+}
+.audio-seek::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--foreground) var(--played, 0%), rgb(255 255 255 / 0.18) var(--played, 0%));
+}
+.audio-seek::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: var(--foreground);
+}
+.audio-seek:disabled { cursor: default; }
+.audio-seek:disabled::-webkit-slider-thumb { opacity: 0; }

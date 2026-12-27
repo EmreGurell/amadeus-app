@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-chat-window-ack-returned"
+description = "Enables the chat_window_ack_returned command without any pre-configured scope."
+commands.allow = ["chat_window_ack_returned"]
+
+[[permission]]
+identifier = "deny-chat-window-ack-returned"
+description = "Denies the chat_window_ack_returned command without any pre-configured scope."
+commands.deny = ["chat_window_ack_returned"]

@@ -1,0 +1,189 @@
+/* The light that circles the composer while a turn runs. The look (gradients, masks, opacities, 1.96s a lap) is the
+ * dark "mono" / "md" beam of border-beam 1.4.1, © 2026 Jakub Antalik, MIT (see THIRD_PARTY_NOTICES.md).
+ *
+ * The package animates a registered custom property (the angle of its conic gradients), which no compositor can run:
+ * each frame restyled and repainted the composer and recomputed the compositing of the whole page, transcript
+ * included. Here the conic mask is a plain picture on an element that turns, and what it uncovers turns back by the
+ * same angle inside it, so the same light comes out of two `transform` animations that never touch the main thread.
+ *
+ * The turning square is a quarter of its size and scaled up: the gradients are soft, and its backing store is 1/16. */
+.composer-beam {
+  position: relative;
+  border-radius: 22px;
+  overflow: hidden;
+}
+
+.composer-beam-light {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  container-type: size;
+  pointer-events: none;
+}
+/* Both states animate even under reduced motion: the end of the fade takes the light off the page. */
+.composer-beam-light[data-composer-beam="active"] { animation: composer-beam-in 0.6s ease both; }
+.composer-beam-light[data-composer-beam="fading"] { animation: composer-beam-out 0.5s ease both; }
+
+.composer-beam-inner,
+.composer-beam-stroke,
+.composer-beam-bloom,
+.composer-beam-blur {
+  position: absolute;
+  inset: 0;
+  border-radius: 21px;
+  overflow: hidden;
+}
+
+/* A one-pixel ring along the border. */
+.composer-beam-stroke,
+.composer-beam-bloom {
+  padding: 1px;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+}
+
+/* A glow that fades out 28px from the border. */
+.composer-beam-inner {
+  border-radius: 22px;
+  opacity: 0.21;
+  -webkit-mask-image:
+    linear-gradient(white, transparent 28px, transparent calc(100% - 28px), white),
+    linear-gradient(to right, white, transparent 28px, transparent calc(100% - 28px), white);
+  -webkit-mask-composite: source-over;
+  mask-image:
+    linear-gradient(white, transparent 28px, transparent calc(100% - 28px), white),
+    linear-gradient(to right, white, transparent 28px, transparent calc(100% - 28px), white);
+  mask-composite: add;
+}
+.composer-beam-stroke { opacity: 0.13; }
+.composer-beam-bloom { opacity: 0.12; }
+.composer-beam-blur { filter: blur(8px) brightness(1.3) saturate(1.2); }
+
+/* Turns about the composer's center; 4 × 35.5 = 142% of its longer side covers it at every angle.
+ * Thirty laps to an iteration: WebKit wakes the page at each iteration's end. */
+.composer-beam-spin {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 35.5cqmax;
+  height: 35.5cqmax;
+  margin: -17.75cqmax 0 0 -17.75cqmax;
+  transform: rotate(0deg) scale(4);
+  animation: composer-beam-spin 58.8s linear infinite;
+}
+.composer-beam-still {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 100cqw;
+  height: 100cqh;
+  margin: -50cqh 0 0 -50cqw;
+  transform: rotate(0deg) scale(0.25);
+  animation: composer-beam-still 58.8s linear infinite;
+}
+
+.composer-beam-inner > .composer-beam-spin,
+.composer-beam-stroke > .composer-beam-spin {
+  -webkit-mask-image: conic-gradient(
+    transparent 0%, transparent 30%,
+    rgba(255, 255, 255, 0.1) 36%, rgba(255, 255, 255, 0.35) 44%,
+    white 52%, white 80%,
+    rgba(255, 255, 255, 0.35) 86%, rgba(255, 255, 255, 0.1) 92%,
+    transparent 95%, transparent 100%
+  );
+  mask-image: conic-gradient(
+    transparent 0%, transparent 30%,
+    rgba(255, 255, 255, 0.1) 36%, rgba(255, 255, 255, 0.35) 44%,
+    white 52%, white 80%,
+    rgba(255, 255, 255, 0.35) 86%, rgba(255, 255, 255, 0.1) 92%,
+    transparent 95%, transparent 100%
+  );
+}
+
+.composer-beam-inner .composer-beam-still {
+  border-radius: 22px;
+  background:
+    radial-gradient(ellipse 63px 36px at 33% -7.4%, rgba(180, 180, 180, 0.225), transparent),
+    radial-gradient(ellipse 54px 32px at 12% -5%, rgba(140, 140, 140, 0.225), transparent),
+    radial-gradient(ellipse 36px 63px at 2.1% 68.3%, rgba(160, 160, 160, 0.225), transparent),
+    radial-gradient(ellipse 18px 32px at 2.1% 68.3%, rgba(130, 130, 130, 0.225), transparent),
+    radial-gradient(ellipse 162px 29px at 74.4% 100%, rgba(170, 170, 170, 0.225), transparent),
+    radial-gradient(ellipse 77px 23px at 55% 100%, rgba(150, 150, 150, 0.225), transparent),
+    radial-gradient(ellipse 67px 29px at 93.9% 0%, rgba(190, 190, 190, 0.225), transparent),
+    radial-gradient(ellipse 23px 38px at 100% 27.1%, rgba(145, 145, 145, 0.225), transparent),
+    radial-gradient(ellipse 47px 43px at 100% 27.1%, rgba(165, 165, 165, 0.225), transparent);
+  box-shadow: inset 0 0 9px 1px rgba(255, 255, 255, 0.27);
+}
+
+.composer-beam-stroke .composer-beam-still {
+  background:
+    radial-gradient(ellipse 70px 40px at 33% -7.4%, rgb(180, 180, 180), transparent),
+    radial-gradient(ellipse 60px 35px at 12% -5%, rgb(140, 140, 140), transparent),
+    radial-gradient(ellipse 40px 70px at 2.1% 68.3%, rgb(160, 160, 160), transparent),
+    radial-gradient(ellipse 20px 35px at 2.1% 68.3%, rgb(130, 130, 130), transparent),
+    radial-gradient(ellipse 180px 32px at 74.4% 100%, rgb(170, 170, 170), transparent),
+    radial-gradient(ellipse 85px 26px at 55% 100%, rgb(150, 150, 150), transparent),
+    radial-gradient(ellipse 74px 32px at 93.9% 0%, rgb(190, 190, 190), transparent),
+    radial-gradient(ellipse 26px 42px at 100% 27.1%, rgb(145, 145, 145), transparent),
+    radial-gradient(ellipse 52px 48px at 100% 27.1%, rgb(165, 165, 165), transparent);
+}
+
+/* The bright head of the stroke travels with the mask. */
+.composer-beam-arc {
+  position: absolute;
+  inset: 0;
+  background: conic-gradient(
+    transparent 0%, transparent 54%,
+    rgba(255, 255, 255, 0.1) 57%,
+    rgba(255, 255, 255, 0.3) 60%,
+    rgba(255, 255, 255, 0.6) 63%,
+    rgba(255, 255, 255, 0.75) 66%,
+    rgba(255, 255, 255, 0.6) 69%,
+    rgba(255, 255, 255, 0.3) 72%,
+    rgba(255, 255, 255, 0.1) 75%,
+    transparent 78%, transparent 100%
+  );
+}
+
+.composer-beam-bloom .composer-beam-spin {
+  background: conic-gradient(
+    transparent 0%, transparent 58%,
+    rgba(255, 255, 255, 0.03) 62%,
+    rgba(255, 255, 255, 0.08) 65%,
+    rgba(255, 255, 255, 0.2) 67%,
+    rgba(255, 255, 255, 0.45) 69%,
+    rgba(255, 255, 255, 0.85) 70%,
+    rgba(255, 255, 255, 0.85) 70.5%,
+    rgba(255, 255, 255, 0.45) 71.5%,
+    rgba(255, 255, 255, 0.2) 73%,
+    rgba(255, 255, 255, 0.08) 75%,
+    rgba(255, 255, 255, 0.03) 78%,
+    transparent 82%
+  );
+}
+
+@keyframes composer-beam-spin {
+  from { transform: rotate(0deg) scale(4); }
+  to { transform: rotate(10800deg) scale(4); }
+}
+@keyframes composer-beam-still {
+  from { transform: rotate(0deg) scale(0.25); }
+  to { transform: rotate(-10800deg) scale(0.25); }
+}
+@keyframes composer-beam-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes composer-beam-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+/* Reduced motion: the light rests where a lap starts. (The app's own setting, data-reduced-motion, ends every
+ * animation at once in index.css, which leaves the same resting transforms.) */
+@media (prefers-reduced-motion: reduce) {
+  .composer-beam-spin,
+  .composer-beam-still { animation: none; }
+}

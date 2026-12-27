@@ -1,0 +1,15 @@
+# Recorded 2026-11-24 from Ollama 0.40.17, POST /v1/chat/completions, qwen3:8b. Text only.
+data: {"id":"chatcmpl-723","object":"chat.completion.chunk","created":1795548066,"model":"qwen3:8b","system_fingerprint":"fp_ollama","choices":[{"index":0,"delta":{"role":"assistant","content":"Mer"},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-723","object":"chat.completion.chunk","created":1795548066,"model":"qwen3:8b","system_fingerprint":"fp_ollama","choices":[{"index":0,"delta":{"content":"hab"},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-723","object":"chat.completion.chunk","created":1795548066,"model":"qwen3:8b","system_fingerprint":"fp_ollama","choices":[{"index":0,"delta":{"content":"a"},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-723","object":"chat.completion.chunk","created":1795548066,"model":"qwen3:8b","system_fingerprint":"fp_ollama","choices":[{"index":0,"delta":{"content":"."},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-723","object":"chat.completion.chunk","created":1795548066,"model":"qwen3:8b","system_fingerprint":"fp_ollama","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}
+
+data: {"id":"chatcmpl-723","object":"chat.completion.chunk","created":1795548066,"model":"qwen3:8b","system_fingerprint":"fp_ollama","choices":[],"usage":{"prompt_tokens":22,"prompt_tokens_details":{"cached_tokens":1},"completion_tokens":5,"total_tokens":27},"timings":{"prompt_n":22,"prompt_ms":277,"prompt_per_token_ms":12.590909090909092,"prompt_per_second":79.42238267148015,"predicted_n":5,"predicted_ms":407,"predicted_per_token_ms":81.4,"predicted_per_second":12.285012285012286}}
+
+data: [DONE]
+

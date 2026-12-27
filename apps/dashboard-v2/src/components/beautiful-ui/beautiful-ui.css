@@ -1,0 +1,785 @@
+/*
+ * Beautiful UI (https://www.beautifului.dev, https://github.com/slev12397/beautiful-ui)
+ * MIT License, Copyright (c) 2026 Shane Levine. See THIRD_PARTY_NOTICES.md.
+ *
+ * First generated from upstream app/globals.css @ 44a274e598395ab61e7c96c26fda2758780253b7; maintained by hand since.
+ * Every token and rule is scoped under `.bui`. By default the tokens follow the Amadeus theme (index.css);
+ * `<html data-bui-theme="original">` brings back the upstream dark values.
+ * See README.md in this folder for the full list of deviations.
+ */
+/* shadow-plugin (flornkm) — smooth, layered shadow stacks. The unprefixed
+ * entry maps them onto Tailwind's --shadow-xs…2xl scale; our semantic tokens
+ * below build on those values so the whole app picks up the smooth shadows. */
+
+/* GENERIC FOUNDATION — tokens, @theme, base rules, the primitive-*
+ * spacing utilities, and shared keyframes below are needed by EVERY
+ * component. Blocks tagged COMPONENT-SPECIFIC further down belong to
+ * one primitive each. */
+/* ──────────────────────────────────────────────────────────
+ * Beautiful UI — design tokens
+ * Cool near-white canvas, white cards, hairline borders, layered
+ * single-digit-opacity shadows, a neutral ink ramp, and semantic
+ * color used sparingly as a condiment.
+ * ────────────────────────────────────────────────────────── */
+
+/* `.bui` redefines --surface and --accent, names the app theme also uses (bg-surface, bg-accent). A scope cannot
+ * read the app value under the same name (`--surface: var(--surface)` is a cycle), so the app surface is captured
+ * at the root first. The accent maps to --tint, the variable the app's accent palette (data-accent) writes. */
+:root {
+  --app-surface: var(--surface);
+}
+
+.bui {/*  tokens: the Amadeus theme (default look); every value follows the app variables  */
+  --page: var(--workspace-background);
+  --canvas: var(--card);
+  --surface: var(--app-surface);
+  --inset: var(--surface-raised);
+  --hover: var(--composer-surface);
+  --hover-2: var(--picker-chip);
+
+  --ink: var(--foreground);
+  --ink-2: var(--muted-foreground);
+  --ink-3: var(--text-dim);
+
+  --line: var(--panel-border);
+  --line-strong: var(--settings-frame);
+  --line-soft: var(--border);
+  --grid-line: color-mix(in srgb, var(--line) 78%, transparent);
+  --field: var(--input);
+  --stripe: color-mix(in srgb, var(--foreground) 5.5%, transparent);
+  --stripe-bg: var(--card);
+
+  --accent: var(--tint);
+  --accent-ink: color-mix(in oklch, var(--tint) 70%, var(--foreground));
+  --accent-tint: color-mix(in srgb, var(--tint) 16%, transparent);
+  /*  the filled call-to-action button (Button "accent"): the app's primary button, not the accent, which on a large
+   *  fill reads as a destructive action; the accent stays for small marks (selection, dots)  */
+  --action: var(--primary);
+  --action-ink: var(--primary-foreground);
+  --action-hover: color-mix(in srgb, var(--primary) 80%, transparent);
+
+  --green: var(--success);
+  --green-tint: color-mix(in srgb, var(--success) 14%, transparent);
+  --orange: var(--warning);
+  --orange-tint: color-mix(in srgb, var(--warning) 14%, transparent);
+  --red: var(--error);
+  --red-tint: color-mix(in srgb, var(--error) 14%, transparent);
+
+  --tooltip-bg: var(--surface-raised);
+  --tooltip-fg: var(--foreground);
+  --tooltip-muted: var(--muted-foreground);
+  --tooltip-border: var(--panel-border);
+
+  --shadow-hairline: 0 0 0 1px var(--line);
+  --shadow-btn: 0 0 0 1px oklch(1 0 0 / 0.1), 0 1px 2px oklch(0 0 0 / 0.3);
+  --shadow-card:
+    0 0 0 1px oklch(1 0 0 / 0.11), 0 1px 2px oklch(0 0 0 / 0.2),
+    0 2px 6px oklch(0 0 0 / 0.2);
+  --shadow-raised:
+    0 0 0 1px oklch(1 0 0 / 0.13), 0 2px 10px oklch(0 0 0 / 0.22);
+  --shadow-overlay:
+    0 0 0 1px oklch(1 0 0 / 0.15), 0 8px 28px oklch(0 0 0 / 0.34);
+  --shadow-inset-field: inset 0 1px 2px oklch(0 0 0 / 0.4);
+  /*  type: the app's own size, tracking and line height are inherited  */
+  color: var(--ink);
+}
+
+html[data-bui-theme="original"] .bui {/*  tokens: upstream :root merged with .dark (dark is the default here)  */
+  --page: oklch(0.209 0.004 264.477);
+  --canvas: oklch(0.231 0.004 264.487);
+  --surface: oklch(0.26 0.006 271.191);
+  --inset: oklch(0.243 0.004 264.492);
+  --hover: oklch(0.289 0.006 271.22);
+  --hover-2: oklch(0.318 0.007 274.747);
+
+  --ink: oklch(0.964 0.002 247.839);
+  --ink-2: oklch(0.731 0.008 260.731);
+  --ink-3: oklch(0.541 0.01 264.484);
+
+  --line: oklch(0.308 0.006 258.354);
+  --line-strong: oklch(0.356 0.007 264.474);
+  --line-soft: oklch(0.278 0.006 258.354);
+  --grid-line: color-mix(in srgb, var(--line) 78%, transparent);
+  --field: oklch(0.293 0.006 271.223);
+  --stripe: oklch(1 0 0 / 0.055);
+  --stripe-bg: oklch(0.226 0.004 264.485);
+
+  --accent: oklch(0.68 0.173 253.301);
+  --accent-ink: oklch(0.788 0.113 248.33);
+  --accent-tint: oklch(0.68 0.173 253.301 / 0.16);
+  --action: var(--accent);
+  --action-ink: oklch(1 0 0);
+  --action-hover: var(--accent-ink);
+
+  --green: oklch(0.705 0.154 153.814);
+  --green-tint: oklch(0.705 0.154 153.814 / 0.14);
+  --orange: oklch(0.746 0.156 55.642);
+  --orange-tint: oklch(0.746 0.156 55.642 / 0.14);
+  --red: oklch(0.666 0.18 21.433);
+  --red-tint: oklch(0.666 0.18 21.433 / 0.14);
+
+  --tooltip-bg: oklch(0.182 0.004 264.459);
+  --tooltip-fg: oklch(0.964 0.002 247.839);
+  --tooltip-muted: oklch(0.731 0.008 260.731);
+  --tooltip-border: oklch(0.308 0.006 258.354);
+
+  --shadow-hairline: 0 0 0 1px var(--line);
+  --shadow-btn: 0 0 0 1px oklch(1 0 0 / 0.1), 0 1px 2px oklch(0 0 0 / 0.3);
+  --shadow-card:
+    0 0 0 1px oklch(1 0 0 / 0.11), 0 1px 2px oklch(0 0 0 / 0.2),
+    0 2px 6px oklch(0 0 0 / 0.2);
+  --shadow-raised:
+    0 0 0 1px oklch(1 0 0 / 0.13), 0 2px 10px oklch(0 0 0 / 0.22);
+  --shadow-overlay:
+    0 0 0 1px oklch(1 0 0 / 0.15), 0 8px 28px oklch(0 0 0 / 0.34);
+  --shadow-inset-field: inset 0 1px 2px oklch(0 0 0 / 0.4);
+  /*  base: upstream html/body typography, moved from the document to the scope (original look only)  */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  color: var(--ink);
+  font-feature-settings: "cv11", "ss01";
+  font-size: 14px;
+  letter-spacing: -0.01em;
+  line-height: 1.5;
+}
+
+.bui-scope {/*  layout-neutral wrapper that carries the scope (custom properties still inherit)  */
+  display: contents;
+}
+
+@theme inline {
+  /* colors */
+  --color-page: var(--page);
+  --color-canvas: var(--canvas);
+  --color-inset: var(--inset);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-hover: var(--hover);
+  --color-hover-2: var(--hover-2);
+  --color-field: var(--field);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-tint: var(--accent-tint);
+  --color-action: var(--action);
+  --color-action-ink: var(--action-ink);
+  --color-action-hover: var(--action-hover);
+  --color-green: var(--green);
+  --color-green-tint: var(--green-tint);
+  --color-orange: var(--orange);
+  --color-orange-tint: var(--orange-tint);
+  --color-red: var(--red);
+  --color-red-tint: var(--red-tint);
+
+  /* shadows */
+  --shadow-hairline: var(--shadow-hairline);
+  --shadow-btn: var(--shadow-btn);
+  --shadow-inset-field: var(--shadow-inset-field);
+  --shadow-card: var(--shadow-card);
+  --shadow-raised: var(--shadow-raised);
+  --shadow-overlay: var(--shadow-overlay);
+
+  /* type */
+
+  /* radii — chips 6, controls 8, cards 10, windows 14, pills 999 */
+  --radius-chip: 6px;
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-window: 14px;
+
+  /* easing — strong curves; built-ins are too weak */
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-link: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ── base ─────────────────────────────────────────────── */
+
+.bui ::selection {
+  background: var(--accent-tint);
+  color: var(--ink);
+}
+
+/* ── interface hygiene (interfaces.dev cheat sheet) ────── */
+
+/* headings balance; descriptions avoid orphans (skip long-form — we have none) */
+.bui h1,
+.bui h2,
+.bui h3,
+.bui h4 {
+  text-wrap: balance;
+}
+
+.bui p {
+  text-wrap: pretty;
+}
+
+/* underlines clear descenders */
+.bui a {
+  text-underline-position: from-font;
+  text-decoration-skip-ink: auto;
+}
+
+/* theme switches swap every token at once — freeze transitions so the flip
+ * is one clean repaint instead of hundreds of mismatched color fades */
+.bui .theme-switching *,
+.bui .theme-switching *::before,
+.bui .theme-switching *::after {
+  transition: none !important;
+}
+
+/* touch: :hover sticks after a tap, so neutralize row/header hovers there */
+
+/* Keep the component nav scrollable but hide its scrollbar. */
+.bui .component-nav-scroll {
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* legacy Edge */
+}
+.bui .component-nav-scroll::-webkit-scrollbar {
+  display: none; /* WebKit */
+}
+
+@media (min-width: 64rem) {
+  .bui .component-nav-scroll {
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      oklch(0 0 0) 0,
+      oklch(0 0 0) calc(100% - 6rem),
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      to bottom,
+      oklch(0 0 0) 0,
+      oklch(0 0 0) calc(100% - 6rem),
+      transparent 100%
+    );
+  }
+}
+
+/* Mobile demo gestures should operate controls and visualizations rather than
+ * selecting surrounding labels. Text entry and code remain intentionally
+ * selectable. */
+@media (hover: none) and (pointer: coarse) {
+  .bui .primitive-showcase {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  .bui .primitive-showcase :is(input, textarea, [contenteditable="true"], pre, code) {
+    -webkit-user-select: text;
+    user-select: text;
+    -webkit-touch-callout: default;
+  }
+
+  .bui .primitive-showcase :is(a, button, [role="button"]) {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .bui .primitive-showcase :is(a, button, [role="button"]):focus-visible {
+    outline: none;
+  }
+
+  .bui .primitive-showcase :is(img, svg, canvas) {
+    -webkit-user-drag: none;
+  }
+
+  .bui .insight-chart-stage {
+    touch-action: pan-y;
+  }
+}
+
+/* Tailwind v4 resets buttons to cursor:default — anything
+ * clickable must invite the click */
+.bui button:not(:disabled),
+.bui [role="button"]:not([aria-disabled="true"]),
+.bui label:has(input),
+.bui a {
+  cursor: pointer;
+}
+
+
+.bui :focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.bui input:focus-visible,
+.bui textarea:focus-visible,
+.bui select:focus-visible,
+.bui [contenteditable]:focus-visible {
+  outline: none;
+}
+
+.bui .animated-underline {
+  position: relative;
+  display: inline-block;
+}
+
+.bui .animated-underline::after {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 1px;
+  content: "";
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 280ms var(--ease-link);
+}
+
+.bui a:hover .animated-underline::after,
+.bui a:focus-visible .animated-underline::after {
+  transform: scaleX(1);
+}
+
+/* ══════════════════════════════════════════════════════════
+ * COMPONENT-SPECIFIC — StreamingText / ContextCards
+ * Favicon source avatars.
+ * Copy this block only alongside StreamingText / ContextCards; it is not part of the
+ * generic foundation above.
+ * ══════════════════════════════════════════════════════════ */
+.bui .source-avatar {
+  box-shadow: 0 0 0 1px oklch(0.21 0.034 263.436 / 0.1);
+}
+
+.bui .source-avatar {
+  box-shadow: 0 0 0 1px oklch(1 0 0 / 0.08);
+}
+
+/* ── primitive spacing system ─────────────────────────────
+ * Shared optical offsets for small demo cards. Use these
+ * instead of hand-tuning 10/12/14px per component.
+ */
+
+.bui .primitive-card-pad {
+  padding: 12px;
+}
+
+.bui .primitive-card-bar {
+  padding: 10px 12px;
+}
+
+.bui .primitive-card-footer {
+  padding: 10px;
+}
+
+.bui .primitive-table-cell {
+  padding: 10px 12px;
+}
+
+.bui .primitive-icon-button {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-control);
+}
+
+/* ── shared keyframes ─────────────────────────────────── */
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.bui .home-reveal {
+  will-change: opacity, transform, filter;
+}
+
+/* The sidebar is one persistent 224px tree clipped by a 52px shell.
+ * Every rail glyph remains centered at x=26 in both states. */
+/* ══════════════════════════════════════════════════════════
+ * COMPONENT-SPECIFIC — SidebarNav
+ * The 52↔224px collapsible sidebar tree.
+ * Copy this block only alongside SidebarNav; it is not part of the
+ * generic foundation above.
+ * ══════════════════════════════════════════════════════════ */
+
+@media (prefers-reduced-motion: reduce) {
+  .bui .home-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+  }
+}
+
+/* ── records table ────────────────────────────────────────
+ * The grid is deliberately more architectural than card-like:
+ * one quiet surface, precise rules, and color reserved for
+ * meaning. The first column remains an anchor while both axes
+ * can move independently inside the table viewport.
+ */
+
+/* ══════════════════════════════════════════════════════════
+ * COMPONENT-SPECIFIC — RecordsTable
+ * The full CRM grid, spreadsheet gutter, and AI column (~800 lines).
+ * Copy this block only alongside RecordsTable; it is not part of the
+ * generic foundation above.
+ * ══════════════════════════════════════════════════════════ */
+
+/* fill mode: the shell stretches to fill its container and drops its own
+ * border/radius/shadow so it reads as part of the surrounding card rather
+ * than a container-in-a-container. The grid body flexes to fill height. */
+
+/* ── spreadsheet gutter ──────────────────────────────────
+ * Row numbers at rest; the checkbox takes their place on
+ * hover or once the row is selected. */
+
+/* ── selected column — the property being configured ───── */
+
+/* ── AI column calculating state ─────────────────────────── */
+
+@keyframes records-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.8);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* agent-screen — a static decorative cursor sitting on the capture (for show) */
+
+/* ── filter table electric status colors ─────────────────── */
+
+/* ══════════════════════════════════════════════════════════
+ * COMPONENT-SPECIFIC — FilterTable
+ * Electric status-pill colors.
+ * Copy this block only alongside FilterTable; it is not part of the
+ * generic foundation above.
+ * ══════════════════════════════════════════════════════════ */
+
+/* ══════════════════════════════════════════════════════════
+ * COMPONENT-SPECIFIC — InsightCards
+ * Liveline chart tooltip + cursor.
+ * Copy this block only alongside InsightCards; it is not part of the
+ * generic foundation above.
+ * ══════════════════════════════════════════════════════════ */
+.bui .insight-chart-stage {
+  overflow: hidden;
+}
+
+.bui .insight-chart-cursor {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--ink);
+  opacity: 0.26;
+  pointer-events: none;
+}
+
+.bui .insight-chart-tooltip-anchor {
+  position: absolute;
+  z-index: 5;
+  top: 8px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.bui .insight-chart-tooltip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  color: var(--tooltip-fg);
+  background: var(--tooltip-bg);
+  box-shadow: var(--shadow-overlay);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.bui .insight-chart-tooltip-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bui .insight-chart-tooltip-dot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-radius: 50%;
+}
+
+/* Status pills share the same base-hue → color-mix derivation as .records-tag,
+ * so both components stay consistent across light and dark. */
+
+/* Dark mode — a richer, saturated same-hue fill
+ * with bright same-hue text and no visible border (light mode keeps the soft
+ * tinted pastels above). Applies to both the records grid and status pills. */
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes eq-bounce {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+/* ── StreamText primitive ─────────────────────────────────
+ * Fast character reveal: the newest few characters carry a
+ * soft, masked blur so the leading edge resolves smoothly as
+ * text flows in. The caret holds solid while streaming, then
+ * blinks once the string settles. */
+/* ══════════════════════════════════════════════════════════
+ * COMPONENT-SPECIFIC — StreamText
+ * The streaming caret + tail.
+ * Copy this block only alongside StreamText; it is not part of the
+ * generic foundation above.
+ * ══════════════════════════════════════════════════════════ */
+.bui .stream-tail {
+  filter: blur(1.6px);
+  -webkit-mask-image: linear-gradient(to right, oklch(0 0 0) 20%, oklch(0 0 0 / 0.2));
+  mask-image: linear-gradient(to right, oklch(0 0 0) 20%, oklch(0 0 0 / 0.2));
+}
+
+.bui .stream-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.05em;
+  margin-left: 1.5px;
+  translate: 0 -0.5px;
+  border-radius: 1px;
+  background: var(--ink);
+  vertical-align: text-bottom;
+  animation: bui-caret-blink 1s step-end infinite;
+}
+
+.bui .stream-caret.is-streaming {
+  animation: none;
+}
+
+@keyframes bui-caret-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bui .stream-caret {
+    animation: none;
+  }
+  .bui .stream-tail {
+    filter: none;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Endless animations below hold ten rounds in one iteration: WebKit runs them on the compositor, but wakes the page at
+ * the end of every iteration and recomputes the layers of the whole document (see app-spin in index.css). */
+
+/* pixel-grid loader — brighten plateau (18%-42% of a round, dim again at 62%), staggered per cell */
+@keyframes pixel-on {
+  0%, 6.2%, 10%, 16.2%, 20%, 26.2%, 30%, 36.2%, 40%, 46.2%, 50%,
+  56.2%, 60%, 66.2%, 70%, 76.2%, 80%, 86.2%, 90%, 96.2%, 100% {
+    opacity: 0.15;
+  }
+  1.8%, 4.2%, 11.8%, 14.2%, 21.8%, 24.2%, 31.8%, 34.2%, 41.8%, 44.2%,
+  51.8%, 54.2%, 61.8%, 64.2%, 71.8%, 74.2%, 81.8%, 84.2%, 91.8%, 94.2% {
+    opacity: 1;
+  }
+}
+
+/* Loading State's label: --ink-3 text with an --ink highlight passing over it. A clipped background that moves has to
+ * be painted again for every frame, so the highlight is a soft-edged window that slides across the label while the
+ * bright copy of the text inside it slides back by the same distance and stays in place: transforms only. The window
+ * is 60% of the label wide and goes from half a label before it to half a label after it. */
+.bui .bui-loader-label {
+  position: relative;
+  overflow: clip;
+  color: var(--ink-3);
+}
+
+.bui .bui-loader-shine {
+  position: absolute;
+  inset-block: 0;
+  left: 20%;
+  width: 60%;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 50%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 50%, transparent);
+  transform: translateX(-166.6667%);
+  animation: bui-shine 14s linear infinite;
+}
+
+.bui .bui-loader-shine::before {
+  position: absolute;
+  top: 0;
+  left: -33.3333%;
+  width: calc(166.6667% + 1px);
+  color: var(--ink);
+  content: attr(data-text);
+  content: attr(data-text) / "";
+  transform: translateX(100%);
+  animation: bui-shine-text 14s linear infinite;
+}
+
+@keyframes bui-shine {
+  0%, 10%, 20%, 30%, 40%, 50%, 60%, 70%, 80%, 90% {
+    transform: translateX(-166.6667%);
+  }
+  9.999%, 19.999%, 29.999%, 39.999%, 49.999%, 59.999%, 69.999%, 79.999%, 89.999%, 100% {
+    transform: translateX(166.6667%);
+  }
+}
+
+@keyframes bui-shine-text {
+  0%, 10%, 20%, 30%, 40%, 50%, 60%, 70%, 80%, 90% {
+    transform: translateX(100%);
+  }
+  9.999%, 19.999%, 29.999%, 39.999%, 49.999%, 59.999%, 69.999%, 79.999%, 89.999%, 100% {
+    transform: translateX(-100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bui *,
+  .bui *::before,
+  .bui *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Loading State under reduced motion (the system setting or the app's own "Hareket azalt", data-reduced-motion):
+ * the grid rests at its dim level and the label is plain text; only the elapsed timer keeps moving. The animations
+ * are inline styles, hence !important. */
+@media (prefers-reduced-motion: reduce) {
+  .bui .bui-loader-cell {
+    animation: none !important;
+  }
+  .bui .bui-loader-label {
+    color: var(--ink-2) !important;
+  }
+  .bui .bui-loader-shine {
+    display: none;
+  }
+}
+
+html[data-reduced-motion="true"] .bui .bui-loader-cell {
+  animation: none !important;
+}
+
+html[data-reduced-motion="true"] .bui .bui-loader-label {
+  color: var(--ink-2) !important;
+}
+
+html[data-reduced-motion="true"] .bui .bui-loader-shine {
+  display: none;
+}
+
+
+/* ── App components inside the scope (Amadeus) ────────────
+ * An app component drawn inside `.bui` (a provider logo in Insight
+ * Cards) reads the app surface again, so its fills keep their meaning
+ * in the original look too. */
+.bui .bui-app-slot {
+  --surface: var(--app-surface);
+}
+
+/* ── Tool Chips (Amadeus) ─────────────────────────────────
+ * Rows sit outside the scope (their details are app content), so the
+ * system reduced-motion setting is honored by data attribute; the app's
+ * own "Hareket azalt" (data-reduced-motion) already covers every element. */
+@media (prefers-reduced-motion: reduce) {
+  [data-tool-step],
+  [data-tool-diffs] button,
+  [data-tool-diff-preview] {
+    animation: none !important;
+  }
+}
+
+/* ── Task Rows (Amadeus) ──────────────────────────────────
+ * Rows sit outside the scope (their avatar, action and detail are app
+ * content), so their entrance honors the system setting here. */
+@media (prefers-reduced-motion: reduce) {
+  [data-task-row] {
+    animation: none !important;
+  }
+}
+
+/* ── Streaming Text (Amadeus) ─────────────────────────────
+ * The reply body is app Markdown (Streamdown, outside the scope). Streamdown
+ * writes its caret glyph into `--streamdown-caret` on the body's root while the
+ * reply streams, and leaves it off when the last block is an unfinished code
+ * fence or table; the upstream thin caret is drawn in its place, in the text's
+ * own color. A finished list puts the caret after its last item, not under it. */
+.bui-stream-markdown[style*="--streamdown-caret"] > :last-child:not(ul, ol)::after,
+.bui-stream-markdown[style*="--streamdown-caret"] > :is(ul, ol):last-child > li:last-child::after {
+  display: inline-block;
+  width: 2px;
+  height: 0.85em;
+  margin-left: 2px;
+  border-radius: 9999px;
+  background: currentColor;
+  content: "" !important;
+  vertical-align: -0.08em;
+  animation: fade-in 150ms ease-out both;
+}
+
+/* The word reveal (Streamdown `data-sd-animate`, `blurIn`), the inline source chip,
+ * the footer and follow-ups do not move under the system setting; the app's
+ * "Hareket azalt" also turns the reveal off at its source (`animated` unset). */
+@media (prefers-reduced-motion: reduce) {
+  [data-sd-animate],
+  [data-sd-animate-marker]::marker,
+  .bui-stream-markdown::after,
+  .bui-stream-markdown *::after,
+  [data-source-chip],
+  [data-streaming-text] .bui * {
+    animation: none !important;
+  }
+}
+
+html[data-reduced-motion="true"] [data-sd-animate],
+html[data-reduced-motion="true"] [data-sd-animate-marker]::marker {
+  animation: none !important;
+}
