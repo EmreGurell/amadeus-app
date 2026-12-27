@@ -57,7 +57,7 @@ func (w *Workdir) similarFiles(path string) []string {
 	}
 	var found []scored
 	for _, e := range entries {
-		if e.IsDir() || e.Name() == base {
+		if e.IsDir() || e.Name() == base || secretFileName(e.Name()) {
 			continue
 		}
 		rank := similarityRank(base, e.Name())
