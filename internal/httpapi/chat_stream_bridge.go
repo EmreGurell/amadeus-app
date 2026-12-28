@@ -480,6 +480,11 @@ func bindChatBridgeProxy(ctx context.Context, bridgeURL string) (string, func(),
 		active.Add(1)
 		mu.Unlock()
 		defer active.Done()
+		// The bridge can answer before the transport has seen the end of the
+		// call's body. Without this the server closes that body when the answer
+		// starts, the transport takes it for a failed send, drops its connection
+		// and the answer is cut off.
+		_ = http.NewResponseController(w).EnableFullDuplex()
 		linked, cancel := context.WithCancel(r.Context())
 		stop := context.AfterFunc(ctx, cancel)
 		defer stop()

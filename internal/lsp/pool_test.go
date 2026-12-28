@@ -301,9 +301,8 @@ func TestCloseKillsTheWholeProcessGroup(t *testing.T) {
 		t.Fatalf("setup: child %v leader %v", alive(child), alive(leader))
 	}
 	e.pool.Close()
-	if alive(child) || alive(leader) {
-		t.Fatalf("left behind after Close: child %v leader %v", alive(child), alive(leader))
-	}
+	// The kill is sent; the system may take a moment to clear the child away.
+	waitFor(t, func() bool { return !alive(child) && !alive(leader) })
 	if _, err := e.pool.Definition(context.Background(), e.in(file, 3, "func")); !errors.Is(err, ErrPoolClosed) {
 		t.Fatalf("after Close: %v", err)
 	}

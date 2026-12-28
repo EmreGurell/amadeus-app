@@ -17,6 +17,8 @@ concurrency:
 jobs:
   package:
     strategy:
+      # One that fails does not hide what the others would have shown.
+      fail-fast: false
       matrix:
         include:
           - { os: macos-26, runtime: darwin-arm64, triple: aarch64-apple-darwin, bundles: 'app,dmg', name: aarch64 }
@@ -116,21 +118,21 @@ jobs:
         env:
           FROM: apps/dashboard-v2/src-tauri/target/${{ matrix.triple }}/release/bundle
         run: |
-          mkdir packages
+          mkdir release-files
           version="${TAG#v}"
           if [ "$RUNNER_OS" = macOS ]; then
             # Tauri gives both macOS archives the same name.
-            cp "$FROM/macos/Amadeus.app.tar.gz" "packages/Amadeus_${version}_${{ matrix.name }}.app.tar.gz"
-            cp "$FROM/macos/Amadeus.app.tar.gz.sig" "packages/Amadeus_${version}_${{ matrix.name }}.app.tar.gz.sig"
-            cp "$FROM"/dmg/*.dmg "packages/Amadeus_${version}_${{ matrix.name }}.dmg"
+            cp "$FROM/macos/Amadeus.app.tar.gz" "release-files/Amadeus_${version}_${{ matrix.name }}.app.tar.gz"
+            cp "$FROM/macos/Amadeus.app.tar.gz.sig" "release-files/Amadeus_${version}_${{ matrix.name }}.app.tar.gz.sig"
+            cp "$FROM"/dmg/*.dmg "release-files/Amadeus_${version}_${{ matrix.name }}.dmg"
           else
-            cp "$FROM"/nsis/*-setup.exe "packages/Amadeus_${version}_x64-setup.exe"
-            cp "$FROM"/nsis/*-setup.exe.sig "packages/Amadeus_${version}_x64-setup.exe.sig"
+            cp "$FROM"/nsis/*-setup.exe "release-files/Amadeus_${version}_x64-setup.exe"
+            cp "$FROM"/nsis/*-setup.exe.sig "release-files/Amadeus_${version}_x64-setup.exe.sig"
           fi
       - uses: actions/upload-artifact@v4
         with:
           name: packages-${{ matrix.runtime }}
-          path: packages
+          path: release-files
           if-no-files-found: error
 
   publish:
@@ -155,7 +157,7 @@ jobs:
           node-version: '24'
       - uses: actions/download-artifact@v4
         with:
-          path: packages
+          path: release-files
           merge-multiple: true
       - name: Release
         run: |
@@ -163,7 +165,7 @@ jobs:
           : > notes.md
           read -r type sha < <(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq '"\(.object.type) \(.object.sha)"')
           if [ "$type" = tag ]; then gh api "repos/$GH_REPO/git/tags/$sha" --jq .message > notes.md; fi
-          node scripts/release/latest.mjs manifest "$GH_REPO" "$TAG" packages notes.md packages/latest.json
+          node scripts/release/latest.mjs manifest "$GH_REPO" "$TAG" release-files notes.md release-files/latest.json
           # Neither channel goes back: an older stable version that comes out late is not the latest.
           kind=--latest
           case "$TAG" in
@@ -174,13 +176,13 @@ jobs:
                 mkdir stable
                 gh release download "$current" --pattern latest.json --dir stable
                 result=0
-                node scripts/release/latest.mjs newer packages/latest.json stable/latest.json || result=$?
+                node scripts/release/latest.mjs newer release-files/latest.json stable/latest.json || result=$?
                 if [ "$result" = 10 ]; then kind=--latest=false; else test "$result" = 0; fi
               fi ;;
           esac
           # A draft until every file is there: nobody is offered half a release.
           gh release create "$TAG" --verify-tag --draft --title "Amadeus ${TAG#v}" --notes-file notes.md
-          gh release upload "$TAG" packages/*
+          gh release upload "$TAG" release-files/*
           gh release edit "$TAG" --draft=false "$kind"
       - name: Beta channel
         run: |
@@ -197,8 +199,8 @@ jobs:
           fi
           if [ -f now/latest.json ]; then
             result=0
-            node scripts/release/latest.mjs newer packages/latest.json now/latest.json || result=$?
+            node scripts/release/latest.mjs newer release-files/latest.json now/latest.json || result=$?
             if [ "$result" = 10 ]; then echo "The beta channel already has a newer version"; exit 0; fi
             test "$result" = 0
           fi
-          gh release upload beta packages/latest.json --clobber
+          gh release upload beta release-files/latest.json --clobber
