@@ -192,8 +192,8 @@ jobs:
               gh release download beta --pattern latest.json --dir now
             fi
           else
-            gh release create beta --prerelease --target "$GITHUB_SHA" --title "Beta kanalı" \
-              --notes "Uygulamanın beta kanalı bu adrese bakar. İndirmek için sürümlerden birini seç."
+            gh release create beta --prerelease --target "$GITHUB_SHA" --title "Beta channel" \
+              --notes "The app looks here for new betas. To download Amadeus, choose one of the versions."
           fi
           if [ -f now/latest.json ]; then
             result=0

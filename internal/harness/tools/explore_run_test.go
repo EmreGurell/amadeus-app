@@ -100,7 +100,10 @@ func (f *fakeExploreDispatch) work(d ExploreDispatch, mode string) {
 		reg := NewExploreWorkerRegistry(ExploreWorkerConfig{Workdir: f.wd, Store: f.store, SessionID: d.SessionID, Schema: schema, Gate: f.gate, Steps: d.MaxTurns})
 		in := `{"summary":"found it","findings":[{"path":"a.go","line":2,"quote":"func Hello()","note":"entry"}],"not_found":[],"searched":"grep Hello"}`
 		res := reg.Dispatch(bg, Call{ID: "1", Name: ToolReturnResult, Input: json.RawMessage(in)})
-		if res.IsError {
+		// The result is in the store before the call returns, so on a slow machine
+		// the search can already be over and cut this call off. The test that
+		// started the search checks the result itself.
+		if res.IsError && f.gate.Live(d.SessionID) {
 			f.t.Errorf("ReturnResult: %s", res.Output)
 		}
 	case "limit":
