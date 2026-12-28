@@ -216,8 +216,8 @@ func TestRealCommandBuildsClaudeAndCodexInvocations(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RealCommand(claude): %v", err)
 	}
-	if got := strings.Join(claudeCmd.Args, " "); !strings.Contains(got, "auth login --claudeai") {
-		t.Fatalf("claude args = %q, want it to contain 'auth login --claudeai'", got)
+	if got := strings.Join(claudeCmd.Args, " "); !strings.HasSuffix(got, "auth login") {
+		t.Fatalf("claude args = %q; an option makes an older CLI refuse the login", got)
 	}
 	if !containsEnv(claudeCmd.Env, "CLAUDE_CONFIG_DIR=/tmp/x") {
 		t.Fatalf("claude env = %v, want CLAUDE_CONFIG_DIR=/tmp/x", claudeCmd.Env)

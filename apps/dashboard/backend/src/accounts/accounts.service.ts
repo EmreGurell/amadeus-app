@@ -147,6 +147,9 @@ export interface LoginJobView {
   auth_url?: string;
   user_code?: string;
   error_message?: string;
+  install_command?: string;
+  outdated?: boolean;
+  installing?: boolean;
 }
 
 function assertNonEmptyString(value: unknown, field: string): void {
@@ -752,7 +755,7 @@ export class AccountsService {
     }
   }
 
-  async startLogin(accountId: string, brand: string): Promise<LoginJobView> {
+  async startLogin(accountId: string, brand: string, install = false): Promise<LoginJobView> {
     assertNonEmptyString(accountId, 'account_id');
     assertNonEmptyString(brand, 'brand');
     if (isApiProvider(brand)) {
@@ -761,7 +764,7 @@ export class AccountsService {
     const res = await this.gatewayLoginFetch('/v1/accounts/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...gatewayAuthHeaders() },
-      body: JSON.stringify({ account_id: accountId, brand }),
+      body: JSON.stringify({ account_id: accountId, brand, ...(install && { install }) }),
     });
     if (!res.ok) {
       throw new BadRequestException(`Gateway login başlatamadı (${res.status}): ${await res.text()}`);

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-launch-watch"
+description = "Enables the launch_watch command without any pre-configured scope."
+commands.allow = ["launch_watch"]
+
+[[permission]]
+identifier = "deny-launch-watch"
+description = "Denies the launch_watch command without any pre-configured scope."
+commands.deny = ["launch_watch"]

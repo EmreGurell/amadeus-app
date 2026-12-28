@@ -7,7 +7,7 @@
       "kind": "cloud_cli",
       "config_env": "CLAUDE_CONFIG_DIR",
       "command": "claude",
-      "login_args": ["auth", "login", "--claudeai"],
+      "login_args": ["auth", "login"],
       "login_hint": "Gerçek bir Claude girişi başlatılacak - terminale dokunmadan.",
       "logo_id": "claude"
     },

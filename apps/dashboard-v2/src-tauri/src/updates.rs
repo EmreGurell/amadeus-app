@@ -1,5 +1,6 @@
 //! "Sürüm ve güncellemeler": the released app looks for a newer version on the
-//! chosen channel, and installs it when the person says so.
+//! chosen channel, and installs it at its next start (launch.rs) or when the
+//! person says so.
 //!
 //! Each channel is one address on the project's GitHub releases. What is
 //! downloaded is installed only if it carries the signature that belongs to the
@@ -18,7 +19,7 @@ use tauri_plugin_updater::{Update, UpdaterExt};
 /// A package built elsewhere has nowhere to look.
 const REPOSITORY: Option<&str> = option_env!("AMADEUS_RELEASE_REPO");
 const CHECK_TIMEOUT: Duration = Duration::from_secs(20);
-const SUPPORTED: bool = cfg!(feature = "standalone") && REPOSITORY.is_some();
+pub(crate) const SUPPORTED: bool = cfg!(feature = "standalone") && REPOSITORY.is_some();
 
 const CHECK_FAILED: &str = "Güncelleme bilgisi alınamadı; internet bağlantını kontrol et";
 const INSTALL_FAILED: &str = "Güncelleme kurulamadı; kurulu sürüm yerinde duruyor";
@@ -61,7 +62,7 @@ struct Saved {
 #[derive(Default)]
 pub(crate) struct Updates {
     found: Mutex<Option<Update>>,
-    installing: Mutex<bool>,
+    pub(crate) installing: Mutex<bool>,
 }
 
 #[derive(Serialize)]
@@ -106,6 +107,35 @@ fn write_channel(file: &Path, channel: ReleaseChannel) -> std::io::Result<()> {
     fs::rename(part, file)
 }
 
+#[derive(Deserialize, Serialize)]
+struct Attempt {
+    version: String,
+}
+
+fn attempt_file(app: &AppHandle) -> Option<PathBuf> {
+    let dir = app.path().app_config_dir().ok()?;
+    Some(dir.join("update-attempt.json"))
+}
+
+/// The version a start must not install by itself (again): if installing it had
+/// worked, it would be this one, and it would no longer be offered.
+pub(crate) fn last_attempt(app: &AppHandle) -> Option<String> {
+    let bytes = fs::read(attempt_file(app)?).ok()?;
+    let attempt: Attempt = serde_json::from_slice(&bytes).ok()?;
+    Some(attempt.version)
+}
+
+/// False if it could not be written down.
+pub(crate) fn remember_attempt(app: &AppHandle, version: &str) -> bool {
+    let write = || -> Option<()> {
+        let file = attempt_file(app)?;
+        fs::create_dir_all(file.parent()?).ok()?;
+        let version = version.to_owned();
+        fs::write(file, serde_json::to_vec(&Attempt { version }).ok()?).ok()
+    };
+    write().is_some()
+}
+
 fn status(app: &AppHandle) -> Result<UpdateStatus, String> {
     let version = app.package_info().version.to_string();
     Ok(UpdateStatus {
@@ -133,17 +163,21 @@ pub(crate) fn update_set_channel(
     status(&app)
 }
 
+#[tauri::command]
+pub(crate) async fn update_check(app: AppHandle) -> Result<Option<UpdateInfo>, String> {
+    Ok(look(&app).await?.map(|update| UpdateInfo {
+        version: update.version,
+        notes: update.body.filter(|notes| !notes.trim().is_empty()),
+    }))
+}
+
 /// The newer version on the chosen channel, or none. Going back from beta to
 /// stable never installs an older version: the app waits until stable passes it.
-#[tauri::command]
-pub(crate) async fn update_check(
-    app: AppHandle,
-    state: State<'_, Updates>,
-) -> Result<Option<UpdateInfo>, String> {
+pub(crate) async fn look(app: &AppHandle) -> Result<Option<Update>, String> {
     if !SUPPORTED {
         return Ok(None);
     }
-    let channel = status(&app)?.channel;
+    let channel = status(app)?.channel;
     let address = REPOSITORY
         .and_then(|repository| channel.url(repository).parse().ok())
         .ok_or_else(|| CHECK_FAILED.to_owned())?;
@@ -162,15 +196,11 @@ pub(crate) async fn update_check(
         .await
         .map_err(|error| failed(CHECK_FAILED, &error))?;
     // The person may have changed the channel while this was on its way.
-    if status(&app)?.channel != channel {
+    if status(app)?.channel != channel {
         return Ok(None);
     }
-    let info = update.as_ref().map(|update| UpdateInfo {
-        version: update.version.clone(),
-        notes: update.body.clone().filter(|notes| !notes.trim().is_empty()),
-    });
-    *lock(&state.found) = update;
-    Ok(info)
+    *lock(&app.state::<Updates>().found) = update.clone();
+    Ok(update)
 }
 
 /// Downloads and installs `version`, which the last check found, then opens it.
@@ -179,35 +209,107 @@ pub(crate) async fn update_install(
     app: AppHandle,
     state: State<'_, Updates>,
     version: String,
+    language: String,
     on_progress: IpcChannel<UpdateProgress>,
 ) -> Result<(), String> {
     let _busy = Busy::take(&state.installing)?;
-    let mut update = lock(&state.found)
+    let update = lock(&state.found)
         .clone()
         // What is installed is what the person was shown.
         .filter(|update| update.version == version)
         .ok_or("Kurulacak güncelleme yok; yeniden kontrol et")?;
+    let bytes = fetch(update.clone(), |received, total| {
+        let _ = on_progress.send(UpdateProgress { received, total });
+    })
+    .await?;
+    put_in_place(&app, update, bytes, Some(language)).await
+}
+
+/// The package, only if its signature is right.
+pub(crate) async fn fetch(
+    mut update: Update,
+    on_progress: impl Fn(u64, Option<u64>),
+) -> Result<Vec<u8>, String> {
     // The check's short limit would cut off the download.
     update.timeout = None;
     let mut received = 0;
-    let bytes = update
+    update
         .download(
             |chunk, total| {
                 received += chunk as u64;
-                let _ = on_progress.send(UpdateProgress { received, total });
+                on_progress(received, total);
             },
             || {},
         )
         .await
-        .map_err(|error| failed("Güncelleme indirilemedi ya da imzası doğrulanamadı", &error))?;
-    // On Windows this starts the installer and does not come back.
-    tauri::async_runtime::spawn_blocking(move || update.install(bytes))
-        .await
-        .map_err(|_| INSTALL_FAILED.to_owned())?
-        .map_err(|error| failed(INSTALL_FAILED, &error))?;
-    *lock(&state.found) = None;
-    crate::relaunch::relaunch(&app)
+        .map_err(|error| failed("Güncelleme indirilemedi ya da imzası doğrulanamadı", &error))
+}
+
+/// Installs what `fetch` brought and opens it. After Ok this copy is closing.
+pub(crate) async fn put_in_place(
+    app: &AppHandle,
+    update: Update,
+    bytes: Vec<u8>,
+    language: Option<String>,
+) -> Result<(), String> {
+    // Without this note a version that does not install would be tried at every start.
+    if !remember_attempt(app, &update.version) {
+        return Err(failed(INSTALL_FAILED, &"deneme kaydedilemedi"));
+    }
+    #[cfg(windows)]
+    let dir = update_dir(app);
+    #[cfg(not(windows))]
+    let _ = language;
+    let handed_over = tauri::async_runtime::spawn_blocking(move || {
+        #[cfg(windows)]
+        if let Some(dir) = dir {
+            match crate::finish_update::hand_over(&dir, &bytes, language.as_deref()) {
+                Ok(()) => return Ok(true),
+                Err(error) => eprintln!("Güncelleme arkada kurulamıyor: {error}"),
+            }
+        }
+        // On Windows this starts the installer, without a window, and does not come back.
+        update.install(bytes).map(|()| false)
+    })
+    .await
+    .map_err(|_| INSTALL_FAILED.to_owned())?
+    .map_err(|error| failed(INSTALL_FAILED, &error));
+    // The services were already stopped for it: this version has to start anew.
+    #[cfg(windows)]
+    if handed_over.is_err() {
+        app.request_restart();
+    }
+    let handed_over = handed_over?;
+    *lock(&app.state::<Updates>().found) = None;
+    if handed_over {
+        app.exit(0);
+        return Ok(());
+    }
+    crate::relaunch::relaunch(app)
         .map_err(|_| "Güncelleme kuruldu; uygulamayı kapatıp yeniden aç".into())
+}
+
+/// Windows: where the installer and the copy that runs it are put.
+#[cfg(windows)]
+fn update_dir(app: &AppHandle) -> Option<PathBuf> {
+    Some(app.path().app_local_data_dir().ok()?.join(crate::finish_update::FOLDER))
+}
+
+/// Removes what the last update left, once the copy that installed it is gone.
+pub(crate) async fn clean_up(app: &AppHandle) {
+    #[cfg(windows)]
+    {
+        tokio::time::sleep(Duration::from_secs(30)).await;
+        let Some(dir) = update_dir(app) else { return };
+        let state = app.state::<Updates>();
+        // Not while the next one is being put there.
+        let Ok(_busy) = Busy::take(&state.installing) else {
+            return;
+        };
+        let _ = tauri::async_runtime::spawn_blocking(move || fs::remove_dir_all(dir)).await;
+    }
+    #[cfg(not(windows))]
+    let _ = app;
 }
 
 fn failed(shown: &str, error: &dyn std::fmt::Display) -> String {
@@ -215,15 +317,15 @@ fn failed(shown: &str, error: &dyn std::fmt::Display) -> String {
     shown.to_owned()
 }
 
-fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+pub(crate) fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(|error| error.into_inner())
 }
 
 /// One installation at a time, whatever way it ends.
-struct Busy<'a>(&'a Mutex<bool>);
+pub(crate) struct Busy<'a>(&'a Mutex<bool>);
 
 impl<'a> Busy<'a> {
-    fn take(flag: &'a Mutex<bool>) -> Result<Self, String> {
+    pub(crate) fn take(flag: &'a Mutex<bool>) -> Result<Self, String> {
         let mut busy = lock(flag);
         if *busy {
             return Err(BUSY.into());

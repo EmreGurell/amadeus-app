@@ -62,11 +62,16 @@ type LoginJob struct {
 	AuthURL      string
 	UserCode     string
 	ErrorMessage string
-	// InstallCommand is set when the CLI is not on this computer: the vendor's
-	// own one-line installer, for the user to run.
+	// InstallCommand is set when the CLI is not on this computer, or too old:
+	// the vendor's own one-line installer, for the user to allow (StartInstall)
+	// or to run.
 	InstallCommand string
-	StartedAt      time.Time
-	UpdatedAt      time.Time
+	// Outdated: the CLI is there, but cannot do what Amadeus asks of it.
+	Outdated bool
+	// Installing: the installer is at work; the login comes after it.
+	Installing bool
+	StartedAt  time.Time
+	UpdatedAt  time.Time
 }
 
 // ErrLoginInProgress is returned by Start when another login is already
@@ -93,6 +98,9 @@ func RealCommand(ctx context.Context, brand, configDir string) (*exec.Cmd, error
 		return nil, fmt.Errorf("accountauth: brand %q has no login flow", brand)
 	}
 	clipath.Refresh() // the CLI may have been installed since the gateway started
+	if version := outdated(ctx, p); version != "" {
+		return nil, &OutdatedError{Label: p.Label, Version: version}
+	}
 	args := p.LoginArgs
 	if p.SingleLogin && signedIn(ctx, p) {
 		// The computer already has the CLI's login: the job ends at once with
@@ -122,8 +130,9 @@ func signedIn(ctx context.Context, p providers.Provider) bool {
 // JobTable tracks the single in-flight login job, if any. Safe for
 // concurrent use.
 type JobTable struct {
-	build   CommandBuilder
-	timeout time.Duration
+	build     CommandBuilder
+	installer installerBuilder
+	timeout   time.Duration
 
 	mu      sync.Mutex
 	current *LoginJob
@@ -136,7 +145,7 @@ func NewJobTable(build CommandBuilder, timeout time.Duration) *JobTable {
 	if timeout <= 0 {
 		timeout = DefaultTimeout
 	}
-	return &JobTable{build: build, timeout: timeout}
+	return &JobTable{build: build, installer: installerProcess, timeout: timeout}
 }
 
 // ansiRe strips terminal color escape codes before line-parsing - real CLI
@@ -160,6 +169,16 @@ var codeRe = regexp.MustCompile(`^[A-Z0-9]{4}-[A-Z0-9]{5}$`)
 // orchestrator.JobTable.Finish's convention of recording failures on the Job,
 // not the call that launched it.
 func (t *JobTable) Start(accountID, brand, configDir string) (string, error) {
+	return t.start(accountID, brand, configDir, false)
+}
+
+// StartInstall is Start, with the vendor's installer run first. Only for a
+// user who was shown what will be installed and said yes.
+func (t *JobTable) StartInstall(accountID, brand, configDir string) (string, error) {
+	return t.start(accountID, brand, configDir, true)
+}
+
+func (t *JobTable) start(accountID, brand, configDir string, install bool) (string, error) {
 	t.mu.Lock()
 	if t.current != nil && t.current.Status == StatusRunning {
 		t.mu.Unlock()
@@ -169,7 +188,7 @@ func (t *JobTable) Start(accountID, brand, configDir string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), t.timeout)
 	now := time.Now()
 	sessionID := fmt.Sprintf("login-%s-%d", accountID, now.UnixNano())
-	job := &LoginJob{SessionID: sessionID, AccountID: accountID, Brand: brand, ConfigDir: configDir, Status: StatusRunning, StartedAt: now, UpdatedAt: now}
+	job := &LoginJob{SessionID: sessionID, AccountID: accountID, Brand: brand, ConfigDir: configDir, Status: StatusRunning, Installing: install, StartedAt: now, UpdatedAt: now}
 	t.current = job
 	t.cancel = cancel
 	t.mu.Unlock()
@@ -185,18 +204,44 @@ func (t *JobTable) Start(accountID, brand, configDir string) (string, error) {
 		return sessionID, nil
 	}
 
-	cmd, err := t.build(ctx, brand, configDir)
+	if install {
+		go func() {
+			if err := t.install(ctx, brand); err != nil {
+				cancel()
+				t.offerInstaller(job, false)
+				t.finish(job, StatusError, err.Error())
+				return
+			}
+			t.mu.Lock()
+			job.Installing = false
+			job.UpdatedAt = time.Now()
+			t.mu.Unlock()
+			t.login(ctx, cancel, job)
+		}()
+		return sessionID, nil
+	}
+	t.login(ctx, cancel, job)
+	return sessionID, nil
+}
+
+// login starts the CLI's own login and follows it in the background.
+func (t *JobTable) login(ctx context.Context, cancel context.CancelFunc, job *LoginJob) {
+	brand := job.Brand
+	cmd, err := t.build(ctx, brand, job.ConfigDir)
 	if err != nil {
 		cancel()
+		if old := (*OutdatedError)(nil); errors.As(err, &old) {
+			t.offerInstaller(job, true)
+		}
 		t.finish(job, StatusError, err.Error())
-		return sessionID, nil
+		return
 	}
 
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		cancel()
 		t.finish(job, StatusError, fmt.Sprintf("stdout pipe: %v", err))
-		return sessionID, nil
+		return
 	}
 	said := &tail{}
 	cmd.Stderr = said
@@ -204,12 +249,10 @@ func (t *JobTable) Start(accountID, brand, configDir string) (string, error) {
 	if err := cmd.Start(); err != nil {
 		cancel()
 		if errors.Is(err, exec.ErrNotFound) {
-			t.mu.Lock()
-			job.InstallCommand = installCommand(brand, runtime.GOOS)
-			t.mu.Unlock()
+			t.offerInstaller(job, false)
 		}
 		t.finish(job, StatusError, fmt.Sprintf("start: %v", err))
-		return sessionID, nil
+		return
 	}
 
 	// Wait closes StdoutPipe, so it must not race the scanner: a fast CLI
@@ -223,8 +266,13 @@ func (t *JobTable) Start(accountID, brand, configDir string) (string, error) {
 		t.stream(job, stdout, brand, said)
 		t.wait(job, cmd, ctx, said)
 	}()
+}
 
-	return sessionID, nil
+func (t *JobTable) offerInstaller(job *LoginJob, outdated bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	job.InstallCommand = installCommand(job.Brand, runtime.GOOS)
+	job.Outdated = outdated
 }
 
 // stream parses stdout line by line, populating AuthURL (both brands) and
@@ -297,6 +345,7 @@ func (t *JobTable) finish(job *LoginJob, status Status, errMsg string) {
 		return
 	}
 	job.Status = status
+	job.Installing = false
 	job.ErrorMessage = errMsg
 	job.UpdatedAt = time.Now()
 }
@@ -329,6 +378,7 @@ func (t *JobTable) Cancel(sessionID string) error {
 	}
 	t.cancel()
 	t.current.Status = StatusCancelled
+	t.current.Installing = false
 	t.current.UpdatedAt = time.Now()
 	return nil
 }

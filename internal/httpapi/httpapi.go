@@ -374,13 +374,16 @@ type accountLoginJobResponse struct {
 	ErrorMessage string `json:"error_message,omitempty"`
 	// InstallCommand: the CLI is not installed; the vendor's installer line.
 	InstallCommand string `json:"install_command,omitempty"`
+	// Outdated: it is installed, but too old. Installing: that is being done.
+	Outdated   bool `json:"outdated,omitempty"`
+	Installing bool `json:"installing,omitempty"`
 }
 
 func toAccountLoginJobResponse(j accountauth.LoginJob) accountLoginJobResponse {
 	return accountLoginJobResponse{
 		SessionID: j.SessionID, AccountID: j.AccountID, Brand: j.Brand, ConfigDir: j.ConfigDir,
 		Status: string(j.Status), AuthURL: j.AuthURL, UserCode: j.UserCode, ErrorMessage: j.ErrorMessage,
-		InstallCommand: j.InstallCommand,
+		InstallCommand: j.InstallCommand, Outdated: j.Outdated, Installing: j.Installing,
 	}
 }
 
@@ -2087,6 +2090,8 @@ func handleAccountRemove(w http.ResponseWriter, accountTable *accounts.Table, se
 type accountLoginStartRequest struct {
 	AccountID string `json:"account_id"`
 	Brand     string `json:"brand"`
+	// Install runs the vendor's installer of the brand's CLI first.
+	Install bool `json:"install"`
 }
 
 // handleAccountLoginStart handles POST /v1/accounts/login: spawns a real
@@ -2130,7 +2135,11 @@ func handleAccountLoginStart(w http.ResponseWriter, req *http.Request, deps *Acc
 		return
 	}
 
-	sessionID, err := deps.Jobs.Start(body.AccountID, body.Brand, configDir)
+	start := deps.Jobs.Start
+	if body.Install {
+		start = deps.Jobs.StartInstall
+	}
+	sessionID, err := start(body.AccountID, body.Brand, configDir)
 	if err != nil {
 		if errors.Is(err, accountauth.ErrLoginInProgress) {
 			writeError(w, http.StatusConflict, err.Error())

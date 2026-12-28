@@ -15,7 +15,7 @@ export function appUpdateText(phase: AppUpdatePhase): string {
       : phase.percent < 100 ? t("{version} indiriliyor: %{percent}", { version: phase.update.version, percent: phase.percent })
         : t("Kuruluyor; uygulama birazdan yeniden açılacak.");
     case "failed": return phase.message;
-    default: return t("Yeni sürüm çıkınca burada ve sol altta görünür.");
+    default: return t("Yeni sürüm, uygulama açılırken kendiliğinden kurulur. Uygulama açıkken çıkarsa burada ve sol altta görünür.");
   }
 }
 

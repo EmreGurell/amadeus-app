@@ -88,6 +88,7 @@ fn focus(app: &AppHandle, label: &str) -> Result<(), String> {
         None if label == MAIN => {
             tauri::WebviewWindowBuilder::new(app, MAIN, tauri::WebviewUrl::App("index.html".into()))
                 .title("Amadeus")
+                .theme(Some(tauri::Theme::Dark))
                 // The same on every window: WebView2 wants one value for all that share its data folder.
                 .scroll_bar_style(crate::scroll_bars::style())
                 .inner_size(1440.0, 980.0)
@@ -235,6 +236,7 @@ pub async fn chat_window_prepare(
             tauri::WebviewUrl::App("index.html".into()),
         )
         .title("Amadeus Chat")
+        .theme(Some(tauri::Theme::Dark))
         .scroll_bar_style(crate::scroll_bars::style())
         .initialization_script(&script)
         .inner_size(900.0, 780.0)

@@ -1,6 +1,8 @@
 # Sürüm çıkarmak
 
-Uygulama kendini GitHub sürümlerinden günceller. İki kanal var; hangisine gideceğini etiket söyler:
+Uygulama kendini GitHub sürümlerinden günceller: açılırken küçük pencerede (`src-tauri/src/launch.rs`) ya da
+açıkken sol alttaki düğmeyle. Windows'ta kurulum penceresi görünmez (`finish_update.rs`), ilk kurulum da soru sormaz
+(`windows/installer-hooks.nsh`). İki kanal var; hangisine gideceğini etiket söyler:
 
 | Etiket | Kanal |
 |---|---|

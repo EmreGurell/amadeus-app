@@ -116,11 +116,12 @@ function AccountMenu({ provider, count, canManage, busy, onLogin, onClear }: {
   );
 }
 
-function LoginPanel({ provider, login, copied, hint, onCopy, onOpenUrl, onCancel, onRetryFinalize, onDismiss }: {
+function LoginPanel({ provider, login, copied, hint, onInstall, onCopy, onOpenUrl, onCancel, onRetryFinalize, onDismiss }: {
   provider: Provider;
   login: LoginState;
   copied: boolean;
   hint?: string;
+  onInstall: () => void;
   onCopy: (code: string) => void;
   onOpenUrl: (url: string) => void;
   onCancel: (sessionId: string) => void;
@@ -128,9 +129,12 @@ function LoginPanel({ provider, login, copied, hint, onCopy, onOpenUrl, onCancel
   onDismiss: () => void;
 }) {
   if (login.kind === "idle" || login.brand !== provider.id) return null;
+  // While the program is missing or being installed the text about the login would only be in the way.
+  const installing = login.kind === "running" && login.installing;
+  if (login.kind === "error" && login.installCommand) hint = undefined;
   return (
     <div className="mr-4 ml-[52px] border-t border-settings-row-divider py-3">
-      {hint && <p className="mb-2 text-[12px] text-muted-foreground">{hint}</p>}
+      {hint && !installing && <p className="mb-2 text-[12px] text-muted-foreground">{hint}</p>}
       {login.kind === "starting" && <p className="flex items-center gap-2 text-[12px] text-muted-foreground"><LoaderCircle className="animate-spin" size={13} />{t("Giriş başlatılıyor…")}</p>}
       {login.kind === "finalizing" && <p className="flex items-center gap-2 text-[12px] text-muted-foreground"><LoaderCircle className="animate-spin" size={13} />{t("Hesap kaydediliyor…")}</p>}
       {login.kind === "finalize-failed" && <div className="flex flex-wrap items-center gap-2 text-[12px] text-error-soft" role="alert">
@@ -141,7 +145,8 @@ function LoginPanel({ provider, login, copied, hint, onCopy, onOpenUrl, onCancel
       {login.kind === "cancelling" && <p className="text-[12px] text-muted-foreground">{t("Giriş iptal ediliyor…")}</p>}
       {login.kind === "running" && <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
-          {login.authUrl ? <button className={SETTINGS_BUTTON} onClick={() => onOpenUrl(login.authUrl!)} type="button">{t("Tarayıcıda aç")}<ExternalLink size={11} /></button> : <span className="text-[12px] text-muted-foreground">{t("URL bekleniyor…")}</span>}
+          {installing ? <span className="flex items-center gap-2 text-[12px] text-muted-foreground" role="status"><LoaderCircle className="animate-spin" size={13} />{t("{provider} kuruluyor, birkaç dakika sürebilir. Bitince giriş kendiliğinden başlar.", { provider: provider.label })}</span>
+            : login.authUrl ? <button className={SETTINGS_BUTTON} onClick={() => onOpenUrl(login.authUrl!)} type="button">{t("Tarayıcıda aç")}<ExternalLink size={11} /></button> : <span className="text-[12px] text-muted-foreground">{t("URL bekleniyor…")}</span>}
           {login.userCode && <button aria-label={t("Giriş kodunu kopyala")} className="group flex items-center gap-2 rounded-md border border-surface px-2.5 py-1.5 text-left" onClick={() => onCopy(login.userCode!)} type="button">
             <span className="text-[12px] text-muted-foreground">{t("KOD")}</span><span className="font-mono text-lg font-semibold tracking-[0.12em] text-foreground">{login.userCode}</span><Copy aria-hidden="true" className="text-muted-foreground group-hover:text-foreground" size={12} />
             {copied && <span className="sr-only">{t("Kopyalandı")}</span>}
@@ -152,12 +157,23 @@ function LoginPanel({ provider, login, copied, hint, onCopy, onOpenUrl, onCancel
       {login.kind === "done" && <LoginResult color="text-success" onDismiss={onDismiss}>{t("Giriş başarılı, hesap eklendi.")}</LoginResult>}
       {login.kind === "cancelled" && <LoginResult color="text-muted-foreground" onDismiss={onDismiss}>{t("İptal edildi.")}</LoginResult>}
       {login.kind === "error" && login.installCommand && <div className="flex flex-col gap-2 text-[12px]" role="alert">
-        <p className="text-foreground">{t("{provider} bu bilgisayarda kurulu değil. Aşağıdaki komutu {terminal} çalıştır, kurulum bitince yeniden giriş yap.", { provider: provider.label, terminal: usesCommandKey() ? t("Terminal'de") : t("PowerShell'de") })}</p>
-        <div className="flex min-w-0 items-center gap-2 rounded-md border border-surface px-2.5 py-1.5">
-          <code className="min-w-0 flex-1 select-text overflow-x-auto whitespace-nowrap font-mono text-[12px] text-foreground">{login.installCommand}</code>
-          <button className="flex shrink-0 items-center gap-1 text-muted-foreground hover:text-foreground" onClick={() => onCopy(login.installCommand!)} type="button">{copied ? <Check aria-hidden="true" size={12} /> : <Copy aria-hidden="true" size={12} />}{copied ? t("Kopyalandı") : t("Kopyala")}</button>
+        <p className="text-foreground">{login.outdated
+          ? t("Bu bilgisayardaki {provider} çok eski. Güncelleyince giriş kendiliğinden başlar.", { provider: provider.label })
+          : t("Önce {provider} programının kurulması gerekiyor. Kurunca giriş kendiliğinden başlar.", { provider: provider.label })}</p>
+        {/* The first time the message only says that it is missing; after an installation it says what went wrong. */}
+        {login.failedInstall && <p className="text-error-soft">{t("Kurulamadı: {message}", { message: login.message })}</p>}
+        <div className="flex items-center gap-3">
+          <button className={SETTINGS_BUTTON} onClick={onInstall} type="button">{login.failedInstall ? t("Tekrar dene") : login.outdated ? t("Güncelle") : t("Kur")}</button>
+          <button className="text-muted-foreground hover:text-foreground" onClick={onDismiss} type="button">{t("Şimdi değil")}</button>
         </div>
-        <button className="self-start text-muted-foreground underline underline-offset-2 hover:text-foreground" onClick={onDismiss} type="button">{t("Kapat")}</button>
+        <details className="text-muted-foreground">
+          <summary className="w-fit cursor-pointer hover:text-foreground">{t("Kendim kurmak istiyorum")}</summary>
+          <p className="mt-2">{t("Bu komutu {terminal} çalıştır, sonra yeniden giriş yap. Düğme de aynı komutu çalıştırır.", { terminal: usesCommandKey() ? t("Terminal'de") : t("PowerShell'de") })}</p>
+          <div className="mt-2 flex min-w-0 items-center gap-2 rounded-md border border-surface px-2.5 py-1.5">
+            <code className="min-w-0 flex-1 select-text overflow-x-auto whitespace-nowrap font-mono text-[12px] text-foreground">{login.installCommand}</code>
+            <button className="flex shrink-0 items-center gap-1 text-muted-foreground hover:text-foreground" onClick={() => onCopy(login.installCommand!)} type="button">{copied ? <Check aria-hidden="true" size={12} /> : <Copy aria-hidden="true" size={12} />}{copied ? t("Kopyalandı") : t("Kopyala")}</button>
+          </div>
+        </details>
       </div>}
       {login.kind === "error" && !login.installCommand && <LoginResult color="text-error-soft" onDismiss={onDismiss}>{t("Hata: {message}", { message: login.message })}</LoginResult>}
     </div>
@@ -242,6 +258,7 @@ interface ProviderCardProps {
   onCancelLogin: (sessionId: string) => void;
   onRetryFinalize: () => void;
   onDismissLogin: () => void;
+  onInstall: () => void;
   onCopy: (code: string) => void;
   onOpenUrl: (url: string) => void;
   onAddModel: (model: string) => void;
@@ -293,7 +310,7 @@ function ProviderCard(props: ProviderCardProps) {
       {props.expanded && (provider.kind === "api"
         ? <ApiAccounts accounts={accounts} errors={props.errors} onCreate={props.onCreateApiAccount} onRemove={props.onRemove} onUpdate={props.onUpdateApiAccount} provider={provider} />
         : <ExpandedDetails {...props} loginBlocked={props.login.kind === "finalize-failed"} />)}
-      <LoginPanel copied={props.copied} hint={provider.login_hint && tServer(provider.login_hint)} login={props.login} onCancel={props.onCancelLogin} onCopy={props.onCopy} onDismiss={props.onDismissLogin} onOpenUrl={props.onOpenUrl} onRetryFinalize={props.onRetryFinalize} provider={provider} />
+      <LoginPanel copied={props.copied} hint={provider.login_hint && tServer(provider.login_hint)} login={props.login} onInstall={props.onInstall} onCancel={props.onCancelLogin} onCopy={props.onCopy} onDismiss={props.onDismissLogin} onOpenUrl={props.onOpenUrl} onRetryFinalize={props.onRetryFinalize} provider={provider} />
     </section>
   );
 }
@@ -309,7 +326,7 @@ type AccountViewSetter = Dispatch<SetStateAction<AccountViewState>>;
 type AccountsHookState = ReturnType<typeof useAccounts>;
 
 interface AccountViewActions {
-  startLogin: (brand: string) => Promise<void>;
+  startLogin: (brand: string, install?: boolean) => Promise<void>;
   addModel: (model: string) => Promise<void>;
   requestRemove: (id: string) => Promise<void>;
   requestRemoveAll: (brand: string) => Promise<void>;
@@ -336,9 +353,9 @@ async function runAccountAction(setView: AccountViewSetter, key: string, action:
 }
 
 function useLoginActions(state: AccountsHookState, setView: AccountViewSetter) {
-  async function startLogin(brand: string) {
+  async function startLogin(brand: string, install = false) {
     setView((current) => ({ ...current, expanded: brand }));
-    await runAccountAction(setView, brand, () => state.startLogin(brand));
+    await runAccountAction(setView, brand, () => state.startLogin(brand, install));
   }
 
   async function copyCode(code: string) {
@@ -431,6 +448,7 @@ function ProviderCards({ state, view, setView, actions }: {
     onCopy={(code) => void actions.copyCode(code)}
     onDismissLogin={state.dismissLogin}
     onLogin={() => void actions.startLogin(provider.id)}
+    onInstall={() => void actions.startLogin(provider.id, true)}
     onOpenUrl={(url) => void actions.openUrl(url)}
     onPrimary={() => activateProvider(provider, accountRows, view.expanded, setView, actions.startLogin)}
     onRefreshModels={() => void state.refreshOllamaModels()}

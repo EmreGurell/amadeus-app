@@ -75,18 +75,3 @@ func (t *tail) explain(err error) string {
 	}
 	return text + " (" + err.Error() + ")"
 }
-
-// installers are the vendors' own one-line installers. The gateway never runs
-// one: the user reads the line and runs it in a terminal.
-var installers = map[string]struct{ windows, unix string }{
-	"claude":      {"irm https://claude.ai/install.ps1 | iex", "curl -fsSL https://claude.ai/install.sh | bash"},
-	"codex":       {"irm https://chatgpt.com/codex/install.ps1 | iex", "curl -fsSL https://chatgpt.com/codex/install.sh | sh"},
-	"antigravity": {"irm https://antigravity.google/cli/install.ps1 | iex", "curl -fsSL https://antigravity.google/cli/install.sh | bash"},
-}
-
-func installCommand(brand, goos string) string {
-	if goos == "windows" {
-		return installers[brand].windows
-	}
-	return installers[brand].unix
-}

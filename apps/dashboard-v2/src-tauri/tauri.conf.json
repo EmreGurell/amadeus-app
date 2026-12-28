@@ -14,6 +14,7 @@
     "windows": [
       {
         "title": "Amadeus",
+        "theme": "Dark",
         "dragDropEnabled": false,
         "scrollBarStyle": "fluentOverlay",
         "titleBarStyle": "Overlay",

@@ -2,6 +2,7 @@
 // page and the sidebar's update button.
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { tServer } from "@amadeus/chat-core/i18n";
+import { language } from "@/lib/i18n";
 
 export type ReleaseChannel = "stable" | "beta";
 export interface AppUpdateStatus { version: string; supported: boolean; channel: ReleaseChannel }
@@ -88,7 +89,7 @@ export async function installAppUpdate(): Promise<void> {
     if (percent !== state.phase.percent) set({ phase: { kind: "installing", update, percent } });
   };
   try {
-    await invoke("update_install", { version: update.version, onProgress });
+    await invoke("update_install", { version: update.version, language: language(), onProgress });
   } catch (error) {
     set({ phase: { kind: "failed", message: errorMessage(error), update } });
   }

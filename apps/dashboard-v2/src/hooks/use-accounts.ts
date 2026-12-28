@@ -11,19 +11,22 @@ export type LoadState<T> =
 export type LoginState =
   | { kind: "idle" }
   | { kind: "starting"; brand: string }
-  | { kind: "running"; brand: string; sessionId: string; authUrl?: string; userCode?: string }
+  | { kind: "running"; brand: string; sessionId: string; authUrl?: string; userCode?: string; installing?: boolean }
   | { kind: "cancelling"; brand: string }
   | { kind: "finalizing"; brand: string }
   | { kind: "finalize-failed"; brand: string; sessionId: string; error: string }
   | { kind: "done"; brand: string }
   | { kind: "cancelled"; brand: string }
-  | { kind: "error"; brand: string; message: string; installCommand?: string };
+  | { kind: "error"; brand: string; message: string; installCommand?: string; outdated?: boolean; failedInstall?: boolean };
 
 interface ActiveLogin {
   brand: string;
   sessionId: string;
   authUrl?: string;
   userCode?: string;
+  installing?: boolean;
+  /** The user asked for the installation, so an error may be the installer's. */
+  install?: boolean;
   status: "running" | "finalizing" | "finalize-failed";
   cancelled: boolean;
   cancelInFlight: boolean;
@@ -180,22 +183,22 @@ function useLoginSession() {
 }
 
 function useLoginActions() {
-  const startLogin = useCallback(async (brand: string) => {
-    await startLoginSession(brand);
+  const startLogin = useCallback(async (brand: string, install = false) => {
+    await startLoginSession(brand, install);
   }, []);
   const cancelLogin = useCallback((brand: string, sessionId: string) => cancelLoginSession(brand, sessionId), []);
   const retryFinalize = useCallback(() => retryFinalizeLogin(), []);
   return { startLogin, cancelLogin, retryFinalize };
 }
 
-async function startLoginSession(brand: string): Promise<void> {
+async function startLoginSession(brand: string, install: boolean): Promise<void> {
   if (activeLogin || startingLoginToken || cancellingLoginToken) return;
   const token = Symbol("login-start");
   startingLoginToken = token;
   publishLogin({ kind: "starting", brand });
   try {
     const job = await apiJson<AccountLoginJob>("backend", "POST", "/accounts/login", {
-      account_id: `${brand}-${crypto.randomUUID().slice(0, 8)}`, brand,
+      account_id: `${brand}-${crypto.randomUUID().slice(0, 8)}`, brand, ...(install && { install }),
     });
     if (startingLoginToken !== token) return;
     startingLoginToken = null;
@@ -204,6 +207,7 @@ async function startLoginSession(brand: string): Promise<void> {
       sessionId: job.session_id,
       authUrl: job.auth_url,
       userCode: job.user_code,
+      install,
       status: "running",
       cancelled: false,
       cancelInFlight: false,
@@ -256,7 +260,7 @@ function dismissLoginResult(): void {
   if (loginSnapshot.kind === "error" && activeLogin?.cancelError && isCurrentLogin(activeLogin)) {
     const login = activeLogin;
     login.cancelError = undefined;
-    publishLogin({ kind: "running", brand: login.brand, sessionId: login.sessionId, authUrl: login.authUrl, userCode: login.userCode });
+    publishLogin({ kind: "running", brand: login.brand, sessionId: login.sessionId, authUrl: login.authUrl, userCode: login.userCode, installing: login.installing });
     return;
   }
   if (["done", "cancelled", "error"].includes(loginSnapshot.kind)) publishLogin({ kind: "idle" });
@@ -292,12 +296,13 @@ async function applyLoginJob(login: ActiveLogin, job: AccountLoginJob): Promise<
     login.status = "running";
     login.authUrl = job.auth_url ?? login.authUrl;
     login.userCode = job.user_code ?? login.userCode;
+    login.installing = job.installing === true;
     if (login.cancelInFlight) {
       publishLogin({ kind: "cancelling", brand: login.brand });
     } else if (login.cancelError) {
       publishLogin({ kind: "error", brand: login.brand, message: login.cancelError });
     } else {
-      publishLogin({ kind: "running", brand: login.brand, sessionId: login.sessionId, authUrl: login.authUrl, userCode: login.userCode });
+      publishLogin({ kind: "running", brand: login.brand, sessionId: login.sessionId, authUrl: login.authUrl, userCode: login.userCode, installing: login.installing });
     }
     startLoginPolling(login);
   } else if (job.status === "done") {
@@ -305,7 +310,8 @@ async function applyLoginJob(login: ActiveLogin, job: AccountLoginJob): Promise<
   } else if (job.status === "cancelled") {
     clearActiveLogin(login, { kind: "cancelled", brand: login.brand });
   } else {
-    clearActiveLogin(login, { kind: "error", brand: login.brand, message: job.error_message || t("Giriş başarısız"), installCommand: job.install_command });
+    clearActiveLogin(login, { kind: "error", brand: login.brand, message: job.error_message || t("Giriş başarısız"), installCommand: job.install_command, outdated: job.outdated,
+      failedInstall: login.install && !!job.install_command });
   }
 }
 

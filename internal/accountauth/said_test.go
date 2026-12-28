@@ -17,6 +17,11 @@ func finished(t *testing.T, build CommandBuilder, brand string) LoginJob {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return ended(t, jobs, id)
+}
+
+func ended(t *testing.T, jobs *JobTable, id string) LoginJob {
+	t.Helper()
 	for range 500 {
 		if job, _ := jobs.Get(id); job.Status != StatusRunning {
 			return job

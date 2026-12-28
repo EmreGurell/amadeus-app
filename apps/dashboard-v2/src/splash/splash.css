@@ -1,0 +1,39 @@
+/* The small window at the start (src-tauri/src/launch.rs). Its own few rules: it is on screen before the app's are loaded. */
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; background: transparent; }
+body { overflow: hidden; font: 13px/18px -apple-system, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; user-select: none; cursor: default; }
+
+main {
+  height: 100%; display: flex; flex-direction: column; align-items: center; padding: 72px 32px 0;
+  background: #14120b; color: #f3f2ee; border: 1px solid #ffffff1a; border-radius: 14px;
+}
+svg { width: 124px; display: block; }
+.facets path { animation: splash-glint 5.2s ease-in-out infinite; }
+/* The light runs over the hair from one side to the other. */
+.facets path:nth-child(4n + 1) { animation-delay: .15s; }
+.facets path:nth-child(4n + 2) { animation-delay: .45s; }
+.facets path:nth-child(4n + 3) { animation-delay: .75s; }
+.facets path:nth-child(4n) { animation-delay: 1.05s; }
+@keyframes splash-glint { 0%, 30%, 50%, 80%, 100% { opacity: 1; } 15%, 65% { opacity: .62; } }
+
+p { margin: 40px 0 0; text-align: center; font-variant-numeric: tabular-nums; }
+
+#bar { position: relative; width: 148px; height: 3px; margin-top: 14px; overflow: hidden; border-radius: 2px; background: #ffffff1f; }
+#bar i { position: absolute; inset: 0; border-radius: 2px; background: #f3f2ee; transform-origin: left; transform: scaleX(var(--share, 0)); transition: transform .2s ease-out; }
+#bar.unknown i { width: 36%; transition: none; transform: translateX(-100%); animation: splash-pass 5.2s ease-in-out infinite; }
+/* Four passes in one round: the bar is 2.78 times as wide as what moves in it. */
+@keyframes splash-pass {
+  0%, 25.01%, 50.01%, 75.01% { transform: translateX(-100%); }
+  25%, 50%, 75%, 100% { transform: translateX(278%); }
+}
+
+button {
+  margin-top: 14px; padding: 5px 12px; border: 0; border-radius: 7px; background: transparent; color: #f3f2eeb3; font: inherit; font-size: 12px;
+}
+button:hover { background: #ffffff14; color: #f3f2ee; }
+button:focus-visible { outline: 2px solid #f3f2ee; outline-offset: 1px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .facets path { animation: none; }
+  #bar.unknown i { width: 100%; opacity: .4; transform: none; animation: none; }
+}

@@ -42,9 +42,9 @@ export class AccountsController {
   // NestJS/Express match routes in declaration order, so "login" would
   // otherwise be swallowed by @Get(':id') as if it were an account id.
   @Post('login')
-  startLogin(@Body() body: { account_id: string; brand: string }, @Req() req: AuthenticatedRequest) {
+  startLogin(@Body() body: { account_id: string; brand: string; install?: boolean }, @Req() req: AuthenticatedRequest) {
     userId(req);
-    return this.accountsService.startLogin(body.account_id, body.brand);
+    return this.accountsService.startLogin(body.account_id, body.brand, body.install === true);
   }
 
   @Get('login/:sessionId')

@@ -77,6 +77,8 @@ const COMMANDS: &[&str] = &[
     "relaunch_app",
     "keep_awake_get",
     "keep_awake_set",
+    "launch_watch",
+    "launch_skip",
     "update_status",
     "update_set_channel",
     "update_check",

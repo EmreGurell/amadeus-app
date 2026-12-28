@@ -13,9 +13,13 @@ mod connection;
 mod connection_store;
 mod desktop;
 mod diagnostics;
+#[cfg(any(windows, test))]
+#[cfg_attr(not(windows), allow(dead_code))]
+mod finish_update;
 mod frame_guard;
 mod google_auth;
 mod keep_awake;
+mod launch;
 mod own_services;
 mod preview;
 mod quick_chat;
@@ -29,6 +33,39 @@ mod whisper;
 
 use tauri::Manager;
 
+/// The app's configuration and pages; one place, because each use embeds them.
+fn context() -> tauri::Context {
+    tauri::generate_context!()
+}
+
+/// Windows 11 draws the window's soft background ("mica"); Windows 10 does not know it.
+#[cfg(windows)]
+fn has_mica() -> bool {
+    #[repr(C)]
+    struct Version {
+        size: u32,
+        major: u32,
+        minor: u32,
+        build: u32,
+        platform: u32,
+        service_pack: [u16; 128],
+    }
+    #[link(name = "ntdll")]
+    extern "system" {
+        fn RtlGetVersion(version: *mut Version) -> i32;
+    }
+    let mut version = Version {
+        size: std::mem::size_of::<Version>() as u32,
+        major: 0,
+        minor: 0,
+        build: 0,
+        platform: 0,
+        service_pack: [0; 128],
+    };
+    // SAFETY: it fills the struct it is given, whose size it is told.
+    unsafe { RtlGetVersion(&mut version) == 0 && version.build >= 22000 }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() -> Result<(), tauri::Error> {
     // Windows calls it USERPROFILE; everything here, and the programs started
@@ -39,16 +76,37 @@ pub fn run() -> Result<(), tauri::Error> {
             std::env::set_var("HOME", home);
         }
     }
+    #[cfg(windows)]
+    if let Some(job) = finish_update::Job::from_args(std::env::args_os()) {
+        return finish_update::run(job, context());
+    }
+    let mut context = context();
+    #[cfg(windows)]
+    if !has_mica() {
+        // Nothing would be drawn behind the see-through window.
+        for window in &mut context.config_mut().app.windows {
+            window.transparent = false;
+            window.window_effects = None;
+            window.background_color = Some(tauri::window::Color(13, 13, 13, 255));
+        }
+    }
+    // Opened by hand while an update is being put in place: the update opens it.
+    #[cfg(windows)]
+    if finish_update::is_running(&context.config().identifier) {
+        return Ok(());
+    }
+    if updates::SUPPORTED {
+        // The small window comes first (launch.rs).
+        for window in &mut context.config_mut().app.windows {
+            window.visible = false;
+        }
+    }
     let builder = tauri::Builder::default();
     // macOS brings the running copy forward by itself. On Windows a second copy
     // would end the services of the first. It has to be the first plugin.
     #[cfg(windows)]
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| {
-        if let Some(window) = app.get_window("main") {
-            let _ = window.unminimize();
-            let _ = window.show();
-            let _ = window.set_focus();
-        }
+        launch::bring_forward(app);
     }));
     #[cfg(all(feature = "browser-spike", debug_assertions))]
     let builder = browser_spike::with_probe_bootstrap(builder);
@@ -78,6 +136,7 @@ pub fn run() -> Result<(), tauri::Error> {
         )
         .manage(keep_awake::KeepAwake::default())
         .manage(updates::Updates::default())
+        .manage(launch::Launch::default())
         .manage(api::ApiState::new().expect("failed to initialize API proxy"))
         .manage(services::ServiceManager::default())
         .manage(voice::DictationState::default())
@@ -122,10 +181,13 @@ pub fn run() -> Result<(), tauri::Error> {
                 eprintln!("Eski dikte kayıtları başlangıçta temizlenemedi: {error}");
             }
 
+            launch::begin(app.handle());
             tauri::async_runtime::spawn(async move {
+                app_handle.state::<launch::Launch>().services_may_start().await;
                 services
-                    .ensure_running(app_handle, backend_url, gateway_url)
+                    .ensure_running(app_handle.clone(), backend_url, gateway_url)
                     .await;
+                app_handle.state::<launch::Launch>().services_are_ready();
             });
             Ok(())
         })
@@ -210,6 +272,8 @@ pub fn run() -> Result<(), tauri::Error> {
             relaunch::relaunch_app,
             keep_awake::keep_awake_get,
             keep_awake::keep_awake_set,
+            launch::launch_watch,
+            launch::launch_skip,
             updates::update_status,
             updates::update_set_channel,
             updates::update_check,
@@ -239,12 +303,18 @@ pub fn run() -> Result<(), tauri::Error> {
             quick_chat::quick_chat_resize,
             quick_chat::quick_chat_submit
         ])
-        .build(tauri::generate_context!())?;
+        .build(context)?;
 
     app.run(|app, event| match event {
         tauri::RunEvent::Exit => stop_everything(app),
         tauri::RunEvent::WindowEvent { label, event, .. } => {
             if let tauri::WindowEvent::CloseRequested { api, .. } = &event {
+                if label == launch::LABEL {
+                    // The app opens instead, unless it is already being replaced.
+                    app.state::<launch::Launch>().skip();
+                    api.prevent_close();
+                    return;
+                }
                 if chat_windows::intercept_close(app, &label) {
                     api.prevent_close();
                     return;
@@ -309,10 +379,11 @@ mod command_registration_tests {
     // runtime ("not allowed"), and nothing at compile time says so.
     const LIB: &str = include_str!("lib.rs");
     const BUILD: &str = include_str!("../build.rs");
-    const CAPABILITIES: [&str; 4] = [
+    const CAPABILITIES: [&str; 5] = [
         include_str!("../capabilities/default.json"),
         include_str!("../capabilities/quick-chat.json"),
         include_str!("../capabilities/preview.json"),
+        include_str!("../capabilities/splash.json"),
         include_str!("../capabilities/chat-windows.json"),
     ];
 

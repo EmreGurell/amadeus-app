@@ -12,7 +12,8 @@ const sources = [root, core].flatMap((base) => (fs.readdirSync(base, { recursive
   .filter((name) => /\.(tsx?|mjs)$/.test(name) && !/\.test\.|\.d\.ts$|[\\/]locales[\\/]|[\\/]i18n\.ts$|browser-spike/.test(name));
 const TURKISH = /[çğıöşüÇĞİÖŞÜ]/;
 // Turkish on purpose: told to the model, read back from stored or served text, or spoken as a Turkish sample.
-const KEPT = [/chat-session-context\.mjs$/, /voice-settings\.mjs$/];
+// The window at the start has both languages in itself.
+const KEPT = [/chat-session-context\.mjs$/, /voice-settings\.mjs$/, /splash[\\/]splash\.ts$/];
 const KEPT_TEXT = /^(verification_pending: |Kullanım limiti nedeniyle yarıda kaldı|Aşağıdaki metin zamanlanmış|\n\[… kısaltıldı|Yanıt akışı durduruldu\.$|ödeme gerekli$|hız sınırı$|Hesap değişti|cancelled: |önerilen$|(backend|gateway|Gateway|ollama)'e ulaşılamadı$|İstek zaman aşımına uğradı$|Fast mod uygulanmadı: |\n\(anlam araması|\[\.\.\. |\n… \(kısaltıldı|… \(kısaltıldı|Çalışan (bot|ajan) var:$|Yardımcı botlardan gelen mesajlar:|\n\nBunları değerlendirip)/;
 
 const used = new Set<string>(), bare: string[] = [];

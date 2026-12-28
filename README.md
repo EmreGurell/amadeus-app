@@ -66,7 +66,7 @@ Take the file for your computer from [Releases](../../releases).
 - **macOS:** open the app once and close the warning. Then go to **System Settings → Privacy & Security** and choose **Open Anyway**.
 - **Windows:** if SmartScreen stops the installer, choose **More info → Run anyway**.
 
-**Updates** come from inside the app. It looks for new versions and installs one when you say so. Choose Stable or Beta under **Settings → General**. Only an update that carries this project's signature is installed.
+**Updates** come from inside the app. When it starts, a small window looks for a new version, installs it and opens the app; **Not now** leaves that version out. If one comes out while the app is open, a button at the bottom left installs it. Choose Stable or Beta under **Settings → General**. Only an update that carries this project's signature is installed.
 
 ## First steps
 

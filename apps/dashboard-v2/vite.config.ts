@@ -30,6 +30,8 @@ export default defineConfig(({ command, mode }) => ({
   //
   // 1. prevent Vite from obscuring rust errors
   clearScreen: false,
+  // splash.html: the small window at the start of a released app (src/splash).
+  build: { rollupOptions: { input: [path.resolve(__dirname, "index.html"), path.resolve(__dirname, "splash.html")] } },
   // 2. tauri expects a fixed port, fail if that port is not available
   server: {
     port: 1420,
