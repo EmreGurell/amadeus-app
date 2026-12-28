@@ -35,8 +35,8 @@ fi
 
 if [[ -x "$UNIVERSAL_BINARY" && -f "$STAMP" ]] \
   && [[ "$(cat "$STAMP")" == "$VERSION $EXPECTED_SHA256" ]] \
-  && lipo -verify_arch arm64 "$UNIVERSAL_BINARY" >/dev/null 2>&1 \
-  && lipo -verify_arch x86_64 "$UNIVERSAL_BINARY" >/dev/null 2>&1; then
+  && lipo "$UNIVERSAL_BINARY" -verify_arch arm64 >/dev/null 2>&1 \
+  && lipo "$UNIVERSAL_BINARY" -verify_arch x86_64 >/dev/null 2>&1; then
   echo "whisper-cli $VERSION hazır; kaynak SHA-256 değişmedi."
   exit 0
 fi
@@ -77,8 +77,8 @@ build_architecture arm64 "$ARM64_BUILD" "$ARM64_BINARY"
 build_architecture x86_64 "$X86_64_BUILD" "$X86_64_BINARY"
 lipo -create "$ARM64_BINARY" "$X86_64_BINARY" -output "$TEMP_BINARY"
 codesign --force --sign - "$TEMP_BINARY"
-lipo -verify_arch arm64 "$TEMP_BINARY"
-lipo -verify_arch x86_64 "$TEMP_BINARY"
+lipo "$TEMP_BINARY" -verify_arch arm64
+lipo "$TEMP_BINARY" -verify_arch x86_64
 mv "$TEMP_BINARY" "$UNIVERSAL_BINARY"
 printf '%s %s\n' "$VERSION" "$EXPECTED_SHA256" > "$TEMP_STAMP"
 mv "$TEMP_STAMP" "$STAMP"

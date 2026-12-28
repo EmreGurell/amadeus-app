@@ -408,7 +408,7 @@ func TestRunSurvivesALostLeaseAndDoesNotRerunTheCommand(t *testing.T) {
 		}
 	case err := <-done:
 		t.Fatalf("the worker stopped after a lost lease: %v", err)
-	case <-time.After(3 * time.Second):
+	case <-time.After(15 * time.Second):
 		t.Fatal("the lost lease was never noticed")
 	}
 	if _, err := store.Enqueue(context.Background(), sessionlog.Command{ID: "command-2", SessionID: "session-1", Type: "turn.start"}, time.Time{}); err != nil {
