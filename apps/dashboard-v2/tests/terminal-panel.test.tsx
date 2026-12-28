@@ -210,7 +210,7 @@ describe("user-only terminal panel", () => {
     expect(panel.style.width).toBe("500px");
     await renderWorkspace(false);
     expect((outlet.nextElementSibling as HTMLElement).style.width).toBe("");
-    expect(outlet.classList.contains("pr-[96px]")).toBe(true);
+    expect(outlet.classList.contains("pr-[calc(96px+var(--window-controls-inset,0px))]")).toBe(true);
     expect(mocks.terminals[0].dispose).not.toHaveBeenCalled();
     await renderWorkspace(false, false);
     expect(outlet.hidden).toBe(true);

@@ -66,6 +66,15 @@ fn has_mica() -> bool {
     unsafe { RtlGetVersion(&mut version) == 0 && version.build >= 22000 }
 }
 
+/// Tauri puts the handle on the top edge of a window without a title bar only
+/// when it is told again that the window can be resized (its `unstable` feature
+/// makes every page a child of the window, which it leaves out at the start).
+pub(crate) fn top_edge_resizes(window: &tauri::Window) {
+    if cfg!(windows) {
+        let _ = window.set_resizable(true);
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() -> Result<(), tauri::Error> {
     // Windows calls it USERPROFILE; everything here, and the programs started
@@ -89,6 +98,11 @@ pub fn run() -> Result<(), tauri::Error> {
             window.window_effects = None;
             window.background_color = Some(tauri::window::Color(13, 13, 13, 255));
         }
+    }
+    #[cfg(windows)]
+    for window in &mut context.config_mut().app.windows {
+        // The page draws the three buttons in its own top row (window-controls.tsx).
+        window.decorations = false;
     }
     // Opened by hand while an update is being put in place: the update opens it.
     #[cfg(windows)]
@@ -181,6 +195,9 @@ pub fn run() -> Result<(), tauri::Error> {
                 eprintln!("Eski dikte kayıtları başlangıçta temizlenemedi: {error}");
             }
 
+            if let Some(main) = app.get_window("main") {
+                top_edge_resizes(&main);
+            }
             launch::begin(app.handle());
             tauri::async_runtime::spawn(async move {
                 app_handle.state::<launch::Launch>().services_may_start().await;

@@ -91,8 +91,10 @@ fn focus(app: &AppHandle, label: &str) -> Result<(), String> {
                 .theme(Some(tauri::Theme::Dark))
                 // The same on every window: WebView2 wants one value for all that share its data folder.
                 .scroll_bar_style(crate::scroll_bars::style())
+                .decorations(!cfg!(windows))
                 .inner_size(1440.0, 980.0)
                 .build()
+                .inspect(|window| crate::top_edge_resizes(&window.as_ref().window()))
                 .map_err(|_| "Ana pencere açılamadı")?
         }
         None => return Err("Sohbet penceresi bulunamadı".into()),
@@ -238,13 +240,14 @@ pub async fn chat_window_prepare(
         .title("Amadeus Chat")
         .theme(Some(tauri::Theme::Dark))
         .scroll_bar_style(crate::scroll_bars::style())
+        .decorations(!cfg!(windows))
         .initialization_script(&script)
         .inner_size(900.0, 780.0)
         .min_inner_size(540.0, 480.0)
         .visible(false)
         .on_navigation(|url| trusted_navigation(url))
         .build()
-        .map(|_| ())
+        .map(|window| crate::top_edge_resizes(&window.as_ref().window()))
         .map_err(|_| "Sohbet penceresi oluşturulamadı".to_string());
         let _ = sender.send(result);
     });

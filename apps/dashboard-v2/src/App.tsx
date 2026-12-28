@@ -917,7 +917,7 @@ function App() {
           titleBarHeight={APP_TITLEBAR_HEIGHT_PX}
           titleBar={<>
           {!sidebarOpen && <RestoreSidebarButton onClick={() => setSidebarOpen(true)} />}
-          <div className="workspace-titlebar" style={{ "--workspace-leading-inset": sidebarOpen ? "7px" : `calc(${APP_TITLEBAR_CONTROL_INSET} + 34px)` } as CSSProperties}>
+          <div data-tauri-drag-region="" className="workspace-titlebar" style={{ "--workspace-leading-inset": sidebarOpen ? "7px" : `calc(${APP_TITLEBAR_CONTROL_INSET} + 34px)` } as CSSProperties}>
             {workspaceTabBar}
           </div>
           </>}

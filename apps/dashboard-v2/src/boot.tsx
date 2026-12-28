@@ -10,6 +10,8 @@ import { AppErrorBoundary } from "./components/app/app-error-boundary";
 import { ConfirmProvider } from "./components/app/confirm-dialog";
 import { QuickChatWindow } from "./components/app/quick-chat-window";
 import { installDesktopBridge } from "./lib/desktop-bridge";
+import { WindowControls } from "./components/app/window-controls";
+import { isWindows } from "./lib/platform";
 import { applyChatTransparency } from "./lib/chat-background";
 import { applyGeneralDisplayPreferences } from "./lib/general-preferences";
 import { LANGUAGE_KEY } from "./lib/i18n";
@@ -45,6 +47,12 @@ applyChatTransparency();
 const isDetachedChatWindow = window.location.hash.startsWith("#chat-window?");
 const isQuickChatWindow = window.location.hash === "#quick-chat";
 if (!isDetachedChatWindow && !isQuickChatWindow) offerTour();
+const ownControls = isWindows() && !isQuickChatWindow;
+if (ownControls) {
+  document.documentElement.dataset.platform = "windows";
+  document.documentElement.style.setProperty("--window-controls-inset", "138px");
+  if (isDetachedChatWindow) document.documentElement.style.setProperty("--window-controls-height", "36px");
+}
 if (isQuickChatWindow) {
   // Kept alive between uses: it follows a language chosen in the main window.
   window.addEventListener("storage", (event) => { if (event.key === LANGUAGE_KEY) window.location.reload(); });
@@ -57,5 +65,6 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
     <AppErrorBoundary>
       {isDetachedChatWindow ? <DetachedChatWindow /> : isQuickChatWindow ? <QuickChatAuthBoundary><QuickChatWindow /></QuickChatAuthBoundary> : <AuthBoundary><GatewayCompatGate><ConfirmProvider><App /></ConfirmProvider><StorageAccessNotice /></GatewayCompatGate></AuthBoundary>}
     </AppErrorBoundary>
+    {ownControls && <WindowControls />}
   </React.StrictMode>,
 );

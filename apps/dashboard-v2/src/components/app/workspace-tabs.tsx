@@ -27,7 +27,7 @@ export function WorkspaceTabs({ tabs, active, sessions, streaming, onSelect, onC
    window.addEventListener("keydown", cancelDrag, true);
    return () => window.removeEventListener("keydown", cancelDrag, true);
  }, []);
- return <nav className="workspace-tabs" data-focused={focused} aria-label={t("Sohbet sekmeleri")}
+ return <nav data-tauri-drag-region="" className="workspace-tabs" data-focused={focused} aria-label={t("Sohbet sekmeleri")}
   onDragOver={(event) => { if (onMove && isWorkspaceTabDrag(event.dataTransfer)) { event.preventDefault(); event.dataTransfer.dropEffect = "move"; } }}
   onDrop={(event) => { const payload = readWorkspaceTabDrag(event.dataTransfer); if (payload && onMove) { event.preventDefault(); onMove(payload.key, tabs.length); } }}>
   <div className="workspace-tabs__list" role="tablist" aria-label={t("Açık sohbetler")}>

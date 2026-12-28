@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useReducedAppMotion } from "@/hooks/use-reduced-app-motion";
 import { createPortal } from "react-dom";
@@ -73,11 +73,12 @@ export function WorkspaceColumns({ children, titleBar, titleBarControls, titleBa
   return <SideBrowserContext.Provider value={side}><ColumnsContext.Provider value={{ availableWidth: width - (terminal.open ? terminalWidth : 0), reservedInfoWidth: infoWidth, target, setInfoWidth }}>
     <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
       <div data-tauri-drag-region="" className="relative flex shrink-0" style={{ height: titleBarHeight }}>
-        <div data-tauri-drag-region="" className="relative min-w-0 flex-1">{titleBar}</div>
+        {/* Beside an open right panel, the window's own buttons are over that. */}
+        <div data-tauri-drag-region="" className="relative min-w-0 flex-1" style={terminal.open ? { "--window-controls-inset": "0px" } as CSSProperties : undefined}>{titleBar}</div>
         <div ref={setTitleTarget} hidden={!terminal.open} data-tauri-drag-region=""
-          className={`min-w-0 shrink-0 content-center border-b border-border bg-[var(--workspace-background)] pl-[10px] pr-[96px]`}
+          className={`min-w-0 shrink-0 content-center border-b border-border bg-[var(--workspace-background)] pl-[10px] pr-[calc(96px+var(--window-controls-inset,0px))]`}
           style={{ width: terminalWidth }} />
-        <div className="absolute top-1/2 right-5 flex -translate-y-1/2 items-center gap-2">{titleBarControls}</div>
+        <div className="absolute top-1/2 right-[calc(20px+var(--window-controls-inset,0px))] flex -translate-y-1/2 items-center gap-2">{titleBarControls}</div>
       </div>
       <div ref={row} className="flex min-h-0 min-w-0 flex-1 flex-row">
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col" data-workspace-chat-column="">{children}<div ref={setTarget} className="pointer-events-none absolute inset-0 z-10 flex justify-end" data-workspace-info-overlay="" /></div>
