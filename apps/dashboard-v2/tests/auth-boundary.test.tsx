@@ -360,7 +360,7 @@ it("an unreachable backend offers a retry, with no way to switch servers", async
   await render();
   expect(document.querySelector("h1")?.textContent).toBe("Amadeus'a bağlanılamadı");
   expect(document.body.textContent).toContain("Arka plan servisleri yanıt vermiyor");
-  expect(document.body.textContent).not.toContain("Bu Mac'e dön");
+  expect(document.body.textContent).not.toContain("Bu bilgisayara dön");
 });
 
 it("resets native chat windows on explicit account discard, never on initial boot or same-account expiry", async () => {

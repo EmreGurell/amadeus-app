@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"runtime/debug"
 	"strings"
 	"sync"
@@ -28,6 +29,7 @@ import (
 	"amadeus/internal/bridgeauth"
 	"amadeus/internal/centersync"
 	"amadeus/internal/cliexec"
+	"amadeus/internal/clipath"
 	"amadeus/internal/envfilter"
 	"amadeus/internal/environment"
 	"amadeus/internal/harness"
@@ -251,6 +253,7 @@ func main() {
 	prot := gatewayProtection(flag.CommandLine, bashSandboxProtect, os.Getenv, exe, cwd)
 	sandbox.SetProtection(prot)
 	bridgeauth.SetLegacyAllowed(legacyBridgeRouteAllowed)
+	clipath.Refresh()
 	if sandbox.Current().Mode != sandbox.Off {
 		log.Printf("gateway: bash sandbox: %d gateway paths closed to writes, %d to reads too", len(prot.Write), len(prot.All))
 	}
@@ -1346,5 +1349,8 @@ func applyPluginRequest(deps *httpapi.HarnessDeps, enabled bool, logf func(strin
 // off, when a command can read everything anyway. Read afresh on each call,
 // since the setting can change while the gateway runs.
 func legacyBridgeRouteAllowed() bool {
-	return sandbox.Snapshot().Config.Mode == sandbox.Off
+	mode := sandbox.Snapshot().Config.Mode
+	// Windows has no cage, so auto runs commands like off does, and the helper
+	// route's paths cannot be written there (see bridgeauth.helperCommand).
+	return mode == sandbox.Off || runtime.GOOS == "windows" && mode != sandbox.Strict
 }

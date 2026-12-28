@@ -241,6 +241,7 @@ var execExceptions = map[string]struct {
 	"internal/cliupdate/cliupdate.go":               {"Env cut from an npm allowlist", true},
 	"internal/harness/tools/pdftool.go":             {"Env from pdfToolEnv", true},
 	"internal/harness/tools/exec.go":                {"the Bash tool: envfilter.Environ by mode", true},
+	"internal/mcpexec/exec_windows.go":              {"exec shim started by the CLI child: the environment it was given, as syscall.Exec elsewhere", true},
 	"internal/harness/hooks/run.go":                 {"the user's own hooks: envfilter.Environ, as Bash", true},
 }
 

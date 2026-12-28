@@ -24,7 +24,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -33,6 +32,8 @@ import (
 	"time"
 
 	_ "modernc.org/sqlite"
+
+	"amadeus/internal/sqlitefile"
 )
 
 // SchemaVersion is the schema this build reads and writes.
@@ -231,8 +232,7 @@ type Journal struct {
 }
 
 func dsn(path string, params string) string {
-	u := url.URL{Scheme: "file", Path: path, RawQuery: params}
-	return u.String()
+	return sqlitefile.DSN(path, params)
 }
 
 const writerPragmas = "_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=busy_timeout(5000)" +

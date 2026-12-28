@@ -37,7 +37,7 @@ export function ComputerSection() {
   };
   const levels = Object.entries(LEVELS).map(([value, name]) => <option key={value} value={value}>{name}</option>);
   return (
-    <SettingsFold description={t("Botların bu Mac'teki uygulama pencerelerine bakması ve onları kullanması.")} summary={rules.problem ? t("Şu an çalışmıyor") : rules.agents.length === 0 ? t("Kapalı") : [botsText(bots, allowed), rules.apps.length > 0 && t("{n} uygulama", { n: rules.apps.length })].filter(Boolean).join(" · ")} title={TITLE} warn={Boolean(rules.problem)}>
+    <SettingsFold description={t("Botların bu bilgisayardaki uygulama pencerelerine bakması ve onları kullanması.")} summary={rules.problem ? t("Şu an çalışmıyor") : rules.agents.length === 0 ? t("Kapalı") : [botsText(bots, allowed), rules.apps.length > 0 && t("{n} uygulama", { n: rules.apps.length })].filter(Boolean).join(" · ")} title={TITLE} warn={Boolean(rules.problem)}>
       {rules.problem && <p className="mb-2 text-[13px] leading-[18px] text-error-soft" role="alert">{t("Şu an çalışmaz: {problem}", { problem: rules.problem })}</p>}
       <SettingsCard>
         {/* No "select all": this reaches the person's own apps, so it is given bot by bot. */}

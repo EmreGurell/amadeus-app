@@ -310,7 +310,7 @@ fn port(url: &str) -> &str {
 
 /// Windows names the resource folder `\\?\C:\…`; Node cannot load a script
 /// from a path in that form.
-fn plain_path(path: &Path) -> PathBuf {
+pub(crate) fn plain_path(path: &Path) -> PathBuf {
     match path.to_str().and_then(|text| text.strip_prefix(r"\\?\")) {
         Some(rest) if !rest.starts_with("UNC\\") => PathBuf::from(rest),
         _ => path.to_path_buf(),

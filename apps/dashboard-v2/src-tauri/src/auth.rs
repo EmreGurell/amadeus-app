@@ -1073,7 +1073,7 @@ impl ApiState {
         let key = self
             .auth
             .local_owner_key()
-            .ok_or("Bu Mac'in Amadeus anahtarı okunamadı")?;
+            .ok_or("Bu bilgisayarın Amadeus anahtarı okunamadı")?;
         let reply = self
             .auth_json(
                 reqwest::Method::POST,

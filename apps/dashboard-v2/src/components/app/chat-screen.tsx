@@ -402,7 +402,7 @@ export function ContextBar({ project, projects, adhocWorkdir, branch, locked, mi
           <ContextLocalIcon />{environmentName}{!(locked || environment.locked) && <ChevronDownIcon size={12} />}
         </DropdownMenuTrigger>
         <DropdownMenuContent>
-          <DropdownMenuItem onSelect={() => environment.onChange(LOCAL_ENV)}>{t("Bu Mac")}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => environment.onChange(LOCAL_ENV)}>{t("Bu bilgisayar")}</DropdownMenuItem>
           {choices.map((server) => server.signed_in
             ? <DropdownMenuItem key={server.id} onSelect={() => environment.onChange(server.id)}>{server.name}</DropdownMenuItem>
             : <DropdownMenuItem key={server.id} onSelect={() => environment.onSignIn()}>
@@ -1066,7 +1066,7 @@ export function ChatScreen({ sessionId, draftId, chatProjectId, initialProjectId
   const capabilityChecking = attachmentDraft.items.length > 0 && !attachmentCapabilities
     && !attachmentCapabilityError && Boolean(capabilityKey);
   const attachmentWarnings = [attachmentDraft.notice,
-    remote && remoteAttachNotice ? t("Sunucudaki sohbetlere dosya eklenemiyor; şimdilik yalnız bu Mac'teki sohbetlerde.") : null,
+    remote && remoteAttachNotice ? t("Sunucudaki sohbetlere dosya eklenemiyor; şimdilik yalnız bu bilgisayardaki sohbetlerde.") : null,
     ...attachmentDraft.items.filter((item) => item.status === "error")
       .map((item) => `${item.fileName}: ${item.error ?? t("Yükleme başarısız oldu.")}`),
     attachmentDraft.items.length > 0 && !capabilityKey ? t("Ekleri göndermek için bir model seç.") : null,

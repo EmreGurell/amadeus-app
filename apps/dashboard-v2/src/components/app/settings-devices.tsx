@@ -100,7 +100,7 @@ function EnrollmentCode({ server, target, onPairingWindow }: { server: string | 
             <code className="min-w-0 truncate text-[13px] text-foreground" data-enrollment-server="">{server}</code>
             <Button className="text-[13px]" onClick={() => copy("server", server)} variant="settings">{copied === "server" ? t("Kopyalandı") : t("Kopyala")}</Button>
           </div>
-          : <p className="mt-0.5 text-[12px] leading-4 text-muted-foreground">{t("Bu Mac'in kendi sunucusunun telefonun erişebileceği bir adresi yok. Önce telefon bağlantısını kur ya da yukarıdan bir sunucu seç (Ayarlar > Sunucular'dan eklenir).")}</p>}
+          : <p className="mt-0.5 text-[12px] leading-4 text-muted-foreground">{t("Bu bilgisayarın kendi sunucusunun telefonun erişebileceği bir adresi yok. Önce telefon bağlantısını kur ya da yukarıdan bir sunucu seç (Ayarlar > Sunucular'dan eklenir).")}</p>}
         {copied === "failed" && <p className="mt-1 text-[12px] leading-4 text-error" role="alert">{t("Kopyalanamadı. Kodu elle yaz.")}</p>}
       </div>}
       {expired && <p className="mb-3 text-[13px] leading-4 text-muted-foreground" role="status">{t("Kodun süresi doldu.")}</p>}
@@ -171,7 +171,7 @@ export function SettingsDevices() {
   return <SettingsPage title={t("Cihazlar")} description={t("Amadeus'a bağlanan telefon ve tabletlerin.")}>
     {signedIn.length > 0 && <label className="mt-3 flex items-center gap-2 text-[13px] text-muted-foreground">{t("Sunucu")}
       <SettingSelect label={t("Cihazların sunucusu")} value={target} onChange={setTarget}>
-        <option value={LOCAL_ENV}>{t("Bu Mac")}</option>
+        <option value={LOCAL_ENV}>{t("Bu bilgisayar")}</option>
         {signedIn.map((item) => <option key={item.id} value={item.id}>{item.name} ({serverHost(item.url)})</option>)}
       </SettingSelect></label>}
     <SettingsSection headingId="devices-heading" title={t("Eşleşmiş cihazlar")}>

@@ -58,6 +58,7 @@ func outsideWriteRoot(target, root, cwd string) bool {
 	if target == "" || strings.ContainsAny(target, "$~*?[]") {
 		return true
 	}
+	target = shellPath(target)
 	if !filepath.IsAbs(target) {
 		realCwd, err := filepath.EvalSymlinks(cwd)
 		if err != nil {
@@ -85,6 +86,7 @@ func outsideWriteRoot(target, root, cwd string) bool {
 }
 
 func absoluteTarget(target, cwd string) string {
+	target = shellPath(target)
 	if filepath.IsAbs(target) {
 		return target
 	}

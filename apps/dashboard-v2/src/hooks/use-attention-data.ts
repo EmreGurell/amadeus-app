@@ -47,7 +47,7 @@ interface Target { target: string; name: string }
 
 // This Mac's gateway and every signed-in server.
 function remoteTargets(): Target[] {
-  return [{ target: LOCAL_ENV, name: t("Bu Mac") },
+  return [{ target: LOCAL_ENV, name: t("Bu bilgisayar") },
     ...(knownServers()?.servers ?? []).filter((server) => server.signed_in).map((server) => ({ target: server.id, name: server.name }))];
 }
 

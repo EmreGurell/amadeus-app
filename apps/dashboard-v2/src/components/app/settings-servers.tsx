@@ -120,7 +120,7 @@ function ServerRow({ server, isDefault, onError }: { server: ServerView; isDefau
     {signIn.state.phase === "failed" && <p role="alert" className="mt-2 text-[13px] text-destructive">{signIn.state.message}</p>}
     {result && <p role="status" className="mt-2 text-[13px] text-muted-foreground">{testSummary(result)}</p>}
     <ConfirmDialog busy={busy} confirmLabel={t("Kaldır")} error={removeError} open={removing} title={t("Sunucu kaldırılsın mı?")}
-      description={t("{serverName} listeden çıkar ve bu Mac'teki oturumu kapanır. Sunucudaki hesap ve sohbetler silinmez; yeniden ekleyerek dönebilirsin.", { serverName: server.name })}
+      description={t("{serverName} listeden çıkar ve bu bilgisayardaki oturumu kapanır. Sunucudaki hesap ve sohbetler silinmez; yeniden ekleyerek dönebilirsin.", { serverName: server.name })}
       onConfirm={() => { void remove(); }} onOpenChange={(open) => { if (!open) setRemoving(false); }} />
   </div>;
 }
@@ -149,13 +149,13 @@ export function SettingsServers() {
         <PopoverTrigger asChild><Button variant="settings" className="text-[13px]">{t("Sunucu ekle")}</Button></PopoverTrigger>
         <PopoverContent className="auth-popover" align="end" aria-label={t("Sunucu ekle")}><AddServerForm onAdded={() => setOpen(false)} /></PopoverContent>
       </Popover>}>
-      <SettingRow title={t("Bu Mac")} description={t("Terminal, gömülü tarayıcı, ayarlar, hesaplar ve bu Mac'in servisleri her zaman burada çalışır.")} />
+      <SettingRow title={t("Bu bilgisayar")} description={t("Terminal, gömülü tarayıcı, ayarlar, hesaplar ve bu bilgisayarın servisleri her zaman burada çalışır.")} />
       {list.servers.map((server) => <ServerRow key={server.id} server={server} isDefault={defaultEnv === server.id} onError={setError} />)}
     </SettingsSection>
     <SettingsSection title={t("Yeni sohbetler")}>
       <SettingRow title={t("Varsayılan ortam")} description={t("Yeni bir sohbet burada başlar. Yalnız giriş yapılmış sunucular seçilebilir.")}>
         <SettingSelect label={t("Yeni sohbetlerin varsayılan ortamı")} value={defaultEnv} onChange={(value) => { void setDefault(value); }}>
-          <option value={LOCAL_ENV}>{t("Bu Mac")}</option>
+          <option value={LOCAL_ENV}>{t("Bu bilgisayar")}</option>
           {signedIn.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
         </SettingSelect>
       </SettingRow>

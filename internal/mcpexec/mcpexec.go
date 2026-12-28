@@ -8,9 +8,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
-	"syscall"
 	"unicode/utf8"
 
 	"amadeus/internal/envfilter"
@@ -74,7 +74,7 @@ func Run(args []string) error {
 	if err != nil {
 		return fmt.Errorf("mcpexec: locate MCP command: %w", err)
 	}
-	if err := syscall.Exec(command, commandArgs, env); err != nil {
+	if err := replaceProcess(command, commandArgs, env); err != nil {
 		return fmt.Errorf("mcpexec: execute MCP command: %w", err)
 	}
 	return nil
@@ -88,7 +88,7 @@ func lookPathInEnv(file string, env []string) (string, error) {
 	pathValue := ""
 	for _, entry := range env {
 		name, value, ok := strings.Cut(entry, "=")
-		if ok && name == "PATH" {
+		if ok && (name == "PATH" || runtime.GOOS == "windows" && strings.EqualFold(name, "PATH")) {
 			pathValue = value
 			break
 		}
@@ -125,7 +125,7 @@ func readEnvFile(path string) (map[string]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("mcpexec: inspect environment file: %w", err)
 	}
-	if !info.Mode().IsRegular() || info.Mode().Perm() != 0o600 {
+	if !info.Mode().IsRegular() || (runtime.GOOS != "windows" && info.Mode().Perm() != 0o600) {
 		return nil, errors.New("mcpexec: environment file must be a regular 0600 file")
 	}
 	data, err := os.ReadFile(path)

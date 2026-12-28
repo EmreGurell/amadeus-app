@@ -59,6 +59,8 @@ export interface AccountLoginJob {
   auth_url?: string;
   user_code?: string;
   error_message?: string;
+  /** The CLI is not installed; its vendor's one-line installer. */
+  install_command?: string;
 }
 
 const BACKEND_READY_EVENT = "backend-ready";

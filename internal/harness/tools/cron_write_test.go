@@ -241,7 +241,7 @@ func TestCronCreateCardCarriesEverythingThePersonDecidesOn(t *testing.T) {
 	}
 	s := r.cards[0].summary
 	for _, want := range []string{
-		"Rapor", "Her hafta Pazartesi, Perşembe 18:30 (Europe/Istanbul)", "Yalnız bu Mac açıkken koşar",
+		"Rapor", "Her hafta Pazartesi, Perşembe 18:30 (Europe/Istanbul)", "Yalnız bu bilgisayar açıkken koşar",
 		"30 gün sonra kendiliğinden kapanır", "Otomasyon sonucu", "onayını bekler", long,
 	} {
 		if !strings.Contains(s, want) {
@@ -285,7 +285,7 @@ func TestCronCreateCardSaysWhereItRunsAndWhenItEnds(t *testing.T) {
 	r := newCronRig()
 	r.host.Runner = "server"
 	r.run(ToolCronCreate, okCreate)
-	if s := r.cards[0].summary; !strings.Contains(s, "Sunucuda koşar") || strings.Contains(s, "Yalnız bu Mac") {
+	if s := r.cards[0].summary; !strings.Contains(s, "Sunucuda koşar") || strings.Contains(s, "Yalnız bu bilgisayar") {
 		t.Errorf("server card: %s", s)
 	}
 	r = newCronRig()

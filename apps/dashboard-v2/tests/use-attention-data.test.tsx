@@ -102,7 +102,7 @@ describe("useAttentionData", () => {
     });
     await mount(true);
     expect(latest.remoteApprovals).toEqual({ kind: "ready", value: { unreachable: [], pending: [], turns: [
-      { target: "local", targetName: "Bu Mac", turnId: "a", sessionId: "gs", cliSessionId: "cli-1", brand: "claude", count: 2 }] } });
+      { target: "local", targetName: "Bu bilgisayar", turnId: "a", sessionId: "gs", cliSessionId: "cli-1", brand: "claude", count: 2 }] } });
   });
 
   it("names a gateway that did not answer instead of reading it as nothing waiting", async () => {
@@ -111,7 +111,7 @@ describe("useAttentionData", () => {
       return path.startsWith("/rules/runs") ? { days: [], rules: {} } : [];
     });
     await mount(true);
-    expect(latest.remoteApprovals).toEqual({ kind: "ready", value: { turns: [], unreachable: ["Bu Mac"], pending: [] } });
+    expect(latest.remoteApprovals).toEqual({ kind: "ready", value: { turns: [], unreachable: ["Bu bilgisayar"], pending: [] } });
   });
 
   it("treats a gateway that reports turns without permission counts as unknown, not as nothing waiting", async () => {
@@ -120,7 +120,7 @@ describe("useAttentionData", () => {
       return path.startsWith("/rules/runs") ? { days: [], rules: {} } : [];
     });
     await mount(true);
-    expect(latest.remoteApprovals).toEqual({ kind: "ready", value: { turns: [], unreachable: ["Bu Mac"], pending: [] } });
+    expect(latest.remoteApprovals).toEqual({ kind: "ready", value: { turns: [], unreachable: ["Bu bilgisayar"], pending: [] } });
   });
 
   it("publishes each source on its own: a gateway that never answers does not hold the others in loading", async () => {

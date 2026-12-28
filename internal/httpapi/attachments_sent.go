@@ -68,17 +68,7 @@ func (s *AttachmentStore) ImportFile(name string, body io.Reader, conversationID
 // snapshotFile is an empty private file on the store's disk for a file about
 // to be sent. Its name is taken away at once: no one else can open it, and it
 // is gone when it is closed, the gateway stopping included.
-func (s *AttachmentStore) snapshotFile() (*os.File, error) {
-	file, err := os.CreateTemp(s.root, sentSnapshotPrefix+"*")
-	if err != nil {
-		return nil, err
-	}
-	if err := os.Remove(file.Name()); err != nil {
-		_ = file.Close()
-		return nil, err
-	}
-	return file, nil
-}
+func (s *AttachmentStore) snapshotFile() (*os.File, error) { return namelessFile(s.root) }
 
 // cleanupSnapshot removes a snapshot left with its name by a gateway that
 // stopped between the two steps of snapshotFile.

@@ -147,7 +147,7 @@ export function SettingsVoiceDictation() {
   const deleteModel = async () => {
     const accepted = await confirm({
       title: t("Dikte modeli silinsin mi?"),
-      description: t("Whisper modeli (yaklaşık 1,6 GB) bu Mac'ten silinir. Dikte, yeniden indirene kadar Apple motoruna düşer."),
+      description: t("Whisper modeli (yaklaşık 1,6 GB) bu bilgisayardan silinir. Dikte, yeniden indirene kadar Apple motoruna düşer."),
       confirmLabel: t("Sil"),
       destructive: true,
     });
@@ -182,7 +182,7 @@ export function SettingsVoiceDictation() {
           </SettingSelect>
         </SettingRow>
 
-        <SettingRow title={t("Whisper modeli")} description={t("Türkçe-İngilizce karışık konuşmada daha doğru. Bu Mac’te çalışır, 1,6 GB.")}>
+        <SettingRow title={t("Whisper modeli")} description={t("Türkçe-İngilizce karışık konuşmada daha doğru. Bu bilgisayarda çalışır, 1,6 GB.")}>
           <div className="flex w-[220px] shrink-0 items-center justify-end">
             {downloading && model && <div className="flex w-full items-center gap-3">
               <div className="min-w-0 flex-1">
@@ -252,7 +252,7 @@ export function SettingsVoiceDictation() {
           {t("Uygulamanın bu sürümü Whisper içermiyor. Konuşman Apple ile yazıya çevrilir.")}
         </p>}
         {model?.status === "ready" && !model.managed && <p className="px-4 py-3 text-[12px] text-muted-foreground">
-          {t("Bu Mac’teki Whisper kurulumu kullanılıyor.")}
+          {t("Bu bilgisayardaki Whisper kurulumu kullanılıyor.")}
         </p>}
         {dictationActive && model?.status === "ready" && model.managed && <p className="px-4 py-3 text-[12px] text-muted-foreground">
           {t("Dikte sürerken model silinemez.")}

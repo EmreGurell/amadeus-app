@@ -49,7 +49,7 @@ export function ReviewPage({ route, onNavigate }: { route: ReviewRoute; onNaviga
         </div>
         {/* With this computer alone there is nothing to choose. */}
         {(env !== LOCAL_ENV || servers.length > 0) && <label className="flex shrink-0 items-center gap-2 text-[13px] text-muted-foreground">{t("Ortam")}{" "}<select aria-label={t("İnceleme ortamı")} value={env} onChange={(event) => onNavigate({ page: "review", env: event.target.value })} className={SELECT}>
-          <option value={LOCAL_ENV}>{t("Bu Mac")}</option>
+          <option value={LOCAL_ENV}>{t("Bu bilgisayar")}</option>
           {servers.map((server) => <option key={server.id} value={server.id}>{server.name}{server.signed_in ? "" : t(" (giriş gerekli)")}</option>)}
           {env !== LOCAL_ENV && !list?.servers.some((server) => server.id === env) && <option value={env}>{t("Sunucu (kullanılamıyor)")}</option>}
         </select></label>}

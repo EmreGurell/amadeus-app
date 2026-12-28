@@ -17,7 +17,7 @@ export type LoginState =
   | { kind: "finalize-failed"; brand: string; sessionId: string; error: string }
   | { kind: "done"; brand: string }
   | { kind: "cancelled"; brand: string }
-  | { kind: "error"; brand: string; message: string };
+  | { kind: "error"; brand: string; message: string; installCommand?: string };
 
 interface ActiveLogin {
   brand: string;
@@ -305,7 +305,7 @@ async function applyLoginJob(login: ActiveLogin, job: AccountLoginJob): Promise<
   } else if (job.status === "cancelled") {
     clearActiveLogin(login, { kind: "cancelled", brand: login.brand });
   } else {
-    clearActiveLogin(login, { kind: "error", brand: login.brand, message: job.error_message || t("Giriş başarısız") });
+    clearActiveLogin(login, { kind: "error", brand: login.brand, message: job.error_message || t("Giriş başarısız"), installCommand: job.install_command });
   }
 }
 

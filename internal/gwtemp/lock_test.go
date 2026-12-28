@@ -23,6 +23,7 @@ var classified = map[string]string{
 	"internal/gwtemp/gwtemp.go":               "this package",
 	"internal/harness/sandbox/profile.go":     "tempRoots: names $TMPDIR as a place commands may write; creates nothing",
 	"internal/harness/approval/risky_path.go": "compares a path against $TMPDIR; creates nothing",
+	"internal/harness/approval/shellpath.go":  "what /tmp is in Git's shell on Windows; creates nothing",
 	"internal/harness/tools/pdftool.go":       "replaces $TMPDIR with <tmp> in an error text; creates nothing",
 }
 
@@ -81,7 +82,7 @@ var explicitDirs = map[string]string{
 	"internal/agents/user_profile.go|dir":                beside,
 	"internal/httpapi/chat_stream_sessions.go|s.dir":     beside,
 	"internal/httpapi/attachment_read_views.go|views":    "staging inside the attachment store's views directory",
-	"internal/httpapi/attachments_sent.go|s.root":        beside,
+	"internal/httpapi/nameless_unix.go|dir":              beside,
 	"internal/httpapi/attachments.go|dir":                beside,
 	"internal/harness/checkpoint/store.go|dir":           beside,
 	"internal/harness/memory/memory.go|dir":              beside,
@@ -107,6 +108,7 @@ var explicitDirs = map[string]string{
 	"internal/cliexec/antigravity.go|parent":       viaGw,
 	"internal/modelcatalog/antigravity.go|parent":  viaGw,
 	"internal/agyacp/config.go|base":               beside,
+	"internal/cliexec/argv.go|dir":                 viaGw,
 	"internal/cliexec/identity.go|parent":          viaGw,
 	"internal/harness/tools/read_pdf.go|tempRoot":  viaGw,
 	"internal/harness/tools/explore_web.go|parent": viaGw,

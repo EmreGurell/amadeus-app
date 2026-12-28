@@ -101,10 +101,10 @@ export function NotesLocationDialog({ onClose, pickFolder = pickFolderDefault, r
     <div className="flex flex-col gap-3 px-6 pb-5">
       <div className={card}>
         <div className="flex items-center justify-between gap-3">
-          <p className="text-[13px] font-semibold text-foreground">{t("Bu Mac")}</p>
+          <p className="text-[13px] font-semibold text-foreground">{t("Bu bilgisayar")}</p>
           <span className="text-[12px] text-success">{t("Seçili")}</span>
         </div>
-        <p className="mt-1 text-[12px] leading-[17px] text-muted-foreground">{t("Notlar bu Mac'teki bir klasörde durur. Aynı klasörü Obsidian'da da açabilirsin.")}</p>
+        <p className="mt-1 text-[12px] leading-[17px] text-muted-foreground">{t("Notlar bu bilgisayardaki bir klasörde durur. Aynı klasörü Obsidian'da da açabilirsin.")}</p>
         {location && <p className="mt-2 text-[12px] break-all text-foreground">{location.folder}</p>}
         {location && !location.found && <p className="mt-1 text-[12px] text-error">{t("Bu klasör bulunamadı.")}</p>}
         {location?.next && <p className="mt-2 text-[12px] leading-[17px] break-all text-foreground">{t("Yeniden başlatınca kullanılacak: {next}", { next: location.next })}</p>}
@@ -116,7 +116,7 @@ export function NotesLocationDialog({ onClose, pickFolder = pickFolderDefault, r
       </div>
       <div className={`${card} opacity-60`}>
         <p className="text-[13px] font-semibold text-foreground">{t("Kendi sunucum")}</p>
-        <p className="mt-1 text-[12px] leading-[17px] text-muted-foreground">{t("Mac kapalıyken de telefondan ulaşmak için. Henüz hazır değil; eşitleme özelliğiyle gelecek.")}</p>
+        <p className="mt-1 text-[12px] leading-[17px] text-muted-foreground">{t("Bilgisayar kapalıyken de telefondan ulaşmak için. Henüz hazır değil; eşitleme özelliğiyle gelecek.")}</p>
       </div>
       {error && <p className="text-[12px] text-error" role="alert">{error}</p>}
     </div>

@@ -14,6 +14,7 @@ import { ApiAccounts } from "@/components/app/settings-api-accounts";
 import { CliUpdatesSection } from "@/components/app/settings-cli-updates";
 import { accountErrorMessage, modelIsAdded, useAccounts, type ApiAccountInput, type LoginState, type LoadState } from "@/hooks/use-accounts";
 import type { AccountStatus, Provider } from "@/lib/api";
+import { usesCommandKey } from "@/lib/platform";
 import { locale, t, tKey, tServer } from "@amadeus/chat-core/i18n";
 
 function accountStatus(account: AccountStatus): { label: string; dot: string; text: string } {
@@ -150,7 +151,15 @@ function LoginPanel({ provider, login, copied, hint, onCopy, onOpenUrl, onCancel
       </div>}
       {login.kind === "done" && <LoginResult color="text-success" onDismiss={onDismiss}>{t("Giriş başarılı, hesap eklendi.")}</LoginResult>}
       {login.kind === "cancelled" && <LoginResult color="text-muted-foreground" onDismiss={onDismiss}>{t("İptal edildi.")}</LoginResult>}
-      {login.kind === "error" && <LoginResult color="text-error-soft" onDismiss={onDismiss}>{t("Hata: {message}", { message: login.message })}</LoginResult>}
+      {login.kind === "error" && login.installCommand && <div className="flex flex-col gap-2 text-[12px]" role="alert">
+        <p className="text-foreground">{t("{provider} bu bilgisayarda kurulu değil. Aşağıdaki komutu {terminal} çalıştır, kurulum bitince yeniden giriş yap.", { provider: provider.label, terminal: usesCommandKey() ? t("Terminal'de") : t("PowerShell'de") })}</p>
+        <div className="flex min-w-0 items-center gap-2 rounded-md border border-surface px-2.5 py-1.5">
+          <code className="min-w-0 flex-1 select-text overflow-x-auto whitespace-nowrap font-mono text-[12px] text-foreground">{login.installCommand}</code>
+          <button className="flex shrink-0 items-center gap-1 text-muted-foreground hover:text-foreground" onClick={() => onCopy(login.installCommand!)} type="button">{copied ? <Check aria-hidden="true" size={12} /> : <Copy aria-hidden="true" size={12} />}{copied ? t("Kopyalandı") : t("Kopyala")}</button>
+        </div>
+        <button className="self-start text-muted-foreground underline underline-offset-2 hover:text-foreground" onClick={onDismiss} type="button">{t("Kapat")}</button>
+      </div>}
+      {login.kind === "error" && !login.installCommand && <LoginResult color="text-error-soft" onDismiss={onDismiss}>{t("Hata: {message}", { message: login.message })}</LoginResult>}
     </div>
   );
 }

@@ -119,7 +119,7 @@ it("explains an unconfigured Google login without starting anything", async () =
   await render(); await click("Google");
   const dialog = document.querySelector('[role="dialog"]')?.textContent ?? "";
   expect(dialog).toContain("Google girişi ayarlanmadı"); expect(dialog).toContain("Ayarlar > Genel");
-  expect(dialog).not.toContain("Bu Mac'teki istemciyi kullan");
+  expect(dialog).not.toContain("Bu bilgisayardaki istemciyi kullan");
   expect(signIn).not.toHaveBeenCalled(); expect(submit).not.toHaveBeenCalled();
 });
 it("offers this Mac's client without a session when the backend already trusts one", async () => {
@@ -127,7 +127,7 @@ it("offers this Mac's client without a session when the backend already trusts o
   const importConfig = vi.spyOn(authProviderClient, "googleImport").mockResolvedValue({ client: true, backend: true });
   vi.spyOn(authProviderClient, "googleSignIn").mockResolvedValue({ status: "not_linked" });
   await render(); await click("Google");
-  await click("Bu Mac'teki istemciyi kullan");
+  await click("Bu bilgisayardaki istemciyi kullan");
   expect(importConfig).toHaveBeenCalledOnce();
   expect(authProviderClient.googleSignIn).toHaveBeenCalledWith(expect.any(String), "login");
 });
@@ -137,7 +137,7 @@ it("does not start Google when the import finishes after the panel was closed", 
   vi.spyOn(authProviderClient, "googleImport").mockReturnValue(new Promise((done) => { resolve = done; }));
   const signIn = vi.spyOn(authProviderClient, "googleSignIn");
   await render({ setup: true }); await click("Google");
-  await click("Bu Mac'teki istemciyi kullan"); await click("Kapat");
+  await click("Bu bilgisayardaki istemciyi kullan"); await click("Kapat");
   await act(async () => { resolve({ client: true, backend: true }); });
   expect(signIn).not.toHaveBeenCalled();
 });
@@ -148,7 +148,7 @@ it("first run can adopt this Mac's Google client and continues into the browser 
   const setup = vi.spyOn(authProviderClient, "setup").mockResolvedValue({ user: { id: "u", username: "ada" }, expires_at: "2026-11-15T00:00:00Z" });
   const onProviderSession = vi.fn();
   await render({ setup: true, onProviderSession }); await click("Google");
-  await click("Bu Mac'teki istemciyi kullan");
+  await click("Bu bilgisayardaki istemciyi kullan");
   expect(importConfig).toHaveBeenCalledOnce();
   expect(authProviderClient.googleSignIn).toHaveBeenCalledWith(expect.any(String), "setup");
   const field = document.querySelector<HTMLInputElement>('[role="dialog"] input')!;

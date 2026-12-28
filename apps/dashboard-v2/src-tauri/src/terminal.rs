@@ -167,6 +167,13 @@ impl Session {
         if (cfg!(not(unix)) || self.pid.is_none()) && lock(&self.completion).exit.is_none() {
             let _ = control.killer.kill();
         }
+        // Windows: only closing the console ends the reader and whatever still
+        // runs in it. That can wait until the output is read, so it must not
+        // happen on the reader's own thread or under the lock.
+        #[cfg(not(unix))]
+        if let Some(master) = control.master.take() {
+            thread::spawn(move || drop(master));
+        }
     }
 
     #[cfg(unix)]
@@ -714,17 +721,50 @@ fn validate_cwd(cwd: &Path, projects: &[PathBuf], home: Option<&Path>) -> Result
     }
 }
 
+/// PowerShell 7 where it is installed, else the one every Windows has.
+#[cfg(windows)]
+fn windows_shell(env: &[(OsString, OsString)]) -> PathBuf {
+    let get = |name: &str| {
+        env.iter()
+            .find(|(key, _)| key.eq_ignore_ascii_case(name))
+            .map(|(_, value)| value.clone())
+    };
+    let newer = get("PATH").and_then(|path| {
+        std::env::split_paths(&path)
+            .filter(|dir| dir.is_absolute())
+            .map(|dir| dir.join("pwsh.exe"))
+            .find(|program| program.is_file())
+    });
+    newer.unwrap_or_else(|| {
+        PathBuf::from(get("SystemRoot").unwrap_or_else(|| r"C:\Windows".into()))
+            .join(r"System32\WindowsPowerShell\v1.0\powershell.exe")
+    })
+}
+
 fn shell_command(
     cwd: &Path,
     shell: Option<OsString>,
     env: Vec<(OsString, OsString)>,
 ) -> CommandBuilder {
-    let shell = shell
-        .filter(|value| Path::new(value).is_absolute())
-        .unwrap_or_else(|| "/bin/zsh".into());
-    let mut command = CommandBuilder::new(shell);
-    command.arg("-l");
-    command.cwd(cwd);
+    #[cfg(not(windows))]
+    let mut command = {
+        let shell = shell
+            .filter(|value| Path::new(value).is_absolute())
+            .unwrap_or_else(|| "/bin/zsh".into());
+        let mut command = CommandBuilder::new(shell);
+        command.arg("-l");
+        command
+    };
+    // SHELL is no Windows setting; where it exists, Git's shell wrote it.
+    #[cfg(windows)]
+    let mut command = {
+        let _ = shell;
+        let mut command = CommandBuilder::new(windows_shell(&env));
+        command.arg("-NoLogo");
+        command
+    };
+    // PowerShell cannot work in a folder named `\\?\C:\…`.
+    command.cwd(crate::bundled::plain_path(cwd));
     command.env_clear();
     for (key, value) in env {
         let name = key.to_string_lossy().to_ascii_uppercase();

@@ -56,7 +56,7 @@ func TestNativeChatCronCreateCard(t *testing.T) {
 			if first.Tool != tools.ToolCronCreate || first.OnceOnly == nil || !*first.OnceOnly ||
 				!strings.Contains(first.Summary, "Zamanlanmış iş: Sabah özeti") ||
 				!strings.Contains(first.Summary, "Her gün 09:00 (Europe/Istanbul)") ||
-				!strings.Contains(first.Summary, "Yalnız bu Mac açıkken koşar") ||
+				!strings.Contains(first.Summary, "Yalnız bu bilgisayar açıkken koşar") ||
 				!strings.Contains(first.Summary, "Gelen kutusunu özetle.") {
 				t.Fatalf("card %+v", first.StreamEvent)
 			}

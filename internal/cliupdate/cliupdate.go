@@ -16,12 +16,15 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 	"unicode/utf8"
 
+	"amadeus/internal/envfilter"
 	"amadeus/internal/redact"
 )
 
@@ -463,7 +466,7 @@ func (u *Updater) npmEnv() []string {
 	var env []string
 	for _, kv := range u.deps.Environ() {
 		name, _, ok := strings.Cut(kv, "=")
-		if ok && envAllow[name] {
+		if ok && (envAllow[name] || runtime.GOOS == "windows" && slices.Contains(envfilter.BaseNames(), strings.ToUpper(name))) {
 			env = append(env, kv)
 		}
 	}

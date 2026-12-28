@@ -101,6 +101,23 @@ var base = []string{
 	"PATH", "HOME", "USER", "LOGNAME", "SHELL", "TMPDIR", "TEMP", "TZ", "LANG", "LC_ALL", "LC_CTYPE", "TERM",
 }
 
+// windowsNames are what base lacks on Windows: the folders of the user and of
+// the system, which programs there find through the environment only (without
+// SYSTEMROOT not even a network connection opens), and what cmd and PowerShell
+// need to start.
+var windowsNames = []string{
+	"USERPROFILE", "HOMEDRIVE", "HOMEPATH", "USERNAME", "APPDATA", "LOCALAPPDATA", "PROGRAMDATA",
+	"PROGRAMFILES", "PROGRAMFILES(X86)", "PROGRAMW6432", "SYSTEMROOT", "WINDIR", "SYSTEMDRIVE",
+	"COMSPEC", "PATHEXT", "PSMODULEPATH", "TMP", "OS", "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE",
+	"CLAUDE_CODE_GIT_BASH_PATH",
+}
+
+func init() {
+	if runtime.GOOS == "windows" {
+		base = append(base, windowsNames...)
+	}
+}
+
 // BaseNames returns a copy of the base allowlist, in its fixed order.
 func BaseNames() []string { return append([]string(nil), base...) }
 

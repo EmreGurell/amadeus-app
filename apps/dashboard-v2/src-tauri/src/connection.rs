@@ -77,7 +77,7 @@ pub(crate) fn server_origin(raw: &str) -> Result<String, String> {
     }
     let origin = url.origin().ascii_serialization();
     if origin == DEFAULT_BACKEND_URL {
-        return Err("Bu adres bu Mac'in kendi Amadeus'u".into());
+        return Err("Bu adres bu bilgisayarın kendi Amadeus'u".into());
     }
     Ok(origin)
 }
@@ -358,7 +358,7 @@ pub(crate) async fn server_add(
 ) -> Result<ServerList, String> {
     let origin = server_origin(&url)?;
     if origin == state.backend_url() {
-        return Err("Bu adres bu Mac'in kendi Amadeus'u".into());
+        return Err("Bu adres bu bilgisayarın kendi Amadeus'u".into());
     }
     let name = connection_store::clean_name(name.as_deref().filter(|name| !name.trim().is_empty()).unwrap_or(&host_name(&origin)))?;
     // The same checks the save will make, before any browser tab opens.

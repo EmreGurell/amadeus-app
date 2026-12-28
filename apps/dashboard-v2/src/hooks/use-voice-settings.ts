@@ -76,7 +76,7 @@ export function useVoiceSettings() {
         setSettingsReady(true);
       }
       if (voicesResult.status === "rejected") {
-        setLoadError((current) => current ?? errorText(voicesResult.reason, t("Bu Mac'in ses listesi alınamadı.")));
+        setLoadError((current) => current ?? errorText(voicesResult.reason, t("Bu bilgisayarın ses listesi alınamadı.")));
         return;
       }
       try {

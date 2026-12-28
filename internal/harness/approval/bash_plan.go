@@ -289,7 +289,7 @@ func knownProgram(name string) bool {
 // /bin/rm is rm. A path that does not exist or does not resolve keeps the
 // earlier decision. A bare name looked up in PATH is not resolved.
 func symlinkedProgram(name, dir string) (string, bool) {
-	path := name
+	path := shellPath(name)
 	if !filepath.IsAbs(path) {
 		if dir == "" {
 			return "", false

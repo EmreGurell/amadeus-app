@@ -6,7 +6,7 @@ import { t } from "@amadeus/chat-core/i18n";
 // Limite takılan bir Claude CLI sohbetini, geçmişiyle birlikte başka bir Claude hesabına taşıma (H8.5b).
 // Gateway sohbetin oturum dosyasını yeni hesabın config dizinine kopyalar ve kaydı o hesaba bağlar
 // (POST /v1/chat/account-move); kendiliğinden hiçbir şey taşınmaz. Uygulamanın satırı da (backend
-// PATCH account_id) yeni hesaba geçer ki sıradaki tur onu göndersin. Yalnız bu Mac'in gateway'i: dosya bu Mac'te.
+// PATCH account_id) yeni hesaba geçer ki sıradaki tur onu göndersin. Yalnız bu bilgisayarın gateway'i: dosya bu bilgisayarda.
 
 export const ACCOUNT_MOVE_CAPABILITY = "chat.account_move";
 const TARGETS_TIMEOUT_MS = 10_000;
@@ -50,10 +50,10 @@ export function patchSessionAccount(sessionId: number, accountId: string): Promi
 // Kartta gösterilen metin koddan türetilir: sunucu cevabı (yol, kimlik) ekrana sızmasın.
 export function accountMoveErrorMessage(error: unknown): string {
   switch (errorCode(error)) {
-    case "owner_only": return t("Bu işlem yalnız bu Mac'in sahibi için.");
+    case "owner_only": return t("Bu işlem yalnız bu bilgisayarın sahibi için.");
     case "chat_busy": return t("Sohbet şu an çalışıyor; bitince tekrar dene.");
     case "account_invalid": return t("Seçilen hesap etkin bir Claude hesabı değil.");
-    case "account_not_logged_in": return t("Bu hesapla bu Mac'te giriş yapılmamış.");
+    case "account_not_logged_in": return t("Bu hesapla bu bilgisayarda giriş yapılmamış.");
     case "account_unavailable": return t("Seçilen hesap şu an uygun değil; başka bir hesap seç ya da sonra dene.");
     case "agent_pinned": return t("Bu sohbetin botu belirli bir hesaba bağlı; taşınamaz.");
     case "agent_unavailable": return t("Sohbetin botu bulunamadı ya da bu motorda taşınamaz.");

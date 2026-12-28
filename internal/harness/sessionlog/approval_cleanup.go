@@ -5,8 +5,9 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"net/url"
 	"path/filepath"
+
+	"amadeus/internal/sqlitefile"
 )
 
 const approvalCanceled = "canceled"
@@ -84,8 +85,7 @@ func RepairStaleApprovals(ctx context.Context, path string, apply bool) ([]Event
 	if apply {
 		mode = "rw"
 	}
-	dsn := url.URL{Scheme: "file", Path: abs, RawQuery: "mode=" + mode + "&_pragma=busy_timeout(5000)&_pragma=foreign_keys(on)"}
-	db, err := sql.Open("sqlite", dsn.String())
+	db, err := sql.Open("sqlite", sqlitefile.DSN(abs, "mode="+mode+"&_pragma=busy_timeout(5000)&_pragma=foreign_keys(on)"))
 	if err != nil {
 		return nil, err
 	}

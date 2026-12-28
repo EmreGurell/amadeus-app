@@ -34,7 +34,7 @@ async function type(field: HTMLInputElement, value: string) {
 
 it("lists this Mac and every saved server by host, never by full address", async () => {
   await render();
-  expect(document.body.textContent).toContain("Bu Mac");
+  expect(document.body.textContent).toContain("Bu bilgisayar");
   expect(row("a1").textContent).toContain("Atölye");
   expect(row("a1").textContent).toContain("amadeus.example.test");
   expect(row("a1").textContent).toContain("Giriş yapıldı");
@@ -132,7 +132,7 @@ it("picks the environment new chats start in from this Mac and the signed-in ser
   const setDefault = vi.spyOn(connectionClient, "setDefault").mockImplementation(async (id) => { current = { ...current, default_env: id }; return current; });
   await render();
   const select = document.querySelector<HTMLSelectElement>('select[aria-label="Yeni sohbetlerin varsayılan ortamı"]')!;
-  expect(Array.from(select.options).map((option) => option.textContent)).toEqual(["Bu Mac", "Atölye"]);
+  expect(Array.from(select.options).map((option) => option.textContent)).toEqual(["Bu bilgisayar", "Atölye"]);
   expect(select.value).toBe("local");
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(select, "a1");

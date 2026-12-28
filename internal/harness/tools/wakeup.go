@@ -266,7 +266,7 @@ func wakeupInText(d time.Duration) string {
 func (h *WakeupHost) cardSummary(req WakeupRequest) string {
 	where := "Sunucuda çalışır"
 	if h.Local {
-		where = "Yalnız bu Mac açıkken çalışır; kapalıysa 1 saat içinde açılırsa bir kez çalışır"
+		where = "Yalnız bu bilgisayar açıkken çalışır; kapalıysa 1 saat içinde açılırsa bir kez çalışır"
 	}
 	at := h.now().Add(req.Delay)
 	var b strings.Builder

@@ -15,7 +15,7 @@ let root: Root | undefined;
 let container: HTMLDivElement;
 
 const longPrompt = Array.from({ length: 120 }, (_, i) => `Satır ${i + 1}: ${"çok uzun bir kelime ".repeat(8)}`).join("\n");
-const summary = ["Zamanlanmış iş: Rapor", "Zaman: Her gün 09:00 (Europe/Istanbul)", "Nerede: Yalnız bu Mac açıkken koşar", "Görev metni:", longPrompt].join("\n");
+const summary = ["Zamanlanmış iş: Rapor", "Zaman: Her gün 09:00 (Europe/Istanbul)", "Nerede: Yalnız bu bilgisayar açıkken koşar", "Görev metni:", longPrompt].join("\n");
 
 const cronCard = (extra: Partial<TranscriptItem> = {}): TranscriptItem => ({
   id: "i1", kind: "approval", approvalId: "ap-1", tool: "CronCreate", risk: "write", onceOnly: true,

@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
@@ -34,10 +35,7 @@ const (
 	keychainService      = "Claude Code-credentials"
 )
 
-var codexEnvironmentAllowlist = []string{
-	"PATH", "HOME", "USER", "LOGNAME", "SHELL", "TMPDIR", "TEMP", "TZ",
-	"LANG", "LC_ALL", "LC_CTYPE", "TERM",
-}
+var codexEnvironmentAllowlist = envfilter.BaseNames()
 
 var (
 	ErrClaudeLoginRequired = errors.New("claude account login required")
@@ -132,6 +130,7 @@ type Catalog struct {
 	httpClient       *http.Client
 	anthropicURL     string
 	keychain         KeychainReader
+	fileLogin        bool // the CLI has no keychain here: readClaudeFile
 	resolveConfigDir ConfigDirResolver
 	secretsDir       string
 	now              func() time.Time
@@ -164,6 +163,7 @@ func New(deps Dependencies) *Catalog {
 	if deps.AnthropicURL == "" {
 		deps.AnthropicURL = "https://api.anthropic.com"
 	}
+	fileLogin := deps.ReadKeychain == nil && runtime.GOOS != "darwin"
 	if deps.ReadKeychain == nil {
 		deps.ReadKeychain = readClaudeKeychain
 	}
@@ -174,8 +174,8 @@ func New(deps Dependencies) *Catalog {
 		lookPath: deps.LookPath, exec: deps.Exec, httpClient: deps.HTTPClient,
 		anthropicURL: strings.TrimRight(deps.AnthropicURL, "/"),
 		keychain:     deps.ReadKeychain, resolveConfigDir: deps.ResolveConfigDir,
-		secretsDir: deps.SecretsDir,
-		now:        deps.Now, cache: make(map[cacheKey]cacheEntry),
+		fileLogin: fileLogin, secretsDir: deps.SecretsDir,
+		now: deps.Now, cache: make(map[cacheKey]cacheEntry),
 		ollamaCapabilitiesCache: make(map[ollamaModelKey]ollamaCapabilitiesEntry),
 		ollamaShowSlots:         make(chan struct{}, ollamaCapabilitiesParallelism),
 	}
@@ -328,7 +328,11 @@ func (c *Catalog) configPath(account accounts.Account) (string, error) {
 }
 
 func (c *Catalog) claudeToken(ctx context.Context, configPath string) (string, error) {
-	token, err := c.keychain(ctx, ClaudeKeychainService(configPath))
+	read := func() (string, error) { return c.keychain(ctx, ClaudeKeychainService(configPath)) }
+	if c.fileLogin {
+		read = func() (string, error) { return readClaudeFile(configPath) }
+	}
+	token, err := read()
 	if errors.Is(err, ErrUnsupportedPlatform) {
 		return "", ErrUnsupportedPlatform
 	}
@@ -470,6 +474,27 @@ func readClaudeKeychain(ctx context.Context, service string) (string, error) {
 		}
 		return "", ErrClaudeLoginRequired
 	}
+	return claudeAccessToken(output)
+}
+
+// readClaudeFile: outside macOS the CLI keeps its login in a file of its
+// config directory, in the keychain entry's format.
+func readClaudeFile(configPath string) (string, error) {
+	if configPath == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", ErrClaudeLoginRequired
+		}
+		configPath = filepath.Join(home, ".claude")
+	}
+	data, err := os.ReadFile(filepath.Join(configPath, ".credentials.json"))
+	if err != nil {
+		return "", ErrClaudeLoginRequired
+	}
+	return claudeAccessToken(data)
+}
+
+func claudeAccessToken(output []byte) (string, error) {
 	var credential struct {
 		ClaudeAIOAuth struct {
 			AccessToken string `json:"accessToken"`

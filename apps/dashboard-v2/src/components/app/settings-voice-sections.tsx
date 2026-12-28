@@ -80,7 +80,7 @@ export function SettingsVoiceGeneralSection({
   const selectedLanguage = languages.includes(draft.general.language) ? draft.general.language : "";
   return (
     <SettingsSection headingId="voice-general-heading" title={t("Genel ayar")}>
-      <SettingRow title={t("Dil")} description={t("Bu Mac'te sesi olan diller.")}>
+      <SettingRow title={t("Dil")} description={t("Bu bilgisayarda sesi olan diller.")}>
         <SettingSelect
           disabled={controlsDisabled || languages.length === 0}
           label={t("Yanıt dili")}
@@ -88,7 +88,7 @@ export function SettingsVoiceGeneralSection({
           value={selectedLanguage}
         >
           {languages.length === 0
-            ? <option value="">{voicesReady ? t("Bu Mac'te kullanılabilir ses yok") : t("Sesler yükleniyor…")}</option>
+            ? <option value="">{voicesReady ? t("Bu bilgisayarda kullanılabilir ses yok") : t("Sesler yükleniyor…")}</option>
             : languages.map((language) => <option key={language} value={language}>{languageName(language)}</option>)}
         </SettingSelect>
       </SettingRow>
@@ -184,7 +184,7 @@ function AgentVoiceRow({
           value={voiceValue}
         >
           <option value={GENERAL_VOICE}>{t("Genel ayar")}</option>
-          {voiceIsMissing && <option disabled value={MISSING_VOICE}>{t("Bu Mac'te yüklü değil")}</option>}
+          {voiceIsMissing && <option disabled value={MISSING_VOICE}>{t("Bu bilgisayarda yüklü değil")}</option>}
           {voices.map((voice) => <option key={voice.id} value={voice.id}>{voice.name} · {languageName(voice.language)}</option>)}
         </SettingSelect>
         <SettingSelect
@@ -260,7 +260,7 @@ export function SettingsVoiceAgentsSection({
           voices={voices}
         />
       ))}
-      {voicesReady && voices.length === 0 && <p className="px-4 py-3 text-[12px] text-muted-foreground">{t("Bu Mac'te kullanılabilir ses yok.")}</p>}
+      {voicesReady && voices.length === 0 && <p className="px-4 py-3 text-[12px] text-muted-foreground">{t("Bu bilgisayarda kullanılabilir ses yok.")}</p>}
     </SettingsSection>
   );
 }

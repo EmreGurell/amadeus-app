@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"amadeus/internal/harness/provider/openaicompat/preset"
@@ -210,7 +211,7 @@ func openKeyDir(secretsDir string) (string, error) {
 		return "", err
 	}
 	info, err := os.Lstat(dir)
-	if err == nil && info.Mode().Perm()&0o077 != 0 {
+	if err == nil && runtime.GOOS != "windows" && info.Mode().Perm()&0o077 != 0 {
 		err = os.Chmod(dir, 0o700)
 	}
 	if err != nil {

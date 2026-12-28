@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -204,7 +205,7 @@ func RunHeaders(args []string, out io.Writer) error {
 	if err != nil {
 		return errors.New("token file unreadable")
 	}
-	if !info.Mode().IsRegular() || info.Mode().Perm()&0o077 != 0 {
+	if !info.Mode().IsRegular() || (runtime.GOOS != "windows" && info.Mode().Perm()&0o077 != 0) {
 		return errors.New("token file must be a regular file readable by its owner only")
 	}
 	data, err := os.ReadFile(filepath.Clean(args[0]))

@@ -2,26 +2,22 @@
 
 package tools
 
-import "os/exec"
+import (
+	"os/exec"
 
-// configureCommandProcess has no process-group handling on Windows yet; the
-// WaitDelay set by the caller still stops a lingering child from holding
-// Wait open after the kill.
+	"amadeus/internal/proctree"
+)
+
+// configureCommandProcess: Windows has no process groups; killProcessGroup
+// walks the tree instead.
 func configureCommandProcess(cmd *exec.Cmd) {}
 
-// killProcessGroup kills the shell only: without a process group (or a job
-// object) its children are not reached on Windows.
-func killProcessGroup(cmd *exec.Cmd) error {
-	if cmd.Process == nil {
-		return nil
-	}
-	return cmd.Process.Kill()
-}
+// killProcessGroup ends the shell and everything it started.
+func killProcessGroup(cmd *exec.Cmd) error { return proctree.Kill(cmd.Process) }
 
-// killStoppedGroup is killProcessGroup: there is no group to reach on
-// Windows. After Wait, os.Process knows the process is done (it holds a
-// handle, not a bare pid) and Kill returns an error instead of signalling.
-func killStoppedGroup(cmd *exec.Cmd) error { return killProcessGroup(cmd) }
+// killStoppedGroup runs after Wait: the pid may already belong to somebody
+// else, and there is no group left to reach by it.
+func killStoppedGroup(cmd *exec.Cmd) error { return nil }
 
 // terminateProcessGroup has no graceful variant on Windows (no SIGTERM to a
 // console process); it kills like killProcessGroup.

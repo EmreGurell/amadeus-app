@@ -116,7 +116,7 @@ func TestScheduleWakeupCardSaysEverythingThePersonDecidesOn(t *testing.T) {
 	r.run(string(body))
 	card := r.cards[0].summary
 	for _, want := range []string{
-		"build bitmesini bekle", "10 dakika sonra", "14:10", "Yalnız bu Mac açıkken çalışır", "1 saat içinde açılırsa bir kez çalışır",
+		"build bitmesini bekle", "10 dakika sonra", "14:10", "Yalnız bu bilgisayar açıkken çalışır", "1 saat içinde açılırsa bir kez çalışır",
 		"en çok 4 kez daha uyandırabilir", "Satır bir.", "SON",
 	} {
 		if !strings.Contains(card, want) {

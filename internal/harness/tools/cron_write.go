@@ -492,7 +492,7 @@ func offsetText(t time.Time) string {
 // scheduled, when, where it runs, when it ends, where the result goes, and the
 // whole prompt (a run is unattended: what it will be told is the decision).
 func cronCreateSummary(d cronDraft, runner string) string {
-	where := "Yalnız bu Mac açıkken koşar"
+	where := "Yalnız bu bilgisayar açıkken koşar"
 	if runner == "server" {
 		where = "Sunucuda koşar"
 	}

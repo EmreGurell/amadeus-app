@@ -45,7 +45,7 @@ it("lists this Mac and the servers, picks a signed-in one and sends a lapsed one
   const chip = environment();
   await render(chip);
   await open();
-  expect(items()).toEqual(["Bu Mac", "Atölye", "Ev — giriş yap"]);
+  expect(items()).toEqual(["Bu bilgisayar", "Atölye", "Ev — giriş yap"]);
   expect(document.body.textContent).not.toContain("example.test");
   const menuItems = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]'));
   await act(async () => { menuItems[1].click(); });

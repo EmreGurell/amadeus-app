@@ -84,6 +84,7 @@ fn a_folder_saved_with_the_home_shorthand_opens() {
     assert_eq!(expand_home("~/src".into(), None), Path::new("~/src"));
 }
 
+#[cfg(unix)]
 #[test]
 fn shell_is_login_shell_with_fallback() {
     let command = shell_command(Path::new("/tmp"), Some(OsString::from("/bin/sh")), vec![]);
@@ -123,6 +124,7 @@ fn shell_environment_removes_app_values_and_node_options() {
     }
 }
 
+#[cfg(unix)] // its paths are only absolute there
 #[test]
 fn project_paths_use_backend_repo_paths_and_reject_invalid_shapes() {
     let body = br#"[{"repo":{"repo_path":"/tmp/terminal-project-fixture"}},{"repo":null},{"repo":{"repo_path":"relative-fixture"}}]"#;
@@ -400,4 +402,50 @@ fn terminal_acl_is_main_window_only() {
     }
     assert!(main["windows"].is_null());
     assert_eq!(main["webviews"], serde_json::json!(["main"]));
+}
+
+/// The real shell in a real console: it answers, resizes, ends by itself and
+/// ends when it is closed.
+#[cfg(windows)]
+#[test]
+fn windows_shell_answers_exits_and_closes() {
+    let manager = TerminalManager::default();
+    let home = std::env::temp_dir().canonicalize().unwrap();
+    let start = || {
+        let (channel, events) = channel();
+        let command = shell_command(&home, None, std::env::vars_os().collect());
+        let id = manager.open("main", command, 80, 24, channel).unwrap();
+        // The console asks where the cursor is and waits for the answer.
+        manager.write("main", &id, b"\x1b[1;1R".to_vec(), None).unwrap();
+        (id, events)
+    };
+    let (id, events) = start();
+    manager.resize("main", &id, 100, 30).unwrap();
+    manager.write("main", &id, b"echo (\"he\" + \"llo\"); (Get-Location).Path\r".to_vec(), None).unwrap();
+    let mut text = String::new();
+    let deadline = Instant::now() + Duration::from_secs(60);
+    let mut asked = false;
+    loop {
+        assert!(Instant::now() < deadline, "no exit; so far: {text}");
+        match events.recv_timeout(Duration::from_secs(1)) {
+            Ok(TerminalEvent::Data { seq, bytes, .. }) => {
+                text.push_str(&String::from_utf8_lossy(&bytes));
+                let _ = manager.write("main", &id, Vec::new(), Some(seq));
+                if !asked && text.contains("hello") {
+                    asked = true;
+                    manager.write("main", &id, b"exit 3\r".to_vec(), None).unwrap();
+                }
+            }
+            Ok(TerminalEvent::Exit { code, .. }) => {
+                assert_eq!(code, Some(3));
+                break;
+            }
+            Err(_) => {}
+        }
+    }
+    assert!(!text.contains(r"\\?\"), "{text}");
+    let (id, _events) = start();
+    thread::sleep(Duration::from_secs(2));
+    manager.close("main", &id).unwrap();
+    assert_eq!(manager.active_count(), 0);
 }

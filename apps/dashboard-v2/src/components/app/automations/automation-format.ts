@@ -72,7 +72,7 @@ export function agentRuleNotes(rule: Pick<Rule, "created_via" | "runner" | "expi
   // H7.2d: where the accepted result is written.
   if (rule.delivers_to === "origin_chat") notes.delivers = t("Sonuç: kuran sohbete");
   else if (rule.delivers_to === "result_chat") notes.delivers = t("Sonuç: ayrı sohbete");
-  if (rule.runner === "desktop") notes.runsOn = t("Yalnız Mac açıkken koşar");
+  if (rule.runner === "desktop") notes.runsOn = t("Yalnız bilgisayar açıkken koşar");
   else if (rule.runner === "server") notes.runsOn = t("Sunucuda koşar");
   if (rule.expired) notes.ends = t("Süresi doldu, kapandı");
   else if (rule.expires_at) {

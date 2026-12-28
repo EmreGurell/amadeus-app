@@ -148,7 +148,7 @@ export function resetServerResumeCapabilityForTests(): void {
 const str = (value: unknown): value is string => typeof value === "string" && value !== "";
 
 export async function listServerResumes(target: string): Promise<ServerResume[]> {
-  if (!isServer(target)) throw new Error(t("Bu Mac'in gateway'inde sunucu devamı yok"));
+  if (!isServer(target)) throw new Error(t("Bu bilgisayarın gateway'inde sunucu devamı yok"));
   const raw = await apiJson<unknown>("gateway", "GET", "/v1/chat/resumes", undefined, undefined, undefined, target);
   return Array.isArray(raw) ? raw.flatMap((entry) => { const parsed = parseServerResume(entry); return parsed ? [parsed] : []; }) : [];
 }

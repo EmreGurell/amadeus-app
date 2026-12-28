@@ -304,7 +304,7 @@ impl ApiState {
     // Keychain and tells the backend which audience to accept.
     async fn google_import_inner(&self, home: &std::path::Path) -> Result<(), String> {
         let raw = std::fs::read_to_string(home.join(IMPORT_FILE))
-            .map_err(|_| "Bu Mac'te Google istemci dosyası bulunamadı".to_owned())?;
+            .map_err(|_| "Bu bilgisayarda Google istemci dosyası bulunamadı".to_owned())?;
         let config: ClientConfig = serde_json::from_str(&raw)
             .ok()
             .filter(ClientConfig::valid)
@@ -507,7 +507,7 @@ pub(crate) async fn auth_google_sign_in(
         let config = state
             .google_config()
             .await?
-            .ok_or("Google girişi bu Mac'te ayarlanmamış")?;
+            .ok_or("Google girişi bu bilgisayarda ayarlanmamış")?;
         let verifier = b64url_encode(&random_bytes::<32>()?);
         let challenge = b64url_encode(&sha256(verifier.as_bytes())?);
         let expected_state = b64url_encode(&random_bytes::<16>()?);

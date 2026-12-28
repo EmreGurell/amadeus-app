@@ -113,13 +113,13 @@ function GoogleSetupNotice({ canImport, onReady, onClose }: { canImport: boolean
   return <>
     <p className="auth-popover-title">{t("Google girişi ayarlanmadı")}</p>
     {canImport ? <>
-      <p>{t("Bu Mac'teki Google istemcisini (Gmail bağlantısının kullandığı) Amadeus girişi için de kullanabilirsin.")}</p>
+      <p>{t("Bu bilgisayardaki Google istemcisini (Gmail bağlantısının kullandığı) Amadeus girişi için de kullanabilirsin.")}</p>
       {state === "failed" && <p role="alert" className="auth-error">{t("Google istemcisi bulunamadı ya da kaydedilemedi.")}</p>}
       <div className="auth-device-actions">
         <Button type="button" className="auth-submit" disabled={state === "busy"} onClick={() => {
           setState("busy");
           authProviderClient.googleImport().then(onReady, () => setState("failed"));
-        }}>{state === "busy" && <Spinner aria-hidden="true" />}{t("Bu Mac'teki istemciyi kullan")}</Button>
+        }}>{state === "busy" && <Spinner aria-hidden="true" />}{t("Bu bilgisayardaki istemciyi kullan")}</Button>
         <Button type="button" variant="ghost" className="auth-link" onClick={onClose}>{t("Kapat")}</Button>
       </div>
     </> : <><p>{t("Parolanla girdikten sonra Ayarlar > Genel bölümünden Google girişini ayarlayabilirsin.")}</p>

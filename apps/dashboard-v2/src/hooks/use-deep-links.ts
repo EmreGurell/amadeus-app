@@ -7,7 +7,7 @@ import { t } from "@amadeus/chat-core/i18n";
 
 const UNKNOWN_SERVER: ConfirmOptions = {
   title: t("Sunucu kayıtlı değil"),
-  description: t("Bu bağlantı, bu Mac'te kayıtlı olmayan bir sunucudaki sohbete gidiyor. Sunucuyu Ayarlar > Sunucular'dan ekleyip giriş yaptıktan sonra bağlantıyı yeniden aç."),
+  description: t("Bu bağlantı, bu bilgisayarda kayıtlı olmayan bir sunucudaki sohbete gidiyor. Sunucuyu Ayarlar > Sunucular'dan ekleyip giriş yaptıktan sonra bağlantıyı yeniden aç."),
   confirmLabel: t("Tamam"), cancelLabel: t("Kapat"), destructive: false,
 };
 

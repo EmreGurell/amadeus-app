@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 )
 
@@ -131,6 +132,9 @@ func (s *store) writeCommitted(in Intent) (committed bool, err error) {
 }
 
 func syncDir(dir string) error {
+	if runtime.GOOS == "windows" {
+		return nil // a directory cannot be flushed there
+	}
 	d, err := os.Open(dir)
 	if err != nil {
 		return err

@@ -41,6 +41,23 @@ describe("Antigravity", () => {
     expect(button("Hesap ekle")).toBeUndefined();
   });
 
+  it("shows the installer line when the program is not on this computer", async () => {
+    const command = "irm https://antigravity.google/cli/install.ps1 | iex";
+    const copied: string[] = [];
+    vi.stubGlobal("navigator", { platform: "Win32", userAgent: "Windows", clipboard: { writeText: async (text: string) => { copied.push(text); } } });
+    mocks.useAccounts.mockReturnValue({
+      providers: { kind: "ready", value: [provider] }, accounts: { kind: "ready", value: [] },
+      login: { kind: "error", brand: "antigravity", message: "start: not found", installCommand: command }, ollamaModels: { kind: "ready", value: [] },
+    });
+    await act(async () => root.render(<ConfirmProvider><SettingsAccounts /></ConfirmProvider>));
+    if (!container.textContent?.includes(command)) await act(async () => (button("Yönet") ?? button("Bağlan"))?.click());
+    expect(container.textContent).toContain("Antigravity bu bilgisayarda kurulu değil. Aşağıdaki komutu PowerShell'de çalıştır");
+    expect(container.textContent).not.toContain("start: not found");
+    await act(async () => button("Kopyala")?.click());
+    expect(copied).toEqual([command]);
+    vi.unstubAllGlobals();
+  });
+
   it("lists its models and their levels, without fast mode or compaction", async () => {
     const picked: ChatTarget[] = [];
     await act(async () => root.render(<ModelPickerPanel agents={[]} catalog={{ providers: [provider], accounts: [account] }}

@@ -42,7 +42,7 @@ function ProviderLink({ provider, account, onChange }: { provider: AuthProvider;
     setBusy(true); setError(null);
     try { await authProviderClient.googleImport(); setGoogleReady(true); }
     catch (reason) {
-      setError(httpStatus(reason) === "409" ? t("Sunucuda farklı bir Google istemcisi ayarlı; bu Mac'in istemcisi onunla aynı olmalı.") : t("Bu Mac'te Google istemcisi bulunamadı ya da kaydedilemedi."));
+      setError(httpStatus(reason) === "409" ? t("Sunucuda farklı bir Google istemcisi ayarlı; bu bilgisayarın istemcisi onunla aynı olmalı.") : t("Bu bilgisayarda Google istemcisi bulunamadı ya da kaydedilemedi."));
     }
     finally { setBusy(false); }
   };

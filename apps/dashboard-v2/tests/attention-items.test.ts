@@ -102,7 +102,7 @@ describe("collectAttention", () => {
   describe("permissions waiting on a gateway", () => {
     const row = (id: number, cli: string) => ({ id, title: `Sohbet ${id}`, cli_session_id: cli, brand: "claude" } as ChatSession);
     const remote = (...turns: Array<Partial<import("@/lib/attention-items").RemoteApprovalTurn>>) => ready({
-      unreachable: [], pending: [], turns: turns.map((turn) => ({ target: "local", targetName: "Bu Mac", turnId: "", sessionId: "", cliSessionId: "", brand: "claude", count: 1, ...turn })) });
+      unreachable: [], pending: [], turns: turns.map((turn) => ({ target: "local", targetName: "Bu bilgisayar", turnId: "", sessionId: "", cliSessionId: "", brand: "claude", count: 1, ...turn })) });
 
     it("lists a turn from another device on the chat it belongs to", () => {
       const result = collectAttention(base({ sessions: [row(7, "cli-7")], remoteApprovals: remote({ turnId: "t1", cliSessionId: "cli-7", count: 2 }) }));

@@ -634,7 +634,7 @@ async function runShadowRead(options: ShadowReadOptions): Promise<ShadowReadOutc
   try {
     if (!enabled) return "disabled";
     if (!meta || !meta.capabilities.includes("chat.journal")) return "no_capability";
-    // Eldeki meta bu Mac'in gateway'ine ait; kayıtlı sunucudaki sohbet için hiçbir şey bilinmiyor.
+    // Eldeki meta bu bilgisayarın gateway'ine ait; kayıtlı sunucudaki sohbet için hiçbir şey bilinmiyor.
     if (decodeSessionId(sessionId).target !== LOCAL_ENV) return "remote";
     if (attempted.has(sessionId)) return "already_attempted";
     if (isTurnActive()) return "turn_active";

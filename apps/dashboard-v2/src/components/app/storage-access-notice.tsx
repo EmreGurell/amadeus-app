@@ -10,7 +10,7 @@ import { t, tServer } from "@amadeus/chat-core/i18n";
 const POLL_MS = 30_000;
 const RESTART_FAILED = t("Yeniden başlatılamadı. Uygulamayı kapatıp açın.");
 
-// Yalnız bu Mac'in gateway'ine sorar (hedef verilmez): uygulamanın yönettiği gateway odur, uzak sunucular
+// Yalnız bu bilgisayarın gateway'ine sorar (hedef verilmez): uygulamanın yönettiği gateway odur, uzak sunucular
 // sohbet başına hedefle gezilir. true/false = bilinen durum, null = ulaşılamadı ya da okunamadı (durum değişmez).
 export async function readStorageBlocked(): Promise<boolean | null> {
   try {

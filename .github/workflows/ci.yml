@@ -35,6 +35,24 @@ jobs:
           cache: true
       - run: go test -race -count=1 -timeout=900s ./...
 
+  # What only shows on Windows: a bot's tools through a real gateway, and the
+  # desktop app's terminal. Most Go tests use sh scripts and cannot run there.
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - run: go vet ./internal/clipath ./internal/proctree ./internal/mcpexec && go test -count=1 ./internal/clipath ./internal/proctree ./internal/sqlitefile
+      - run: go test -count=1 -run 'GitShell|TheShellsOwn' ./internal/harness/approval
+      - run: go build -o gateway.exe ./apps/gateway/cmd/gateway && node scripts/ci/gateway-smoke.mjs gateway.exe
+      - run: ./scripts/ci/windows-terminal-test.ps1
+
   backend:
     runs-on: ubuntu-latest
     timeout-minutes: 25

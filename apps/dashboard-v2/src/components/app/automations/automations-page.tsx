@@ -115,7 +115,7 @@ export function AutomationsPage(props: AutomationsPageProps) {
       {props.route.automationId === undefined && <div className="min-w-0"><h1 className="text-[20px] font-semibold leading-7 text-foreground">{t("Otomasyonlar")}</h1><p className="mt-0.5 text-[13px] leading-5 text-muted-foreground">{t("Belirli saatte ya da bir şey olduğunda, sen yokken de yapılan işler.")}</p></div>}
       {/* With this computer alone there is nothing to choose. */}
       {(env !== LOCAL_ENV || Boolean(list?.servers.some((server) => server.signed_in))) && <label className="ml-auto shrink-0" title={t("Otomasyonların çalışması için seçilen ortamda uygun otomasyon yürütücüsü çalışıyor olmalı.")}>{t("Ortam")}{" "}<select aria-label={t("Otomasyon ortamı")} aria-describedby="automation-environment-hint" className="ml-2 h-8 rounded-lg border border-[var(--customize-border)] bg-[var(--bg-panel)] px-2 text-foreground" value={env} disabled={switching} onChange={(event) => { void changeEnvironment(event.target.value); }}>
-        <option value={LOCAL_ENV}>{t("Bu Mac")}</option>
+        <option value={LOCAL_ENV}>{t("Bu bilgisayar")}</option>
         {list?.servers.filter((server) => server.signed_in || server.id === env).map((server) => <option key={server.id} value={server.id}>{server.name}{server.signed_in ? "" : t(" (giriş gerekli)")}</option>)}
         {env !== LOCAL_ENV && !list?.servers.some((server) => server.id === env) && <option value={env}>{t("Sunucu (kullanılamıyor)")}</option>}
       </select></label>}

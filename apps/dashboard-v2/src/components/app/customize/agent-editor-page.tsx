@@ -404,7 +404,7 @@ export function AgentEditorPage({ editor, onNavigateToList, onDirtyChange, sideb
         onDirtyChange(true);
         const skillNote = assignments.failures.length > 0 ? t(" · beceri atamaları tamamlanmadı: {failures}", { failures: assignments.failures.join(" · ") }) : "";
         setAvatarError(avatarUploadError);
-        setError(t("Avatar bu Mac'e kaydedildi, sunucuya yüklenemedi: ") + avatarUploadError + skillNote);
+        setError(t("Avatar bu bilgisayara kaydedildi, sunucuya yüklenemedi: ") + avatarUploadError + skillNote);
         setActiveTab("avatar");
         return;
       }

@@ -372,12 +372,15 @@ type accountLoginJobResponse struct {
 	AuthURL      string `json:"auth_url,omitempty"`
 	UserCode     string `json:"user_code,omitempty"`
 	ErrorMessage string `json:"error_message,omitempty"`
+	// InstallCommand: the CLI is not installed; the vendor's installer line.
+	InstallCommand string `json:"install_command,omitempty"`
 }
 
 func toAccountLoginJobResponse(j accountauth.LoginJob) accountLoginJobResponse {
 	return accountLoginJobResponse{
 		SessionID: j.SessionID, AccountID: j.AccountID, Brand: j.Brand, ConfigDir: j.ConfigDir,
 		Status: string(j.Status), AuthURL: j.AuthURL, UserCode: j.UserCode, ErrorMessage: j.ErrorMessage,
+		InstallCommand: j.InstallCommand,
 	}
 }
 

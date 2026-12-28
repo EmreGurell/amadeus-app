@@ -1,7 +1,7 @@
 //! S3: the servers this app knows (Settings > Sunucular).
 //!
 //! The environment is chosen per chat (the chip above the composer): the
-//! implicit "Bu Mac" and any saved server. A chat on a server lives on that
+//! implicit "Bu bilgisayar" and any saved server. A chat on a server lives on that
 //! server. This file holds only names and addresses and the one setting "which
 //! environment new chats start in"; sessions stay in the Keychain under the
 //! server's address (auth.rs), so removing an entry is one place to forget

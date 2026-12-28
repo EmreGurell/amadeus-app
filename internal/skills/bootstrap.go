@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -105,7 +106,8 @@ func secureCacheForRead(path string) error {
 		}
 		return err
 	}
-	if info.Mode().Perm()&^0o600 == 0 {
+	// Windows keeps no such modes; the file lies in the user's own folder.
+	if runtime.GOOS == "windows" || info.Mode().Perm()&^0o600 == 0 {
 		return nil
 	}
 	if err := chmodCache(path, 0o600); err != nil {

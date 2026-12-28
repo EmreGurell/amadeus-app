@@ -28,7 +28,7 @@ export function SettingsNotifications() {
   const [finishSound, setFinishSound] = useState(readFinishSoundEnabled);
   return <SettingsPage title={t("Bildirimler")} description={t("Bildirimler işletim sisteminin kendi bildirim ayarlarına da tabidir.")}>
     {saveFailed && <p className="mt-3 text-[13px] leading-4 text-error" role="alert">{t("Değişiklik kaydedilemedi; uygulama kapanınca kaybolur.")}</p>}
-    <SettingsSection title={t("Bu Mac'te")}>
+    <SettingsSection title={t("Bu bilgisayarda")}>
       {ROWS.map((row) => <SettingRow description={row.description} key={row.key} title={row.title}>
         <Switch aria-label={row.title} checked={preferences[row.key]}
           onCheckedChange={(checked) => { setSaveFailed(!updateNotificationPreferences({ [row.key]: checked })); }} />

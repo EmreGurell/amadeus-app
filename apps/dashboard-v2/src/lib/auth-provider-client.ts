@@ -168,7 +168,7 @@ export function flowFailureCopy(provider: AuthProvider, reason: FailureReason): 
     case "expired": return provider === "github" ? t("Kodun süresi doldu. Yeniden deneyebilirsin.") : t("Google girişi zaman aşımına uğradı. Yeniden deneyebilirsin.");
     case "denied": return t("{name}'da izin verilmedi.", { name });
     case "error": return t("{name} girişi tamamlanamadı. Yeniden deneyebilirsin.", { name });
-    case "not_linked": return t("Bu {name} hesabı bu Mac'teki Amadeus hesabına bağlı değil. Parolanla girip Ayarlar > Hesap bölümünden bağlayabilirsin.", { name });
+    case "not_linked": return t("Bu {name} hesabı bu bilgisayardaki Amadeus hesabına bağlı değil. Parolanla girip Ayarlar > Hesap bölümünden bağlayabilirsin.", { name });
     case "linked_elsewhere": return t("Bu {name} hesabı başka bir Amadeus hesabına bağlı.", { name });
   }
 }

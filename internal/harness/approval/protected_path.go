@@ -406,8 +406,8 @@ func (c *protectCheck) use(value string, s *shellDir, write, shellWord bool) {
 	}
 	c.prepare()
 	var lexical, physical string
-	if filepath.IsAbs(value) {
-		lexical, physical = filepath.Clean(value), value
+	if at := shellPath(value); filepath.IsAbs(at) {
+		lexical, physical = filepath.Clean(at), at
 	} else {
 		if !s.known {
 			if s.lost {
@@ -538,9 +538,9 @@ func (c *protectCheck) useUnknownDir(value string, write bool) {
 // without a file system call: the cleaned join, or the three readings of a
 // lost directory.
 func (c *protectCheck) lexicalReadings(value string, s *shellDir) []string {
-	switch {
-	case filepath.IsAbs(value):
-		return []string{filepath.Clean(value)}
+	switch at := shellPath(value); {
+	case filepath.IsAbs(at):
+		return []string{filepath.Clean(at)}
 	case s.known:
 		return []string{filepath.Join(s.logical, value)}
 	case s.lost:
@@ -627,6 +627,7 @@ type shellDir struct {
 // stack stays.
 func (s shellDir) cd(target string) shellDir {
 	out := s
+	target = shellPath(target)
 	if filepath.IsAbs(target) {
 		out.logical, out.physical, out.known, out.lost = filepath.Clean(target), target, true, false
 		return out
@@ -663,6 +664,7 @@ func (s *shellDir) moveTo(e shellDir) {
 type pathResolver struct{ memo map[string]string }
 
 func (r *pathResolver) resolve(p string) string {
+	p = filepath.FromSlash(p) // walk climbs by the system's separator
 	if v, ok := r.memo[p]; ok {
 		return v
 	}
@@ -681,8 +683,8 @@ func (r *pathResolver) walk(p string) string {
 		return filepath.Clean(p)
 	}
 	parent, leaf := trimmed[:i], trimmed[i+1:]
-	if parent == "" {
-		parent = string(filepath.Separator)
+	if parent == filepath.VolumeName(p) {
+		parent += string(filepath.Separator) // "/", or C:\ rather than C:
 	}
 	if parent == p {
 		return filepath.Clean(p)

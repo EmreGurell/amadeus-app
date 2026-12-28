@@ -17,10 +17,12 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
 
+	"amadeus/internal/clipath"
 	"amadeus/internal/envfilter"
 	"amadeus/internal/providers"
 )
@@ -60,8 +62,11 @@ type LoginJob struct {
 	AuthURL      string
 	UserCode     string
 	ErrorMessage string
-	StartedAt    time.Time
-	UpdatedAt    time.Time
+	// InstallCommand is set when the CLI is not on this computer: the vendor's
+	// own one-line installer, for the user to run.
+	InstallCommand string
+	StartedAt      time.Time
+	UpdatedAt      time.Time
 }
 
 // ErrLoginInProgress is returned by Start when another login is already
@@ -87,6 +92,7 @@ func RealCommand(ctx context.Context, brand, configDir string) (*exec.Cmd, error
 	if !ok || p.Kind != providers.KindCloudCLI {
 		return nil, fmt.Errorf("accountauth: brand %q has no login flow", brand)
 	}
+	clipath.Refresh() // the CLI may have been installed since the gateway started
 	args := p.LoginArgs
 	if p.SingleLogin && signedIn(ctx, p) {
 		// The computer already has the CLI's login: the job ends at once with
@@ -136,7 +142,7 @@ func NewJobTable(build CommandBuilder, timeout time.Duration) *JobTable {
 // ansiRe strips terminal color escape codes before line-parsing - real CLI
 // output wraps the URL/code in them (verified live against both claude and
 // codex).
-var ansiRe = regexp.MustCompile(`\x1b\[[0-9;]*m`)
+var ansiRe = regexp.MustCompile(`\x1b\[[0-9;?]*[A-Za-z]`)
 
 var urlRe = regexp.MustCompile(`https://\S+`)
 
@@ -192,8 +198,16 @@ func (t *JobTable) Start(accountID, brand, configDir string) (string, error) {
 		t.finish(job, StatusError, fmt.Sprintf("stdout pipe: %v", err))
 		return sessionID, nil
 	}
+	said := &tail{}
+	cmd.Stderr = said
+	cmd.WaitDelay = pipeGrace
 	if err := cmd.Start(); err != nil {
 		cancel()
+		if errors.Is(err, exec.ErrNotFound) {
+			t.mu.Lock()
+			job.InstallCommand = installCommand(brand, runtime.GOOS)
+			t.mu.Unlock()
+		}
 		t.finish(job, StatusError, fmt.Sprintf("start: %v", err))
 		return sessionID, nil
 	}
@@ -206,8 +220,8 @@ func (t *JobTable) Start(accountID, brand, configDir string) (string, error) {
 	go func() {
 		defer cancel()
 		defer stopClose()
-		t.stream(job, stdout, brand)
-		t.wait(job, cmd, ctx)
+		t.stream(job, stdout, brand, said)
+		t.wait(job, cmd, ctx, said)
 	}()
 
 	return sessionID, nil
@@ -218,7 +232,7 @@ func (t *JobTable) Start(accountID, brand, configDir string) (string, error) {
 // soon as they appear. Never returns an error - a parse miss just means the
 // dashboard shows nothing until the next line matches; Wait's exit code is
 // still the real success/failure signal.
-func (t *JobTable) stream(job *LoginJob, stdout io.Reader, brand string) {
+func (t *JobTable) stream(job *LoginJob, stdout io.Reader, brand string, said *tail) {
 	sc := bufio.NewScanner(stdout)
 	sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 
@@ -226,6 +240,7 @@ func (t *JobTable) stream(job *LoginJob, stdout io.Reader, brand string) {
 	for sc.Scan() {
 		line := ansiRe.ReplaceAllString(sc.Text(), "")
 		trimmed := strings.TrimSpace(line)
+		said.add(trimmed)
 
 		if u := urlRe.FindString(line); u != "" {
 			t.mu.Lock()
@@ -254,8 +269,11 @@ func (t *JobTable) stream(job *LoginJob, stdout io.Reader, brand string) {
 // wait blocks for the subprocess to exit and records the outcome. A
 // context deadline (15-minute timeout) is distinguished from a real exec
 // error so the job's ErrorMessage is meaningful either way.
-func (t *JobTable) wait(job *LoginJob, cmd *exec.Cmd, ctx context.Context) {
+func (t *JobTable) wait(job *LoginJob, cmd *exec.Cmd, ctx context.Context, said *tail) {
 	err := cmd.Wait()
+	if errors.Is(err, exec.ErrWaitDelay) {
+		err = nil // it ended well; something it started still holds a pipe
+	}
 	if ctx.Err() == context.DeadlineExceeded {
 		t.finish(job, StatusError, fmt.Sprintf("login timed out after %s", t.timeout))
 		return
@@ -264,7 +282,7 @@ func (t *JobTable) wait(job *LoginJob, cmd *exec.Cmd, ctx context.Context) {
 		// Cancel() also causes Wait to return an error (process killed) -
 		// finish() no-ops if the job was already moved out of "running" by
 		// Cancel, so this doesn't clobber a StatusCancelled with StatusError.
-		t.finish(job, StatusError, err.Error())
+		t.finish(job, StatusError, said.explain(err))
 		return
 	}
 	t.finish(job, StatusDone, "")

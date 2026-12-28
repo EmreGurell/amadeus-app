@@ -217,6 +217,11 @@ func (e *Executor) Run(ctx context.Context, account accounts.Account, prompt str
 	defer func() { _ = cleanupIdentity() }()
 
 	cmd := exec.CommandContext(ctx, account.Command, buildArgs(account, promptPrefix+prompt, append(idArgs, args...))...)
+	doneArgv, err := shortenArgv(cmd, account.Brand, promptPrefix+prompt)
+	if err != nil {
+		return router.Result{}, err
+	}
+	defer doneArgv()
 	cmd.Env = runEnv
 	// Cancelling this call must stop the agent's whole process tree, not just
 	// the process Amadeus started - see isolateProcessGroup.

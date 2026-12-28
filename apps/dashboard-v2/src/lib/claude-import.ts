@@ -8,7 +8,7 @@ import { t } from "@amadeus/chat-core/i18n";
 // dizinine yeni bir kimlikle koyar (POST /v1/claude-sessions/{id}/import) ve
 // görünen geçmişi döndürür. Burası o geçmişle sıradan bir sohbet satırı açar:
 // ilk tur `cli_session_id`, hesap ve klasörü satırdan okuyup `--resume` yapar.
-// Yalnız bu Mac'in gateway'i: dosya bu Mac'te.
+// Yalnız bu bilgisayarın gateway'i: dosya bu bilgisayarda.
 
 export const CLAUDE_IMPORT_CAPABILITY = "chat.claude_import";
 export const CLAUDE_IMPORT_PAGE = 30;
@@ -89,11 +89,11 @@ export function isFolderProblem(error: unknown): boolean {
 // (yol, kimlik ya da başlık ekrana ve loga sızmasın).
 export function claudeImportErrorMessage(error: unknown, fallback: string): string {
   switch (errorCode(error)) {
-    case "owner_only": return t("Bu işlem yalnız bu Mac'in sahibi için.");
+    case "owner_only": return t("Bu işlem yalnız bu bilgisayarın sahibi için.");
     case "not_found": return t("Sohbet bulunamadı; terminalde silinmiş olabilir.");
     case "session_too_large": return t("Sohbet dosyası çok büyük (64 MB üstü); burada sürdürülemez.");
     case "account_invalid": return t("Seçilen hesap etkin bir Claude hesabı değil.");
-    case "account_not_logged_in": return t("Bu hesapla bu Mac'te giriş yapılmamış.");
+    case "account_not_logged_in": return t("Bu hesapla bu bilgisayarda giriş yapılmamış.");
     case "workdir_required": return t("Sohbetin klasörü bilinmiyor; bir klasör seç.");
     case "workdir_invalid": return t("Klasör bulunamadı; başka bir klasör seç.");
     case "workdir_outside_roots": return t("Klasör izin verilen köklerin dışında; başka bir klasör seç.");

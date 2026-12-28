@@ -104,6 +104,11 @@ func (e *Executor) runStream(ctx context.Context, account accounts.Account, prom
 		streamArgs = buildStreamArgs(ctx, account, promptPrefix+prompt, append(idArgs, args...), cliSessionID)
 	}
 	cmd := exec.CommandContext(ctx, account.Command, streamArgs...)
+	doneArgv, err := shortenArgv(cmd, account.Brand, promptPrefix+prompt)
+	if err != nil {
+		return router.Result{}, err
+	}
+	defer doneArgv()
 	cmd.Env = streamEnv
 	// Cancelling this call must stop the agent's whole process tree, not just
 	// the process Amadeus started - see isolateProcessGroup.

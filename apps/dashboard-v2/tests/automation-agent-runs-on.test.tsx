@@ -26,7 +26,7 @@ const render = (rows: AutomationListRow[]) =>
 describe("agentRuleNotes", () => {
   it("says a Mac rule runs only while the Mac is open, and when it closes", () => {
     const notes = agentRuleNotes(rule({ created_via: "agent", runner: "desktop", expires_at: "2027-01-12T06:00:00.000Z" }));
-    expect(notes.runsOn).toBe("Yalnız Mac açıkken koşar");
+    expect(notes.runsOn).toBe("Yalnız bilgisayar açıkken koşar");
     expect(notes.ends).toContain("2027");
     expect(notes.ends).toContain("kapanır");
   });
@@ -54,14 +54,14 @@ describe("agentRuleNotes", () => {
 
 describe("the list row's notes", () => {
   it("shows them beside the badge on an agent's row", () => {
-    const html = render([row({ agentCreated: true, agentRunsOn: "Yalnız Mac açıkken koşar", agentEnds: "12 Oca 2027 tarihinde kapanır" })]);
+    const html = render([row({ agentCreated: true, agentRunsOn: "Yalnız bilgisayar açıkken koşar", agentEnds: "12 Oca 2027 tarihinde kapanır" })]);
     expect(html).toContain("Bot kurdu");
-    expect(html).toContain("Yalnız Mac açıkken koşar");
+    expect(html).toContain("Yalnız bilgisayar açıkken koşar");
     expect(html).toContain("12 Oca 2027 tarihinde kapanır");
   });
 
   it("shows nothing of them on a row the person set up, even if the fields are passed", () => {
-    const html = render([row({ agentRunsOn: "Yalnız Mac açıkken koşar", agentEnds: "x tarihinde kapanır" })]);
+    const html = render([row({ agentRunsOn: "Yalnız bilgisayar açıkken koşar", agentEnds: "x tarihinde kapanır" })]);
     expect(html).not.toContain("Yalnız Mac");
     expect(html).not.toContain("kapanır");
   });

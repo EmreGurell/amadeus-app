@@ -133,7 +133,7 @@ it("lists and pairs the devices of the server that was picked, not this Mac's", 
   const create = vi.spyOn(devicesApi, "createEnrollment").mockResolvedValue({ code: "ABCD2345", expires_at: "x" });
   await render(false);
   expect(list).toHaveBeenLastCalledWith(undefined);
-  expect(document.body.textContent).toContain("Bu Mac");
+  expect(document.body.textContent).toContain("Bu bilgisayar");
   const select = document.querySelector<HTMLSelectElement>('select[aria-label="Cihazların sunucusu"]')!;
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(select, "s1");

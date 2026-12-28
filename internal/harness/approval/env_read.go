@@ -147,7 +147,7 @@ func (c *protectCheck) envCandidate(toks []globTok, s *shellDir) (envCandidate, 
 	} else {
 		prefix = ""
 	}
-	base := prefix
+	base := shellPath(prefix)
 	if !filepath.IsAbs(base) {
 		if !s.known {
 			return envCandidate{value: ".env", unknownDir: true}, true
