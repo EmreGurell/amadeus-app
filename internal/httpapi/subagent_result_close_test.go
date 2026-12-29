@@ -76,7 +76,9 @@ func TestInterruptedSubagentTurnClosesItsResultAsInterrupted(t *testing.T) {
 	if !f.deps.interruptTurn("t1") {
 		t.Fatal("the running turn could not be interrupted")
 	}
-	f.model.unblock()
+	// The model stays held: only the interrupt may end the turn. Letting it
+	// answer now would race its reply with the cancel; on a slow machine the
+	// turn could finish by itself and its result would not be interrupted.
 	select {
 	case <-done:
 	case <-time.After(10 * time.Second):

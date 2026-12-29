@@ -31,6 +31,11 @@ func contractProvider(t *testing.T) *atomic.Int32 {
 	calls := new(atomic.Int32)
 	old := http.DefaultTransport
 	http.DefaultTransport = contractTransport(func(r *http.Request) (*http.Response, error) {
+		// Only this test's provider is faked and counted: a turn an earlier test
+		// left retrying against another host is not a call of this one.
+		if r.URL.Host != "provider.test" {
+			return old.RoundTrip(r)
+		}
 		if r.URL.Path == "/api/show" {
 			// The Ollama adapter's context length lookup (K1): not a call.
 			return &http.Response{StatusCode: http.StatusNotFound, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(""))}, nil

@@ -914,8 +914,17 @@ func TestStopHookExecutorFailsAfterDone(t *testing.T) {
 		}
 		flushJournal(t, cj)
 		_, items := getItems(t, testChatJournalHandler(t, testRouter(t, &fakeExecutor{}), cj), "")
+		// An item counts once: the journal writes the revisions of one item as
+		// separate rows or as one, by how the batches fall.
 		var kinds []string
+		counted := map[string]bool{}
 		for _, row := range items.Rows {
+			if row.ItemID != "" {
+				if counted[row.ItemID] {
+					continue
+				}
+				counted[row.ItemID] = true
+			}
 			kinds = append(kinds, string(row.Kind))
 		}
 		seen = append(seen, strings.Join(streamTypes(events), ",")+"|"+strings.Join(kinds, ","))

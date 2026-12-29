@@ -57,10 +57,28 @@ func withoutBookkeeping(ms []harness.Message) []harness.Message {
 	return out
 }
 
+// waitForForkIdle waits until the session is one a fork is let into. The log
+// says "completed" a moment before the worker lets go of the turn's command.
+func waitForForkIdle(t *testing.T, f *harnessFixture, session string) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		err := f.deps.checkForkIdle(context.Background(), session)
+		if err == nil {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("%s did not become idle: %v", session, err)
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
 func runTurn(t *testing.T, f *harnessFixture, session, turnID, prompt string, turns int) {
 	t.Helper()
 	postTurn(t, f, turnBody(f, session, "cmd-"+turnID, turnID, prompt))
 	waitForCompletedTurnsOrDump(t, f, session, turns)
+	waitForForkIdle(t, f, session)
 	// The projection says completed before the worker settles the command;
 	// a fork in between is refused as a turn still queued.
 	waitInboxStatus(t, f, "cmd-"+turnID, "completed")
@@ -529,6 +547,7 @@ func TestForkRefusals(t *testing.T) {
 	}
 	fake.let(3)
 	waitForCompletedTurnsOrDump(t, f, "s-ana", 3)
+	waitForForkIdle(t, f, "s-ana")
 	mustFork(t, f, "s-ana", `{"turn_id":"turn-a"}`)
 }
 

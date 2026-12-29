@@ -39,7 +39,8 @@ func newWakeupNative(t *testing.T, withResume bool) *wakeupNative {
 	w := &wakeupNative{clock: newResumeClock(time.Now())}
 	w.sched = openResumeScheduler(t, filepath.Join(t.TempDir(), "chat-wakeup"), w.clock)
 	w.cj, _ = openTestChatJournal(t, chatjournal.Options{})
-	opts := []HandlerOption{WithChatWakeup(w.sched, true, time.FixedZone("Istanbul", 3*3600)), WithChatJournal(w.cj), captureChatStarter(&w.starter)}
+	registry := turnregistry.New()
+	opts := []HandlerOption{WithChatWakeup(w.sched, true, time.FixedZone("Istanbul", 3*3600)), WithChatJournal(w.cj), captureChatStarter(&w.starter), WithTurnRegistry(registry)}
 	if withResume {
 		resume := openResumeScheduler(t, filepath.Join(t.TempDir(), "chat-resume"), w.clock)
 		t.Cleanup(func() { _ = resume.Close() })
@@ -53,6 +54,9 @@ func newWakeupNative(t *testing.T, withResume bool) *wakeupNative {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = rooms.Close() })
+	// A woken turn can still run when the test returns: it ends before the
+	// store it uses closes (cleanups run last in, first out).
+	t.Cleanup(registry.Shutdown)
 	w.rooms = rooms
 	w.deps.Engine.Room = rooms
 	return w
@@ -210,11 +214,17 @@ const rewakeInput = `{"delay_seconds":120,"reason":"yine bak","prompt":"Tekrar k
 // end. The model's replies for that turn are queued by the caller.
 func (w *wakeupNative) wakeOnce(t *testing.T, sessionID string) []turnregistry.Event {
 	t.Helper()
+	return w.wakeLate(t, sessionID, 0)
+}
+
+// wakeLate is wakeOnce with the clock moved to late after the wakeup's time.
+func (w *wakeupNative) wakeLate(t *testing.T, sessionID string, late time.Duration) []turnregistry.Event {
+	t.Helper()
 	before, ok, err := w.sched.Get(sessionID)
 	if err != nil || !ok {
 		t.Fatalf("nothing to wake: %v %v", ok, err)
 	}
-	w.clock.until(t, before.FireAt, func() bool {
+	w.clock.until(t, before.FireAt.Add(late), func() bool {
 		in, ok, _ := w.sched.Get(sessionID)
 		return ok && (in.WakeID != before.WakeID || in.Status == chatresume.StatusFired)
 	})
@@ -463,10 +473,14 @@ func journalHas(t *testing.T, w *wakeupNative, text string) bool {
 func TestWakeupLateness(t *testing.T) {
 	t.Run("59 minutes late runs", func(t *testing.T) {
 		w := newWakeupNative(t, false)
+		w.seenTurn = map[string]bool{}
 		sessionID, _ := w.scheduleOnce(t, "full_auto", nil)
-		in, _, _ := w.sched.Get(sessionID)
 		w.llm.queue(sseText("geç ama çalıştım"))
-		w.clock.until(t, in.FireAt.Add(59*time.Minute), statusIsChat(t, w.sched, sessionID, chatresume.StatusFired))
+		// Waits for the woken turn to end too: the test's stores close with it.
+		w.wakeLate(t, sessionID, 59*time.Minute)
+		if !statusIsChat(t, w.sched, sessionID, chatresume.StatusFired)() {
+			t.Fatal("the late wakeup did not fire")
+		}
 	})
 	t.Run("61 minutes late is missed", func(t *testing.T) {
 		w := newWakeupNative(t, false)

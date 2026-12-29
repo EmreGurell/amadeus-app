@@ -108,7 +108,7 @@ func TestBrowserLiveSignInWindow(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := useBrowser(t, r.look, `{"action":"read"}`)
-	wantText(t, out, "kim:emre1")
+	wantText(t, out, "kim:ada1")
 	if strings.Contains(out.Output, "geç") || strings.Contains(out.Output, "yanlış") || s.Live(ctx, "sohbet", false).Window {
 		t.Fatal(out.Output)
 	}

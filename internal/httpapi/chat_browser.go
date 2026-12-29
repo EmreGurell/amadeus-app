@@ -13,9 +13,10 @@ import (
 )
 
 // The owner's side of a chat's browser page (H9.1c): GET /v1/chat/browser says
-// what is open (frame=1: with a picture of it), POST takes the page over, does
-// what the person does in it, gives it back or closes it. What is typed goes
-// to the page and nowhere else: not into the log, not into an answer.
+// what is open (frame=1: with a picture of it; after=<mark of the last answer>:
+// once something changed), POST takes the page over, does what the person does in
+// it, gives it back or closes it. What is typed goes to the page and nowhere
+// else: not into the log, not into an answer.
 
 // chatBrowserCapability is GET /v1/meta's name for the route.
 const chatBrowserCapability = "chat.browser"
@@ -26,6 +27,7 @@ const chatBrowserStepTimeout = 45 * time.Second
 // chatBrowser is browser.Service, or a test's.
 type chatBrowser interface {
 	Live(ctx context.Context, chat string, picture bool) browser.Live
+	Watch(ctx context.Context, chat, after string) browser.Live
 	Take(ctx context.Context, chat string) error
 	Release(ctx context.Context, chat string) error
 	End(ctx context.Context, chat string) error
@@ -62,7 +64,12 @@ func serveChatBrowser(w http.ResponseWriter, req *http.Request, sessions *ChatSt
 			writeError(w, http.StatusBadRequest, "Tarayıcı yalnız sohbet oturumlarında var")
 			return
 		}
-		writeJSON(w, http.StatusOK, chatBrowserBody(id, b.Live(req.Context(), id, req.URL.Query().Get("frame") == "1")))
+		q := req.URL.Query()
+		if q.Get("frame") == "1" && q.Has("after") {
+			writeJSON(w, http.StatusOK, chatBrowserBody(id, b.Watch(req.Context(), id, q.Get("after"))))
+			return
+		}
+		writeJSON(w, http.StatusOK, chatBrowserBody(id, b.Live(req.Context(), id, q.Get("frame") == "1")))
 	case http.MethodPost:
 		var body struct {
 			SessionID string          `json:"session_id"`
@@ -138,6 +145,9 @@ func chatBrowserBody(id string, v browser.Live) map[string]any {
 	}
 	if len(v.Image) > 0 {
 		out["image"] = base64.StdEncoding.EncodeToString(v.Image)
+	}
+	if v.Mark != "" {
+		out["mark"] = v.Mark
 	}
 	return out
 }

@@ -16,6 +16,8 @@ export interface ChatBrowser {
   site: string; saved: boolean; signedIn: boolean;
   /** What is shown is a window the page opened (signing in with another account); turn names it too. */
   window: boolean;
+  /** Names what this answer showed, for the next question; "": the gateway takes single pictures only. */
+  mark: string;
 }
 export type BrowserInput =
   | { type: "click"; x: number; y: number; clicks?: number }
@@ -39,7 +41,7 @@ export function parseChatBrowser(raw: unknown): ChatBrowser | null {
     url: text(raw.url), title: text(raw.title), width: size(raw.width, 1280), height: size(raw.height, 800),
     dialog: isRecord(raw.dialog) ? { id: typeof raw.dialog.id === "number" ? raw.dialog.id : 0, kind: text(raw.dialog.kind), message: text(raw.dialog.message) } : null,
     site: oneLine(text(raw.site), 260), saved: raw.saved === true, signedIn: raw.signed_in === true, window: raw.window === true,
-    image: /^[A-Za-z0-9+/]+=*$/.test(image) ? image : null,
+    image: /^[A-Za-z0-9+/]+=*$/.test(image) ? image : null, mark: text(raw.mark),
   };
 }
 
@@ -88,20 +90,49 @@ export function queueInput(queue: readonly BrowserInput[], next: BrowserInput): 
   return [...queue, next];
 }
 
+const describes = (page: ChatBrowser): string => JSON.stringify({ ...page, image: null, mark: "" });
+
+// The pictures of one page, apart from the chat's state: they come up to forty times a second, and only what draws them
+// may be drawn anew.
+export class BrowserPictures {
+  image: string | null = null;
+  /** Of the last answer, while its picture is still here. */
+  mark = "";
+  private page: ChatBrowser | null = null;
+  private listeners = new Set<() => void>();
+  subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
+  has = () => this.image !== null;
+  // Takes an answer's picture. Without one the last stays while it still shows what is in front: never a window that is gone.
+  take(page: ChatBrowser | null): void {
+    const before = this.page;
+    const stays = before?.turn === page?.turn || (!before?.window && !page?.window);
+    const image = page?.open ? page.image ?? (stays ? this.image : null) : null;
+    this.page = page;
+    this.mark = image === null ? "" : page?.mark || this.mark;
+    if (image === this.image) return;
+    this.image = image;
+    for (const listener of this.listeners) listener();
+  }
+}
+
+export const samePage = (a: ChatBrowser | null, b: ChatBrowser | null): boolean =>
+  a === b || (a !== null && b !== null && describes(a) === describes(b));
+
 const oldGateways = new Map<string, number>();
 const gatewayKey = (env?: string): string => apiTargetOf(env) ?? "";
 export function resetBrowserEndpointMemory(): void { oldGateways.clear(); }
 
 // null: the gateway has no browser to watch (an older one, or -browser off). Other failures throw.
+// after (a mark, or "" for the first): answered once there is something new, within a few seconds.
 export async function readChatBrowser(ids: { sessionId?: string | null; cliSessionId?: string | null }, frame: boolean,
-  env?: string): Promise<ChatBrowser | null> {
+  env?: string, after: string | null = null): Promise<ChatBrowser | null> {
   const key = gatewayKey(env);
   const markedAt = oldGateways.get(key);
   if (markedAt !== undefined && Date.now() - markedAt < CHAT_GOAL_OLD_GATEWAY_RETRY_MS) return null;
   const query = ids.sessionId ? `session_id=${encodeURIComponent(ids.sessionId)}`
     : `cli_session_id=${encodeURIComponent(ids.cliSessionId ?? "")}`;
   try {
-    return parseChatBrowser(await apiJson<unknown>("gateway", "GET", `/v1/chat/browser?${query}${frame ? "&frame=1" : ""}`,
+    return parseChatBrowser(await apiJson<unknown>("gateway", "GET", `/v1/chat/browser?${query}${frame ? "&frame=1" : ""}${frame && after !== null ? `&after=${encodeURIComponent(after)}` : ""}`,
       undefined, 15_000, undefined, apiTargetOf(env)));
   } catch (error) {
     if (endpointMissing(error)) { oldGateways.set(key, Date.now()); return null; }

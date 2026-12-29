@@ -20,6 +20,7 @@ import (
 	"amadeus/internal/harness/room"
 	"amadeus/internal/harness/tools"
 	"amadeus/internal/router"
+	"amadeus/internal/turnregistry"
 )
 
 // H7.1a: a chat's goal in the native main chat - the tools, the card, the
@@ -400,8 +401,13 @@ type goalProbe struct {
 // goal loop on (WithGoalContinue), its wait replaced by the probe's.
 func newGoalLoopFixture(t *testing.T, gated bool, opts ...HandlerOption) (*nativeChatFixture, *goalProbe) {
 	t.Helper()
-	f := newNativeChatFixture(t, append([]HandlerOption{WithGoalContinue(true)}, opts...)...)
+	registry := turnregistry.New()
+	f := newNativeChatFixture(t, append([]HandlerOption{WithGoalContinue(true), WithTurnRegistry(registry)}, opts...)...)
 	withPlanStore(t, f)
+	// The loop can start a turn the test never reads: it ends before the
+	// store it uses closes (cleanups run last in, first out: the loop closes
+	// first, so it starts no more, then the turns end, then the store closes).
+	t.Cleanup(registry.Shutdown)
 	return f, watchGoalLoop(t, f.deps.goalLoop, gated)
 }
 

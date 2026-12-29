@@ -53,6 +53,7 @@ type Live struct {
 	Saved    bool   // its login is remembered, for this chat's bot too
 	SignedIn bool   // and is in this page
 	Image    []byte // a JPEG of that size; nil when none could be taken
+	Mark     string // names what Watch showed, for the next look
 }
 
 // tall is how high the page's window is.
@@ -135,16 +136,7 @@ func (s *Service) Live(ctx context.Context, chat string, picture bool) Live {
 	out := Live{Open: true, Width: viewWidth, Height: viewHeight, Busy: p.users > 0 && !p.human}
 	s.mu.Unlock()
 	p.mu.Lock()
-	out.Control, out.Turn, out.URL, out.Title = p.handed != "", p.turnName(), p.liveURL, p.liveTitle
-	at := p.frontLocked() // what Turn names is what is looked at
-	out.Window = at.w != nil
-	if p.height != 0 {
-		out.Height = p.height
-	}
-	if p.dialog != nil {
-		d := p.dialog.Dialog
-		out.Dialog = &d
-	}
+	at := p.lookLocked(&out)
 	p.mu.Unlock()
 	s.liveLogin(chat, p, &out)
 	if !picture || out.Dialog != nil { // an open box stops the page: nothing answers
@@ -152,13 +144,8 @@ func (s *Service) Live(ctx context.Context, chat string, picture bool) Live {
 	}
 	ctx, cancel := context.WithTimeout(ctx, frameTimeout)
 	defer cancel()
-	var in pageInfo
-	if p.evalAt(ctx, at, infoScript, &in) == nil {
-		if _, err := CheckURL(in.URL); err != nil {
-			in.URL, in.Title = "", "" // the empty page, or the browser's own error page
-		}
+	if p.where(ctx, at) == nil {
 		p.mu.Lock()
-		p.liveURL, p.liveTitle = in.URL, cut(strings.Join(strings.Fields(in.Title), " "), 200)
 		out.URL, out.Title = p.liveURL, p.liveTitle
 		p.mu.Unlock()
 		s.liveLogin(chat, p, &out)
@@ -170,6 +157,43 @@ func (s *Service) Live(ctx context.Context, chat string, picture bool) Live {
 		out.Image, _ = base64.StdEncoding.DecodeString(shot.Data)
 	}
 	return out
+}
+
+// lookLocked puts what is known of p into out, and says what is in front. Under
+// p.mu: what Turn names is what is looked at.
+func (p *page) lookLocked(out *Live) aim {
+	out.Control, out.Turn = p.handed != "", p.turnName()
+	at := p.frontLocked()
+	if p.liveOf == at.session { // else it is another window's: no address is better than a wrong one
+		out.URL, out.Title = p.liveURL, p.liveTitle
+	}
+	out.Window = at.w != nil
+	if p.height != 0 {
+		out.Height = p.height
+	}
+	if p.dialog != nil {
+		d := p.dialog.Dialog
+		out.Dialog = &d
+	}
+	return at
+}
+
+// where notes the address and the title of what is at at, if that is still in front.
+func (p *page) where(ctx context.Context, at aim) error {
+	var in pageInfo
+	if err := p.evalAt(ctx, at, infoScript, &in); err != nil {
+		return err
+	}
+	if _, err := CheckURL(in.URL); err != nil {
+		in.URL, in.Title = "", "" // the empty page, or the browser's own error page
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.frontLocked().session != at.session {
+		return ErrNoPage
+	}
+	p.liveOf, p.liveURL, p.liveTitle = at.session, in.URL, cut(strings.Join(strings.Fields(in.Title), " "), 200)
+	return nil
 }
 
 // Take gives chat's page to the person: no new step of the bot starts from
@@ -373,9 +397,11 @@ func (s *Service) Act(ctx context.Context, chat, turn string, inputs []Input) er
 		}
 	}
 	// A page that wanted a window of its own gets this one: there is no other
-	// to show it in.
-	if err := sleep(ctx, humanSettle); err != nil {
-		return err
+	// to show it in. Scrolling and typing come in a stream, which must not wait.
+	if slices.ContainsFunc(inputs, func(in Input) bool { return in.Type != "scroll" && in.Type != "text" }) {
+		if err := sleep(ctx, humanSettle); err != nil {
+			return err
+		}
 	}
 	p.mu.Lock()
 	wanted := p.wanted

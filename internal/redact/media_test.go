@@ -217,11 +217,13 @@ func TestErrorText(t *testing.T) {
 	}
 }
 
-// No input makes the scan quadratic.
+// No input makes the scan quadratic. 1 MiB is enough for that: a quadratic scan
+// of it takes minutes, far past the limit, while the linear one takes seconds
+// even under -race on a slow runner (4 MiB took 33 s there).
 func TestMediaDataLinear(t *testing.T) {
 	start := time.Now()
 	for _, unit := range []string{`\`, `\n`, "a ", "a\n", "data:a/b;base64,", strings.Repeat("a", 60) + "\n", strings.Repeat("a", 60) + " x"} {
-		MediaData(strings.Repeat(unit, 4<<20/len(unit)))
+		MediaData(strings.Repeat(unit, 1<<20/len(unit)))
 	}
 	if took := time.Since(start); took > 30*time.Second {
 		t.Errorf("took %s", took)

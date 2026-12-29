@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -100,6 +101,13 @@ func installFakePoppler(t *testing.T, names ...string) *fakePoppler {
 	if err := os.WriteFile(filepath.Join(dir, "page.png"), pngBytes(t, testImage(30, 40)), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	// macOS looks a new script over at its first start, which can take seconds:
+	// not in a test's few hundred milliseconds. This run is not in the log.
+	for _, name := range names {
+		_ = exec.Command(filepath.Join(dir, name)).Run()
+	}
+	_ = os.Remove(filepath.Join(dir, "calls.log"))
+	_ = os.Remove(filepath.Join(dir, "roots.log"))
 	usePDFToolDir(t, dir)
 	return &fakePoppler{dir: dir}
 }
@@ -640,7 +648,15 @@ func TestReadPDFCancelKillsTheProcessGroup(t *testing.T) {
 	w, root := newTestWorkdir(t)
 	writeFixture(t, root, "slow.pdf", pdfFixture("PAGES 1", "SLEEP pdfinfo"))
 	ctx, cancel := context.WithCancel(context.Background())
-	time.AfterFunc(300*time.Millisecond, cancel)
+	defer cancel()
+	go func() { // once the tool runs its child: a busy machine starts it late
+		for ctx.Err() == nil {
+			if data, _ := os.ReadFile(filepath.Join(fake.dir, "sleep.pid")); strings.HasSuffix(string(data), "\n") {
+				cancel()
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}()
 	input, _ := json.Marshal(map[string]any{"path": "slow.pdf"})
 	start := time.Now()
 	res := NewReadFile(w).Execute(ctx, input)

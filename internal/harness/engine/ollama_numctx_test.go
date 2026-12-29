@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -29,13 +30,21 @@ type numCtxServer struct {
 
 func (s *numCtxServer) setLength(n int) { s.length.Store(int64(n)) }
 
+// numCtxServers numbers the fake servers: see newNumCtxServer.
+var numCtxServers atomic.Int64
+
 func newNumCtxServer(t *testing.T, contextLength int) (*httptest.Server, *numCtxServer) {
 	t.Helper()
 	rec := &numCtxServer{}
 	rec.setLength(contextLength)
+	// The provider keeps a model's length and a session's num_ctx for the
+	// whole process, by base URL. The system may give a new server the port of
+	// one that was closed (a busy machine does), and it would then be handed
+	// that server's numbers. A path of its own makes every server's URL unique.
+	prefix := fmt.Sprintf("/fake-%d", numCtxServers.Add(1))
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		data, _ := io.ReadAll(r.Body)
-		switch r.URL.Path {
+		switch strings.TrimPrefix(r.URL.Path, prefix) {
 		case "/api/show":
 			contextLength := rec.length.Load()
 			if contextLength == 0 {
@@ -60,6 +69,7 @@ func newNumCtxServer(t *testing.T, contextLength int) (*httptest.Server, *numCtx
 		}
 	}))
 	t.Cleanup(srv.Close)
+	srv.URL += prefix
 	return srv, rec
 }
 

@@ -5,7 +5,7 @@ import type { TranscriptItem } from "@amadeus/chat-core/transcript";
 import { BrowserCard, BrowserLarge, useBrowserPlace } from "@/components/app/browser-strip";
 import { WorkspaceColumns } from "@/components/app/workspace-columns";
 import { useChatBrowser } from "@/hooks/use-chat-browser";
-import { browserTurn, browserCalls, browserSiteLine, queueInput, resetBrowserEndpointMemory, typedAddress, type BrowserInput } from "@/lib/chat-browser";
+import { BrowserPictures, browserTurn, browserCalls, browserSiteLine, parseChatBrowser, queueInput, resetBrowserEndpointMemory, typedAddress, type BrowserInput } from "@/lib/chat-browser";
 
 const mocks = vi.hoisted(() => ({ apiJson: vi.fn() }));
 vi.mock("@/lib/api", () => ({ apiJson: mocks.apiJson }));
@@ -352,4 +352,50 @@ it("shows a window the page opened, and what is typed next is for it alone", asy
   await press("Pencereyi kapat");
   expect(posts().map((body) => [body.action, body.turn])).toEqual([["input", "t1.1"], ["input", "t1.1"]]);
   expect(inputs()).toEqual([{ type: "text", text: "a" }, { type: "close" }]);
+});
+
+it("asks for the next picture at once while the gateway holds the question until there is one, and draws it apart from the chat", async () => {
+  let draws = 0;
+  function Counted() { draws++; return <Harness turnActive />; }
+  let frame = 1;
+  mocks.apiJson.mockImplementation(async (_s: string, method: string, path: string, body?: Record<string, unknown>) => {
+    if (method === "POST") { if (body?.action === "take") page = { ...page, control: true, turn: "t1" }; return page; }
+    const known = new URLSearchParams(path.split("?")[1]).get("after");
+    return { ...page, mark: `${frame}.a`, ...(known === `${frame}.a` ? {} : { image: btoa(`kare ${frame}`) }) };
+  });
+  await act(async () => root.render(<Counted />)); await flush();
+  await press("Tarayıcıyı büyüt");
+  await pass(100);
+  const shown = () => document.querySelector("[data-browser-view] img")?.getAttribute("src");
+  expect(shown()).toBe(`data:image/jpeg;base64,${btoa("kare 1")}`);
+  const before = gets().length;
+  const view = document.querySelector("[data-browser-view]");
+  for (frame = 2; frame < 22; frame++) {
+    await pass(25);
+    expect(shown()).toBe(`data:image/jpeg;base64,${btoa(`kare ${frame}`)}`);
+  }
+  expect(gets().length - before).toBe(20);
+  expect(String(gets().at(-1)![2])).toContain("&after=20.a");
+  expect(draws).toBe(1);
+  expect(document.querySelector("[data-browser-view]")).toBe(view);
+  frame = 21;
+  await pass(100);
+  expect(shown()).toBe(`data:image/jpeg;base64,${btoa("kare 21")}`); // unchanged: none is sent, the last stays
+});
+
+it("keeps a picture only while it shows what is in front, and forgets its mark with it", () => {
+  const seen: (string | null)[] = [];
+  const pictures = new BrowserPictures();
+  pictures.subscribe(() => seen.push(pictures.image));
+  const at = (more: Record<string, unknown>) => parseChatBrowser({ ...closed, open: true, ...more });
+  pictures.take(at({ image: "YQ==", mark: "1.a" }));
+  pictures.take(at({ mark: "1.b", turn: "t1" }));
+  expect([pictures.image, pictures.mark]).toEqual(["YQ==", "1.b"]);
+  pictures.take(at({ turn: "t1" })); // the answer to a click names nothing
+  expect(pictures.mark).toBe("1.b");
+  pictures.take(at({ mark: "2.c", turn: "t1.1", window: true }));
+  expect([pictures.image, pictures.mark]).toEqual([null, ""]);
+  pictures.take(at({ image: "Yg==", mark: "3.d", turn: "t1.1", window: true }));
+  pictures.take(parseChatBrowser(closed));
+  expect(seen).toEqual(["YQ==", null, "Yg==", null]);
 });

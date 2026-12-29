@@ -22,6 +22,7 @@ import (
 	"amadeus/internal/harness/engine"
 	"amadeus/internal/receipt"
 	"amadeus/internal/router"
+	"amadeus/internal/turnregistry"
 )
 
 var errChatStreamFakeExec = errors.New("fake exec failure")
@@ -227,8 +228,12 @@ func testChatStreamHandlerWithAttachmentStore(t *testing.T, r *router.Router, st
 	if len(agentTables) > 0 {
 		agentTable = agentTables[0]
 	}
+	// A test may return with a turn still running (parked on a card, say): the
+	// turns end before the stores above close (cleanups run last in, first out).
+	registry := turnregistry.New()
+	t.Cleanup(registry.Shutdown)
 	return NewHandler(r, testVaultStore(t), "", testMemDeps(t), agentTable, testRoomsDeps(t), testSkillsDeps(t), testAccountsTable(t), testAccountAuthDeps(t), f.deps,
-		WithChatStreamSessions(sessions), WithAttachmentStore(store))
+		WithChatStreamSessions(sessions), WithAttachmentStore(store), WithTurnRegistry(registry))
 }
 
 func TestChatStreamLoadsProjectInstructionsIntoIdentity(t *testing.T) {

@@ -24,6 +24,12 @@ func (f *fakeChatBrowser) Live(_ context.Context, chat string, picture bool) bro
 	}
 	return out
 }
+func (f *fakeChatBrowser) Watch(_ context.Context, chat, after string) browser.Live {
+	f.did = append(f.did, "watch "+after)
+	out := f.live
+	out.Mark = "2.a"
+	return out
+}
 func (f *fakeChatBrowser) Take(_ context.Context, chat string) error {
 	f.did = append(f.did, "take "+chat)
 	return f.err
@@ -71,6 +77,10 @@ func TestChatBrowserRoute(t *testing.T) {
 	if r := ask("GET", "/v1/chat/browser?frame=1&session_id="+chat, "", false); !strings.Contains(r.Body.String(), `"image":"anBn"`) || r.Header().Get("Cache-Control") != "no-store" {
 		t.Fatal(r.Code, r.Body)
 	}
+	if r := ask("GET", "/v1/chat/browser?frame=1&after=1.a&session_id="+chat, "", false); !strings.Contains(r.Body.String(), `"mark":"2.a"`) || fmt.Sprint(b.did) != "[watch 1.a]" {
+		t.Fatal(r.Code, r.Body, b.did)
+	}
+	b.did = nil
 	for _, c := range []struct{ method, target, body string }{
 		{"GET", "/v1/chat/browser?session_id=room-1", ""}, {"GET", "/v1/chat/browser", ""},
 		{"POST", "/v1/chat/browser", `{"session_id":"` + chat + `","action":"approve"}`},

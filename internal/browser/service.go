@@ -127,6 +127,8 @@ type page struct {
 	laid      []string  // directories of files given to it, in the run directory
 	// What Live saw last.
 	liveURL, liveTitle string
+	liveOf             string // the session they are of: the page or a window of it
+	cast               *cast  // while it is watched
 }
 
 type openDialog struct {
@@ -543,6 +545,19 @@ func (s *Service) event(br *browserProc, m cdpMessage) {
 				}
 			}
 			p.mu.Unlock()
+		}
+	case "Page.screencastFrame":
+		var e struct {
+			Data string `json:"data"`
+			ID   int64  `json:"sessionId"` // of the picture, not the target's
+		}
+		if json.Unmarshal(m.Params, &e) == nil {
+			if p := s.pageOf(br, m.SessionID); p != nil {
+				p.castFrame(m.SessionID, e.Data)
+			}
+			// At once, also when nobody takes them this fast: the browser drops what
+			// changes while answers are missing, the last picture too.
+			fire(m.SessionID, "Page.screencastFrameAck", map[string]any{"sessionId": e.ID})
 		}
 	case "Page.javascriptDialogClosed":
 		if p := s.pageOf(br, m.SessionID); p != nil {

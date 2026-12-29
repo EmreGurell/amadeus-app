@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, Columns2, Globe, KeyRound, Maximize2, Minus, RotateCw, X } from "@/components/icons";
 import { oneLine } from "@amadeus/chat-core/plain-text";
@@ -9,7 +9,7 @@ import { useChatBrowser, type ChatBrowserControls } from "@/hooks/use-chat-brows
 import type { ChatSubagent } from "@/hooks/use-subagents";
 import type { Agent } from "@/lib/api";
 import { agentFor } from "@/lib/brand-agent";
-import { browserSiteLine, typedAddress, type BrowserDialog } from "@/lib/chat-browser";
+import { browserSiteLine, typedAddress, type BrowserDialog, type BrowserPictures } from "@/lib/chat-browser";
 import { t } from "@amadeus/chat-core/i18n";
 
 // Where the large view goes: the right web panel's tab, or a dialog in a window that has no such panel.
@@ -51,19 +51,57 @@ export function useBrowserPlace(browser: ChatBrowserControls, owner: string, act
   };
 }
 
+// The page's pictures as they come; children until there is one. On a canvas, without work of React's: WebKit keeps every
+// picture an <img> has shown for a while, which at this pace is gigabytes. What comes while one is drawn is skipped but
+// for the newest.
+const CANVAS = typeof createImageBitmap === "function";
+function Picture({ pictures, className, children }: { pictures: BrowserPictures; className: string; children: ReactNode }) {
+  const image = useSyncExternalStore(pictures.subscribe, () => CANVAS ? pictures.has() : pictures.image);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const has = CANVAS && image !== null && image !== false;
+  useEffect(() => {
+    if (!has) return;
+    let stopped = false;
+    let drawing = false;
+    let drawn: string | null = null;
+    const draw = async () => {
+      if (drawing) return;
+      drawing = true;
+      while (!stopped && pictures.image !== null && pictures.image !== drawn) {
+        drawn = pictures.image;
+        try {
+          const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(drawn), (letter) => letter.charCodeAt(0))], { type: "image/jpeg" }));
+          const node = canvas.current;
+          if (!stopped && node) {
+            if (node.width !== bitmap.width || node.height !== bitmap.height) { node.width = bitmap.width; node.height = bitmap.height; }
+            node.getContext("2d")?.drawImage(bitmap, 0, 0);
+          }
+          bitmap.close();
+        } catch { /* a broken picture: the next one comes */ }
+      }
+      drawing = false;
+    };
+    void draw();
+    const unsubscribe = pictures.subscribe(() => { void draw(); });
+    return () => { stopped = true; unsubscribe(); };
+  }, [pictures, has]);
+  if (has) return <canvas ref={canvas} role="img" aria-label={t("Botun açtığı sayfa")} className={className} />;
+  return image ? <img src={`data:image/jpeg;base64,${image}`} alt={t("Botun açtığı sayfa")} draggable={false} className={className} /> : children;
+}
+
 // The bot's browser page (H9.1c): a small live picture under the answer that used it, and the large view where the person takes the
 // page over. The picture's buttons come with the pointer or the keyboard; while the person has the page,
 // giving it back is always in sight. The page is a picture here; its words (a title, a message box) are untrusted and
 // drawn as plain text.
 export function BrowserCard({ browser, place, part = MAIN, agent }: { browser: ChatBrowserControls; place: BrowserPlace; part?: string; agent?: Agent }) {
-  const { page, image, error, pending, watching, setWatching, act } = browser;
+  const { page, pictures, error, pending, watching, setWatching, act } = browser;
   if (!page) return null;
   const site = browserSiteLine(page);
   const whose = agent && <><AgentAvatar agent={agent} size={14} /><span className="max-w-[40%] shrink-0 truncate font-medium">{agent.name}</span></>;
   return <div data-browser-strip="" className="ml-9 flex min-w-0 flex-col items-start gap-1 text-[12px]">
     {watching ? <div data-browser-card="" className="group/browser relative aspect-[16/10] w-[340px] max-w-full overflow-hidden rounded-xl border border-panel-border bg-muted shadow-sm">
-      {image ? <img src={`data:image/jpeg;base64,${image}`} alt={t("Botun açtığı sayfa")} draggable={false} className="size-full object-cover object-top" />
-        : <span className="flex size-full items-center justify-center pb-6 text-muted-foreground">{t("Görüntü bekleniyor…")}</span>}
+      <Picture pictures={pictures} className="size-full object-cover object-top">
+        <span className="flex size-full items-center justify-center pb-6 text-muted-foreground">{t("Görüntü bekleniyor…")}</span></Picture>
       <button type="button" aria-label={agent ? t("{agentName} tarayıcısını büyüt", { agentName: agent.name }) : t("Tarayıcıyı büyüt")} onClick={() => place.enlarge(part)}
         className="absolute inset-0 flex items-center justify-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
         <span className={`flex size-full items-center justify-center bg-black/45 ${REVEAL}`}>
@@ -171,7 +209,7 @@ const ROUND = "inline-flex size-6 items-center justify-center rounded-full bg-bl
 
 // helper: a sub-agent's page.
 function LargeView({ browser, approvalWaiting, keys, fill, helper = false }: { browser: ChatBrowserControls; approvalWaiting: boolean; keys: RefObject<HTMLTextAreaElement | null>; fill: boolean; helper?: boolean }) {
-  const { page, image, error, pending, act, input, resize } = browser;
+  const { page, pictures, error, pending, act, input, resize } = browser;
   const picture = useRef<HTMLDivElement>(null);
   const control = page?.control === true && pending === null;
   const boxOpen = page?.dialog != null;
@@ -269,8 +307,7 @@ function LargeView({ browser, approvalWaiting, keys, fill, helper = false }: { b
       <div className="relative mx-auto" style={fill ? { width: `min(100cqw, calc(100cqh * ${page.width / page.height}))` } : { maxWidth: `max(280px, calc((100vh - 11rem) * ${page.width / page.height}))` }}>
       <div ref={picture} data-browser-picture="" onClick={click} style={{ aspectRatio: `${page.width} / ${page.height}` }}
         className={`flex w-full items-center justify-center overflow-hidden bg-muted ${fill ? "" : "rounded-[3px]"} ${control ? "cursor-pointer outline-1 -outline-offset-1 outline-ring" : ""}`}>
-        {image ? <img src={`data:image/jpeg;base64,${image}`} alt={t("Botun açtığı sayfa")} draggable={false} className="size-full select-none" />
-          : <span className="text-muted-foreground">{t("Görüntü bekleniyor…")}</span>}
+        <Picture pictures={pictures} className="size-full select-none"><span className="text-muted-foreground">{t("Görüntü bekleniyor…")}</span></Picture>
       </div>
       {page.control && <textarea ref={keys} aria-label={t("Sayfaya yaz")} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
         onInput={(event) => { if (!(event.nativeEvent as InputEvent).isComposing) typed(); }} onCompositionEnd={typed} onKeyDown={pressed}
