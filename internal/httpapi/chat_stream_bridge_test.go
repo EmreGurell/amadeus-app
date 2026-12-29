@@ -383,7 +383,7 @@ func TestChatStream_PlanModeRunsClaudeInPlanModeWithApprovalPromptTool(t *testin
 		mode, _ := chatArgValue(exec.args, "--permission-mode")
 		tools, hasTools := chatArgValue(exec.args, "--tools")
 		exec.mu.Unlock()
-		wantMode, wantTools := "manual", ""
+		wantMode, wantTools := "default", ""
 		if plan {
 			wantMode, wantTools = "plan", "ExitPlanMode"
 		}

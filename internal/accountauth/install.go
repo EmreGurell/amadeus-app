@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"amadeus/internal/clipath"
 	"amadeus/internal/envfilter"
@@ -59,6 +60,17 @@ func installerProcess(ctx context.Context, line string) *exec.Cmd {
 	}), "CODEX_NON_INTERACTIVE=1")
 	return cmd
 }
+
+// Install runs the vendor's installer without a login after it. Only for a user
+// who asked for it.
+func Install(ctx context.Context, brand string) error {
+	t := &JobTable{installer: installerProcess, timeout: installLimit}
+	ctx, cancel := context.WithTimeout(ctx, t.timeout)
+	defer cancel()
+	return t.install(ctx, brand)
+}
+
+const installLimit = 5 * time.Minute
 
 func (t *JobTable) install(ctx context.Context, brand string) error {
 	line := installCommand(brand, runtime.GOOS)

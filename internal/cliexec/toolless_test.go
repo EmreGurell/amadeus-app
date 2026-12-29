@@ -22,7 +22,7 @@ func TestToollessClaudeFlagsDisableToolsAndCustomizationLoaders(t *testing.T) {
 		}
 	}
 	for flag, expected := range map[string]string{"--model": "claude-haiku-test", "--system-prompt": "summary-system",
-		"--settings": `{"disableAllHooks":true,"enabledPlugins":{}}`, "--mcp-config": `{"mcpServers":{}}`, "--permission-mode": "manual"} {
+		"--settings": `{"disableAllHooks":true,"enabledPlugins":{}}`, "--mcp-config": `{"mcpServers":{}}`, "--permission-mode": "default"} {
 		if value, found := summaryFlag(args, flag); !found || value != expected {
 			t.Fatalf("%s = %q, want %q", flag, value, expected)
 		}

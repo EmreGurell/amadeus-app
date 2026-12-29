@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { markBrandCatalogStale } from "@/lib/brand-catalog-events";
-import { checkCliUpdates, fetchCliUpdates, type CliUpdatesResponse } from "@/lib/cli-updates";
+import { checkCliUpdates, fetchCliUpdates, installCliTool, type CliUpdatesResponse } from "@/lib/cli-updates";
 import { tServer } from "@amadeus/chat-core/i18n";
 
 export type CliUpdatesState =
@@ -32,6 +32,7 @@ function errorText(error: unknown): string {
 export function useCliUpdates() {
   const [state, setState] = useState<CliUpdatesState>({ kind: "loading" });
   const [checking, setChecking] = useState(false);
+  const [installing, setInstalling] = useState<string | null>(null);
   const [checkError, setCheckError] = useState<string | null>(null);
   const mounted = useRef(true);
   useEffect(() => {
@@ -54,19 +55,22 @@ export function useCliUpdates() {
   }, []);
   useEffect(() => { void load(); }, [load]);
 
-  const check = useCallback(async () => {
+  const run = useCallback(async (ask: () => Promise<CliUpdatesResponse>, tool: string | null) => {
     setChecking(true);
+    setInstalling(tool);
     setCheckError(null);
     try {
-      const value = await checkCliUpdates();
+      const value = await ask();
       noteCliUpdates(value);
       if (mounted.current) setState({ kind: "ready", value });
     } catch (error) {
       if (mounted.current) setCheckError(errorText(error));
     } finally {
-      if (mounted.current) setChecking(false);
+      if (mounted.current) { setChecking(false); setInstalling(null); }
     }
   }, []);
+  const check = useCallback(() => run(checkCliUpdates, null), [run]);
+  const install = useCallback((tool: string) => run(() => installCliTool(tool), tool), [run]);
 
-  return { state, checking, checkError, check, reload: load };
+  return { state, checking, installing, checkError, check, install, reload: load };
 }

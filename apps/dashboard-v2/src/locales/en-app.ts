@@ -2274,6 +2274,8 @@ const en: Catalog = {
   "Güncel": "Up to date",
   "{latest} bekleniyor (yayımlandıktan 24 saat sonra kurulur)": "Waiting for {latest} (installs 24 hours after release)",
   "{latest} hazır, süren iş bitince kurulacak": "{latest} is ready, will install when the current work finishes",
+  "Süren iş var; bitince yeniden dene": "Work is running; try again when it is done",
+  "Kendiliğinden güncellenmez": "Does not update itself",
   "Bu kurulum Amadeus tarafından güncellenmiyor": "This installation isn't updated by Amadeus",
   "Güncellenemedi: {reason}": "Couldn't update: {reason}",
   "Güncellenemedi": "Couldn't update",

@@ -1,6 +1,6 @@
 import { StrictMode, act, useEffect, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { AuthBoundary } from "@/components/app/auth-boundary";
+import { AuthBoundary, START_LIMIT_MS } from "@/components/app/auth-boundary";
 import { SettingsAccount } from "@/components/app/settings-account";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -259,16 +259,25 @@ it("hides raw diagnostics and recovers a session saved before a provisioning err
   await render(); await credentials(); await submit(); expect(document.body.textContent).not.toContain("private diagnostic");
   await click("Parolanı mı unuttun?"); await click("Oturumu yeniden kontrol et"); expect(document.querySelector("form")).toBeNull(); expect(mounted).toHaveBeenCalledOnce();
 });
+// The app gives its services this long to start before it calls it an error.
+async function renderPastStart() {
+  vi.useFakeTimers();
+  try {
+    await render();
+    expect(document.body.textContent).toContain("Amadeus başlatılıyor…"); expect(document.querySelector('[role="alert"]')).toBeNull();
+    await act(async () => { await vi.advanceTimersByTimeAsync(START_LIMIT_MS + 1000); });
+  } finally { vi.useRealTimers(); }
+}
 it("retries unavailable startup and cleans old listeners", async () => {
-  mocks.invoke.mockRejectedValueOnce("private diagnostic").mockResolvedValue({ setup_required: false, user: null });
-  await render(); expect(document.querySelector('[role="alert"]')?.textContent).toContain("Arka plan servisleri yanıt vermiyor");
+  mocks.invoke.mockRejectedValue("private diagnostic");
+  await renderPastStart(); mocks.invoke.mockReset().mockResolvedValue({ setup_required: false, user: null }); expect(document.querySelector('[role="alert"]')?.textContent).toContain("Arka plan servisleri yanıt vermiyor");
   expect(document.body.textContent).not.toContain("private diagnostic"); await click("Yeniden dene");
   expect(document.querySelector("h1")?.textContent).toBe("Sunucuna giriş yap"); expect(stops.slice(0, 2).every((stop) => stop.mock.calls.length === 1)).toBe(true);
-  expect(mocks.invoke).toHaveBeenCalledTimes(2); await event("backend-ready"); expect(mocks.invoke).toHaveBeenCalledTimes(2);
+  expect(mocks.invoke).toHaveBeenCalledTimes(1); await event("backend-ready"); expect(mocks.invoke).toHaveBeenCalledTimes(1);
 });
 it("recovers startup when backend-ready arrives", async () => {
   mocks.invoke.mockRejectedValueOnce("unavailable").mockResolvedValue({ setup_required: true, user: null });
-  await render(); await event("backend-ready"); expect(document.querySelector("h1")?.textContent).toBe("Amadeus'a hoş geldin");
+  await render(); expect(document.body.textContent).toContain("Amadeus başlatılıyor…"); await event("backend-ready"); expect(document.querySelector("h1")?.textContent).toBe("Amadeus'a hoş geldin");
 });
 it("preserves composer effects and text while hiding portaled dialogs and releasing focus on expiry", async () => {
   mocks.invoke.mockResolvedValueOnce({ setup_required: false, user }).mockResolvedValue(reply);
@@ -357,7 +366,7 @@ it("shows a linked provider on expiry using the remembered account", async () =>
 
 it("an unreachable backend offers a retry, with no way to switch servers", async () => {
   mocks.invoke.mockRejectedValue("Backend kimlik doğrulama bağlantısı kurulamadı");
-  await render();
+  await renderPastStart();
   expect(document.querySelector("h1")?.textContent).toBe("Amadeus'a bağlanılamadı");
   expect(document.body.textContent).toContain("Arka plan servisleri yanıt vermiyor");
   expect(document.body.textContent).not.toContain("Bu bilgisayara dön");

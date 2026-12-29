@@ -112,7 +112,7 @@ func TestChatBridgeArgvIsUnchanged(t *testing.T) {
 			want = append(want, "--tools", "ExitPlanMode", "--permission-mode", "plan",
 				"--permission-prompt-tool", "mcp__amadeus__plan_approval")
 		} else {
-			want = append(want, "--tools", "", "--permission-mode", "manual")
+			want = append(want, "--tools", "", "--permission-mode", "default")
 		}
 		want = append(want, tail...)
 		if !reflect.DeepEqual(args, want) {

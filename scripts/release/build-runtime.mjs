@@ -10,6 +10,7 @@ import { createHash } from "node:crypto";
 import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { bundleBackend } from "./bundle-backend.mjs";
 
 const NODE = "v24.24.0";
 // From https://nodejs.org/dist/<version>/SHASUMS256.txt; change both together.
@@ -55,7 +56,7 @@ function addNode(archive) {
   rmSync(join(out, inside), { recursive: true });
 }
 
-function addBackend() {
+async function addBackend() {
   const at = join(out, "backend");
   npm(["run", "build"]);
   mkdirSync(at);
@@ -67,6 +68,7 @@ function addBackend() {
   for (const name of readdirSync(join(sqlite, "prebuilds"))) if (name !== `${target}.node`) rmSync(join(sqlite, "prebuilds", name));
   for (const name of ["deps", "src", "build"]) rmSync(join(sqlite, name), { recursive: true, force: true });
   rmSync(join(at, "dist/tsconfig.tsbuildinfo"), { force: true });
+  await bundleBackend(at, backend);
   const files = (dir) => readdirSync(dir, { recursive: true }).map((name) => join(dir, name));
   for (const file of files(at)) if (/\.(d\.[cm]?ts|map)$/.test(file)) rmSync(file, { force: true });
 }
@@ -90,7 +92,7 @@ function sign() {
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 addNode(await download());
-addBackend();
+await addBackend();
 addGateway();
 if (!windows) {
   chmodSync(join(out, "amadeus-node"), 0o755);

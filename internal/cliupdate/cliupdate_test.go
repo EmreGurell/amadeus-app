@@ -27,6 +27,8 @@ type fixture struct {
 	viewErr        error
 	installErr     error
 	busy           bool
+	saysVersion    string
+	vendor         []string
 	writableErr    error
 	realPath       string
 	missing        map[string]bool
@@ -101,6 +103,8 @@ func (f *fixture) updater() *Updater {
 			f.calls = append(f.calls, append([]string{path}, args...))
 			f.envs = append(f.envs, env)
 			switch args[0] {
+			case "--version":
+				return []byte(f.saysVersion), nil
 			case "view":
 				if f.viewErr != nil {
 					return nil, f.viewErr
@@ -121,6 +125,13 @@ func (f *fixture) updater() *Updater {
 			f.mu.Lock()
 			defer f.mu.Unlock()
 			return f.busy
+		},
+		Install: func(_ context.Context, brand string) error {
+			f.mu.Lock()
+			defer f.mu.Unlock()
+			f.vendor = append(f.vendor, brand)
+			f.saysVersion = "codex-cli " + f.latest
+			return nil
 		},
 		OnUpdated: func(brand string) {
 			f.mu.Lock()
@@ -207,8 +218,49 @@ func TestUnmanagedPathInstallsNothing(t *testing.T) {
 	f := newFixture(t, "0.160.1")
 	f.realPath = "/Applications/Codex.app/Contents/Resources/codex"
 	st := codexStatus(t, f.updater().CheckNow(context.Background()))
-	if st.State != StateUnmanaged || st.Managed || st.Reason == "" || len(f.calls) != 0 {
+	if st.State != StateUnmanaged || st.Managed || st.Reason == "" || len(f.installCalls()) != 0 || st.CanInstall {
 		t.Fatalf("status = %+v calls = %v", st, f.calls)
+	}
+}
+
+func TestNativeInstallShowsItsVersionAndIsRenewedOnRequest(t *testing.T) {
+	f := newFixture(t, "0.160.1")
+	f.realPath = "/home/x/.local/share/codex/bin/codex"
+	f.saysVersion = "codex-cli 0.160.1\n"
+	u := f.updater()
+	if _, err := u.Install(context.Background(), "codex"); !errors.Is(err, ErrNotOffered) {
+		t.Fatalf("before a check: %v", err)
+	}
+	st := codexStatus(t, u.CheckNow(context.Background()))
+	if st.State != StateUnmanaged || st.InstalledVersion != "0.160.1" || !st.CanInstall {
+		t.Fatalf("status = %+v", st)
+	}
+	f.setBusy(true)
+	all, err := u.Install(context.Background(), "codex")
+	if st = codexStatus(t, all); err != nil || st.State != StateBusy || len(f.vendor) != 0 || !st.CanInstall {
+		t.Fatalf("busy: %+v, %v", st, err)
+	}
+	f.setBusy(false)
+	all, err = u.Install(context.Background(), "codex")
+	if st = codexStatus(t, all); err != nil || st.InstalledVersion != "0.177.1" || st.UpdatedFrom != "0.160.1" || len(f.vendor) != 1 || f.vendor[0] != "codex" || len(f.updated) != 1 {
+		t.Fatalf("installed: %+v, %v, %v", st, err, f.vendor)
+	}
+	if all, err = u.Install(context.Background(), "codex"); err != nil || codexStatus(t, all).State != StateUpToDate {
+		t.Fatalf("again: %+v, %v", all, err)
+	}
+}
+
+func TestWindowsNPMPrefix(t *testing.T) {
+	for path, want := range map[string]string{
+		`C:\Users\x\AppData\Roaming\npm\node_modules\@anthropic-ai\claude-code\bin\claude.exe`:                                  `C:\Users\x\AppData\Roaming\npm`,
+		`C:\nodejs\node_modules\@openai\codex\node_modules\@openai\codex-win32-x64\vendor\x86_64-pc-windows-msvc\bin\codex.exe`: `C:\nodejs`,
+		`C:\Users\x\.local\bin\claude.exe`:          "",
+		`C:\Users\x\AppData\Roaming\npm\claude.CMD`: `C:\Users\x\AppData\Roaming\npm`,
+		`C:\tools\other-claude.cmd`:                 "",
+	} {
+		if got, _ := windowsNPMPrefix(path, "claude"); got != want {
+			t.Errorf("%s: %q, want %q", path, got, want)
+		}
 	}
 }
 
@@ -407,6 +459,9 @@ func TestClaudeToolUsesItsPackage(t *testing.T) {
 			return "/opt/Codex.app/codex", nil
 		},
 		Exec: func(_ context.Context, _ string, args []string, _ []string) ([]byte, error) {
+			if args[0] == "--version" {
+				return nil, nil
+			}
 			viewed = append(viewed, args[1])
 			return []byte(`{"dist-tags.latest":"2.0.0","time":{"2.0.0":"2026-01-01T00:00:00Z"}}`), nil
 		},

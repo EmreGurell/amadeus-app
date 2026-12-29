@@ -1,6 +1,10 @@
 package main
 
-import "testing"
+import (
+	"testing"
+
+	"amadeus/internal/turnregistry"
+)
 
 func TestCLIAutoUpdateEnabled(t *testing.T) {
 	env := func(v string) func(string) string {
@@ -37,5 +41,15 @@ func TestNewCLIUpdaterIsNilWhenOff(t *testing.T) {
 	}
 	if cliUpdaterAPI(nil) != nil {
 		t.Fatal("a nil updater became a non-nil interface")
+	}
+}
+
+func TestOnlyRunningTurnsHoldAnUpdateBack(t *testing.T) {
+	ended := []turnregistry.Info{{State: "completed"}, {State: "failed"}, {State: "cancelled"}}
+	if anyTurnRuns(ended) {
+		t.Error("a turn that ended must not hold an update back")
+	}
+	if !anyTurnRuns(append(ended, turnregistry.Info{State: "running"})) {
+		t.Error("a running turn must hold an update back")
 	}
 }

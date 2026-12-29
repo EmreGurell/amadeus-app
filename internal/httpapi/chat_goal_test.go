@@ -3107,7 +3107,7 @@ func TestGoalBridgeLoopWaitsForThePlan(t *testing.T) {
 	f.follow(t, d.TurnID).rest(t)
 	p.expect(t, goalSkipInactive)
 	args := f.cli.runArgs()
-	if len(args) != runs+1 || !containsArgs(args[runs], "--permission-mode", "manual") {
+	if len(args) != runs+1 || !containsArgs(args[runs], "--permission-mode", "default") {
 		t.Fatalf("goal turn argv %q", args[len(args)-1])
 	}
 }

@@ -438,7 +438,7 @@ func TestGoalBridgeTurnRunsOnTheChatsMode(t *testing.T) {
 			t.Fatalf("run %d's flags differ from the person's:\n%q\n%q", i, a, b)
 		}
 	}
-	if !containsArgs(args[1], "--permission-mode", "manual") || !containsArgs(args[1], "--tools", "") {
+	if !containsArgs(args[1], "--permission-mode", "default") || !containsArgs(args[1], "--tools", "") {
 		t.Fatalf("goal turn argv %q", args[1])
 	}
 }

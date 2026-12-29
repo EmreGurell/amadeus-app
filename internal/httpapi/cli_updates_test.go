@@ -11,8 +11,9 @@ import (
 )
 
 type fakeCLIUpdater struct {
-	status  []cliupdate.Status
-	checked int
+	installed string
+	status    []cliupdate.Status
+	checked   int
 }
 
 func (f *fakeCLIUpdater) Status() []cliupdate.Status { return f.status }
@@ -24,6 +25,30 @@ func (f *fakeCLIUpdater) CheckNow(context.Context) []cliupdate.Status {
 		State: cliupdate.StateUpToDate, UpdatedAt: time.Date(2026, 12, 12, 10, 0, 0, 0, time.UTC), UpdatedFrom: "0.160.1",
 	}}
 	return f.status
+}
+
+func (f *fakeCLIUpdater) Install(_ context.Context, tool string) ([]cliupdate.Status, error) {
+	if tool != "claude" {
+		return nil, cliupdate.ErrNotOffered
+	}
+	f.installed = tool
+	return f.status, nil
+}
+
+func TestCLIUpdatesInstall(t *testing.T) {
+	updater := &fakeCLIUpdater{status: []cliupdate.Status{{Tool: "claude"}}}
+	handler := cliUpdatesHandler(t, "", WithCLIUpdater(updater))
+	for body, want := range map[string]int{`{"tool":"claude"}`: http.StatusOK, `{"tool":"rm"}`: http.StatusConflict, `x`: http.StatusBadRequest} {
+		if rec := doRequest(t, handler, http.MethodPost, "/v1/cli-updates/install", body, nil); rec.Code != want {
+			t.Errorf("%s: %d, want %d: %s", body, rec.Code, want, rec.Body.String())
+		}
+	}
+	if updater.installed != "claude" {
+		t.Errorf("installed %q", updater.installed)
+	}
+	if rec := doRequest(t, cliUpdatesHandler(t, ""), http.MethodPost, "/v1/cli-updates/install", `{}`, nil); rec.Code != http.StatusConflict {
+		t.Errorf("without an updater: %d", rec.Code)
+	}
 }
 
 func cliUpdatesHandler(t *testing.T, token string, opts ...HandlerOption) http.Handler {

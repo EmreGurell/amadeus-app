@@ -48,6 +48,23 @@ describe("Settings → Claude ve Codex sürümleri", () => {
     expect(container.querySelector('[data-cli-tool="claude"]')?.textContent).toContain("Claude Code");
   });
 
+  it("renews a copy that does not update itself when asked", async () => {
+    current = respond([tool({}), tool({ tool: "claude", managed: false, state: "unmanaged", can_install: true, installed_version: "2.1.55" })]);
+    mocks.apiJson.mockImplementation(async (_service: string, method: string, path: string, body?: unknown) => {
+      if (method === "POST" && path === "/v1/cli-updates/install") {
+        expect(body).toEqual({ tool: "claude" });
+        return respond([tool({}), tool({ tool: "claude", managed: false, state: "up_to_date", can_install: true, installed_version: "2.1.358" })]);
+      }
+      return structuredClone(current);
+    });
+    await render();
+    const row = () => container.querySelector('[data-cli-tool="claude"]')!;
+    expect(container.querySelector('[data-cli-tool="codex"] button')).toBeNull();
+    expect(row().textContent).toContain("2.1.55");
+    await act(async () => { row().querySelector("button")!.click(); });
+    expect(row().textContent).toContain("2.1.358"); expect(status("claude")).toBe("Güncel");
+  });
+
   it("words every state", async () => {
     current = respond([
       tool({ state: "waiting", latest_version: "0.177.1" }),

@@ -996,6 +996,9 @@ func NewHandler(r *router.Router, vaultCfg *vaultconfig.Store, bearerToken strin
 	if config.claudeImport != nil {
 		newClaudeSessionsAPI(config, accountTable, accountAuth, r, agentTable).register(mux)
 	}
+	mux.HandleFunc("/v1/cli-updates/install", func(w http.ResponseWriter, req *http.Request) {
+		handleCLIUpdatesInstall(w, req, config.cliUpdater)
+	})
 	mux.HandleFunc("/v1/cli-updates/check", func(w http.ResponseWriter, req *http.Request) {
 		handleCLIUpdatesCheck(w, req, config.cliUpdater)
 	})

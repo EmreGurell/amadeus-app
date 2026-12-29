@@ -47,7 +47,7 @@ func toolLessClaudeArgs(systemPrompt, model string) []string {
 	return []string{"--model", model, "--system-prompt", systemPrompt,
 		"--tools", "", "--strict-mcp-config", "--mcp-config", `{"mcpServers":{}}`,
 		"--setting-sources", "", "--settings", toolLessClaudeSettings,
-		"--disable-slash-commands", "--no-chrome", "--permission-mode", "manual", "--no-session-persistence"}
+		"--disable-slash-commands", "--no-chrome", "--permission-mode", "default", "--no-session-persistence"}
 }
 
 type toolLessMessage struct {

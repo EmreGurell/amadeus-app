@@ -299,7 +299,9 @@ func prepareChatBridgeFor(ctx context.Context, deps *HarnessDeps, req engine.Req
 		// app is built from its call); every other built-in stays off. The
 		// CLI offers ExitPlanMode to a headless session only when it has a
 		// permission prompt tool, and sends the question about the plan there.
-		mode := "manual"
+		// Newer versions call it "manual" and still take this name; older ones
+		// know only this one.
+		mode := "default"
 		var promptTool []string
 		if planMode {
 			mode = "plan"

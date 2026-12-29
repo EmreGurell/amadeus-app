@@ -21,7 +21,10 @@ use tauri::{Emitter, Manager};
 /// Reads of the credential store while nobody has signed in yet.
 const DEVICE_POLL_INTERVAL: Duration = Duration::from_millis(500);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(1);
-const READY_POLL_INTERVAL: Duration = Duration::from_millis(250);
+/// A service on this computer accepts at once. Windows tries a closed port again
+/// for two seconds before it says so, and every start asks closed ports first.
+const CONNECT_TIMEOUT: Duration = Duration::from_millis(200);
+const READY_POLL_INTERVAL: Duration = Duration::from_millis(100);
 const SHUTDOWN_WAIT: Duration = Duration::from_secs(2);
 const SHUTDOWN_POLL_INTERVAL: Duration = Duration::from_millis(50);
 
@@ -608,6 +611,7 @@ fn services_are_disabled() -> bool {
 fn readiness_client() -> Result<reqwest::Client, reqwest::Error> {
     reqwest::Client::builder()
         .timeout(REQUEST_TIMEOUT)
+        .connect_timeout(CONNECT_TIMEOUT)
         .redirect(reqwest::redirect::Policy::none())
         .build()
 }

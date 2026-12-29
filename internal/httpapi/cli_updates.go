@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 
 	"amadeus/internal/cliupdate"
@@ -11,6 +12,7 @@ import (
 type CLIUpdater interface {
 	Status() []cliupdate.Status
 	CheckNow(ctx context.Context) []cliupdate.Status
+	Install(ctx context.Context, tool string) ([]cliupdate.Status, error)
 }
 
 // WithCLIUpdater turns on GET /v1/cli-updates and POST /v1/cli-updates/check.
@@ -53,4 +55,30 @@ func handleCLIUpdatesCheck(w http.ResponseWriter, req *http.Request, updater CLI
 		return
 	}
 	writeJSON(w, http.StatusOK, cliUpdatesBody(true, updater.CheckNow(req.Context())))
+}
+
+// handleCLIUpdatesInstall runs the vendor's installer for one tool. The request
+// names the tool and never a command.
+func handleCLIUpdatesInstall(w http.ResponseWriter, req *http.Request, updater CLIUpdater) {
+	if req.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "only POST is supported")
+		return
+	}
+	if updater == nil {
+		writeError(w, http.StatusConflict, "otomatik CLI güncellemesi kapalı")
+		return
+	}
+	var body struct {
+		Tool string `json:"tool"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, req.Body, 4<<10)).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid body")
+		return
+	}
+	tools, err := updater.Install(req.Context(), body.Tool)
+	if err != nil {
+		writeError(w, http.StatusConflict, "Bu program buradan güncellenemiyor")
+		return
+	}
+	writeJSON(w, http.StatusOK, cliUpdatesBody(true, tools))
 }

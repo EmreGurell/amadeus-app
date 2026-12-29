@@ -1,8 +1,9 @@
 // Package cliupdate keeps the claude and codex command line programs up to
 // date. The model list of a brand comes from the installed CLI itself, so an
 // old CLI hides new models. Only npm global installs under a prefix the
-// current user can write are touched; anything else (a Homebrew cask, a
-// system package) is reported as unmanaged and left alone.
+// current user can write are updated by themselves; for anything else the
+// version is shown, and a copy that did not come from a package manager can be
+// renewed with the vendor's installer when the user asks for it (Install).
 package cliupdate
 
 import (
@@ -41,6 +42,7 @@ const (
 	MinReleaseAge = 24 * time.Hour
 
 	npmViewTimeout = 30 * time.Second
+	versionTimeout = 15 * time.Second
 	installTimeout = 5 * time.Minute
 	maxNpmOutput   = 16 << 20
 	maxReasonRunes = 300
@@ -76,6 +78,7 @@ type Status struct {
 	Tool             string    `json:"tool"`
 	Package          string    `json:"package"`
 	Managed          bool      `json:"managed"`
+	CanInstall       bool      `json:"can_install,omitempty"`
 	InstalledVersion string    `json:"installed_version,omitempty"`
 	LatestVersion    string    `json:"latest_version,omitempty"`
 	State            State     `json:"state"`
@@ -102,6 +105,8 @@ type Dependencies struct {
 	Writable func(dir string) error
 	// Busy reports running work; nothing is installed meanwhile.
 	Busy func() bool
+	// Install runs the vendor's own installer for the brand; nil offers none.
+	Install func(ctx context.Context, brand string) error
 	// OnUpdated is called with the brand after a successful install.
 	OnUpdated func(brand string)
 	Logf      func(format string, args ...any)
@@ -182,6 +187,45 @@ func (u *Updater) CheckNow(ctx context.Context) []Status {
 	return u.Status()
 }
 
+// ErrNotOffered: Install was asked for a tool it is not offered for.
+var ErrNotOffered = errors.New("cliupdate: this tool has no installer to run")
+
+// Install renews one tool with the vendor's installer, as its last status
+// offered, and returns the resulting state of every tool.
+func (u *Updater) Install(ctx context.Context, command string) ([]Status, error) {
+	u.run.Lock()
+	defer u.run.Unlock()
+	u.mu.RLock()
+	prev := u.statuses[command]
+	u.mu.RUnlock()
+	if !prev.CanInstall || u.deps.Install == nil {
+		return nil, ErrNotOffered
+	}
+	tool := toolByCommand(command)
+	status := prev
+	if u.deps.Busy != nil && u.deps.Busy() {
+		status.State, status.Reason = StateBusy, "süren iş var"
+	} else if err := u.deps.Install(context.WithoutCancel(ctx), tool.Brand); err != nil {
+		status.State, status.Reason = StateError, "kurulamadı: "+shortText(err.Error())
+	} else {
+		status = u.check(context.WithoutCancel(ctx), tool)
+		if status.InstalledVersion != prev.InstalledVersion {
+			status.UpdatedAt, status.UpdatedFrom = u.deps.Now().UTC(), prev.InstalledVersion
+			u.deps.Logf("cliupdate: %s %s -> %s (installer)", command, prev.InstalledVersion, status.InstalledVersion)
+		} else if status.State == StateUnmanaged {
+			status.State, status.Reason = StateUpToDate, ""
+		}
+		if u.deps.OnUpdated != nil {
+			u.deps.OnUpdated(tool.Brand)
+		}
+	}
+	status.CheckedAt = u.deps.Now().UTC()
+	u.mu.Lock()
+	u.statuses[command] = status
+	u.mu.Unlock()
+	return u.Status(), nil
+}
+
 // Run checks after InitialDelay, then every CheckInterval; a tool that found
 // the gateway busy is looked at again after BusyRetry. It returns when ctx ends.
 func (u *Updater) Run(ctx context.Context) {
@@ -201,7 +245,7 @@ func (u *Updater) Run(ctx context.Context) {
 		}
 		due = due[:0:0]
 		for _, status := range u.Status() {
-			if status.State == StateBusy {
+			if status.State == StateBusy && status.Managed {
 				due = append(due, toolByCommand(status.Tool))
 			}
 		}
@@ -264,12 +308,13 @@ func (u *Updater) check(ctx context.Context, tool Tool) Status {
 	if err != nil {
 		return fail("yol çözülemedi: ", err)
 	}
-	prefix, ok := npmPrefix(real, tool.Package)
+	prefix, modules, ok := u.npmInstall(real, tool)
 	if !ok {
 		st.State, st.Reason = StateUnmanaged, "npm genel kurulumu değil"
+		st.InstalledVersion = u.askVersion(ctx, found)
+		st.CanInstall = u.deps.Install != nil && !fromPackageManager(real)
 		return st
 	}
-	modules := filepath.Join(prefix, "lib", "node_modules")
 	pkgJSON := filepath.Join(modules, filepath.FromSlash(tool.Package), "package.json")
 	installed, verr := u.readVersion(pkgJSON)
 	if verr == nil {
@@ -277,6 +322,8 @@ func (u *Updater) check(ctx context.Context, tool Tool) Status {
 	}
 	if err := u.deps.Writable(modules); err != nil {
 		st.State, st.Reason = StateUnmanaged, "kurulum dizinine yazılamıyor"
+		// On Windows the installer's folder is searched before npm's.
+		st.CanInstall = u.deps.Install != nil && runtime.GOOS == "windows"
 		return st
 	}
 	st.Managed = true
@@ -367,6 +414,69 @@ func pickRelease(installed, latest string, times map[string]string, now time.Tim
 		}
 	}
 	return best, best != installed
+}
+
+// npmInstall tells an npm global install from any other: its prefix and the
+// folder that holds its packages.
+func (u *Updater) npmInstall(real string, tool Tool) (prefix, modules string, ok bool) {
+	if prefix, ok = npmPrefix(real, tool.Package); ok {
+		return prefix, filepath.Join(prefix, "lib", "node_modules"), true
+	}
+	if runtime.GOOS != "windows" {
+		return "", "", false
+	}
+	// There the packages lie beside the batch files npm makes for them.
+	if prefix, ok = windowsNPMPrefix(real, tool.Command); !ok {
+		return "", "", false
+	}
+	if _, err := u.deps.ReadFile(filepath.Join(prefix, tool.Command+".cmd")); err != nil {
+		return "", "", false
+	}
+	modules = filepath.Join(prefix, "node_modules")
+	if _, err := u.deps.ReadFile(filepath.Join(modules, filepath.FromSlash(tool.Package), "package.json")); err != nil {
+		return "", "", false
+	}
+	return prefix, modules, true
+}
+
+// windowsNPMPrefix finds <prefix> in <prefix>\node_modules\... or, for a
+// package that is a script and has no program of its own, in the batch file
+// <prefix>\<command>.cmd.
+func windowsNPMPrefix(realPath, command string) (string, bool) {
+	lower := strings.ToLower(realPath)
+	idx := strings.Index(lower, `\node_modules\`)
+	if batch := `\` + command + ".cmd"; idx < 0 && strings.HasSuffix(lower, batch) {
+		idx = len(lower) - len(batch)
+	}
+	if idx <= 0 || len(lower) != len(realPath) {
+		return "", false
+	}
+	return realPath[:idx], true
+}
+
+// fromPackageManager: a second copy from the vendor would only get in the way
+// of the one Homebrew or an app keeps up to date.
+func fromPackageManager(real string) bool {
+	path := strings.ToLower(filepath.ToSlash(real))
+	for _, mark := range []string{"/cellar/", "/caskroom/", "/homebrew/", ".app/", "/nix/store/"} {
+		if strings.Contains(path, mark) {
+			return true
+		}
+	}
+	return false
+}
+
+var saidVersionRe = regexp.MustCompile(`\b\d+\.\d+\.\d+\b`)
+
+// askVersion is what the program says of itself, or "".
+func (u *Updater) askVersion(ctx context.Context, path string) string {
+	ctx, cancel := context.WithTimeout(ctx, versionTimeout)
+	defer cancel()
+	out, err := u.deps.Exec(ctx, path, []string{"--version"}, u.npmEnv())
+	if err != nil {
+		return ""
+	}
+	return saidVersionRe.FindString(string(out))
 }
 
 // npmPrefix finds <prefix> in <prefix>/lib/node_modules/<package>/...
@@ -514,6 +624,7 @@ func defaultExec(ctx context.Context, path string, args []string, env []string) 
 	stdout := &capWriter{max: maxNpmOutput}
 	stderr := &capWriter{max: 64 << 10}
 	cmd.Stdout, cmd.Stderr = stdout, stderr
+	cmd.WaitDelay = 5 * time.Second
 	if err := cmd.Run(); err != nil {
 		if tail := strings.TrimSpace(stderr.buf.String()); tail != "" {
 			return stdout.buf.Bytes(), fmt.Errorf("%w: %s", err, tail)

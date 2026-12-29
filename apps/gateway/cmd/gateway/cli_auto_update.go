@@ -2,8 +2,10 @@ package main
 
 import (
 	"log"
+	"slices"
 	"strings"
 
+	"amadeus/internal/accountauth"
 	"amadeus/internal/cliupdate"
 	"amadeus/internal/httpapi"
 	"amadeus/internal/modelcatalog"
@@ -30,10 +32,17 @@ func newCLIUpdater(enabled bool, turns *turnregistry.Registry, catalog *modelcat
 		return nil
 	}
 	return cliupdate.New(cliupdate.Dependencies{
-		Busy:      func() bool { return len(turns.List()) > 0 },
+		Busy:      func() bool { return anyTurnRuns(turns.List()) },
+		Install:   accountauth.Install,
 		OnUpdated: catalog.InvalidateBrand,
 		Logf:      log.Printf,
 	})
+}
+
+// anyTurnRuns: the registry keeps a finished turn for a day, and that must not
+// hold an update back.
+func anyTurnRuns(turns []turnregistry.Info) bool {
+	return slices.ContainsFunc(turns, func(turn turnregistry.Info) bool { return turn.State == "running" })
 }
 
 // cliUpdaterAPI hands the updater to the HTTP API. A nil *Updater must not

@@ -30,6 +30,10 @@ interface DesktopAuth {
 const AuthContext = createContext<DesktopAuth | null>(null);
 export function useDesktopAuth() { return useContext(AuthContext); }
 
+// The services start together with the app; no answer yet is not an error until then.
+export const START_LIMIT_MS = 45_000;
+const START_RETRY_MS = 500;
+
 export const CREDENTIALS_ERROR = t("Kullanıcı adı ya da parola hatalı.");
 
 function credentialsError(error: unknown, setup: boolean): string {
@@ -54,6 +58,7 @@ export function AuthBoundary({ children }: { children: ReactNode }) {
   const submitting = useRef<number | null>(null);
   const screen = useRef<Screen>("checking");
   screen.current = state.screen;
+  const starting = useRef<{ until: number; timer?: ReturnType<typeof setTimeout> }>({ until: 0 });
   const localRef = useRef(false);
   localRef.current = state.local;
 
@@ -103,10 +108,12 @@ export function AuthBoundary({ children }: { children: ReactNode }) {
 
   const check = useCallback(async () => {
     const request = ++generation.current;
+    clearTimeout(starting.current.timer); starting.current.timer = undefined;
     setState((current) => ({ ...current, screen: "checking", user: null, message: null, busy: true }));
     try {
       const status = await invoke<AuthStatus>("auth_status");
       if (!live.current || request !== generation.current) return;
+      starting.current.until = 0;
       setState((current) => ({ ...current,
         screen: status.setup_required ? "setup" : status.user ? "ready" : "login",
         user: status.setup_required ? null : status.user,
@@ -114,7 +121,12 @@ export function AuthBoundary({ children }: { children: ReactNode }) {
         local: status.local === true,
       }));
     } catch {
-      if (live.current && request === generation.current) setState((current) => ({ ...current,
+      if (!live.current || request !== generation.current) return;
+      if (Date.now() < starting.current.until) {
+        starting.current.timer = setTimeout(() => { if (live.current && request === generation.current) void check(); }, START_RETRY_MS);
+        return;
+      }
+      setState((current) => ({ ...current,
         screen: "error", user: null, message: t("Hesap durumu kontrol edilemedi. Bağlantıyı kontrol edip yeniden dene."), busy: false,
       }));
     }
@@ -122,6 +134,8 @@ export function AuthBoundary({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     live.current = true;
+    // Only at the start of the app: "try again" is told at once.
+    if (attempt === 0) starting.current.until = Date.now() + START_LIMIT_MS;
     let active = true;
     const stops: UnlistenFn[] = [];
     const addListener = async (event: string, handler: () => void) => {
@@ -141,7 +155,7 @@ export function AuthBoundary({ children }: { children: ReactNode }) {
           }));
         });
         await addListener("backend-ready", () => {
-          if (screen.current === "error") void check();
+          if (screen.current === "error" || starting.current.timer !== undefined) void check();
         });
         if (active) await check();
       } catch {
@@ -154,6 +168,7 @@ export function AuthBoundary({ children }: { children: ReactNode }) {
     return () => {
       active = false;
       live.current = false;
+      clearTimeout(starting.current.timer);
       ++generation.current;
       stops.forEach((stop) => stop());
     };
