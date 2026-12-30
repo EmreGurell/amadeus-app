@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"amadeus/internal/harness/tools"
 )
 
 var (
@@ -44,7 +46,8 @@ func validateWorkdir(workDir string, allowedRoots []string) (string, error) {
 			continue
 		}
 		rel, err := filepath.Rel(rootResolved, resolved)
-		if err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(os.PathSeparator)) {
+		if err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(os.PathSeparator)) &&
+			!tools.ClosedInWideRoot(allowedRoots, rootResolved, resolved) {
 			return resolved, nil
 		}
 	}

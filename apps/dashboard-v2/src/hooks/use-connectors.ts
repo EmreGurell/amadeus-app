@@ -8,7 +8,7 @@ import { t, tServer } from "@amadeus/chat-core/i18n";
 const GMAIL_POLL_INTERVAL_MS = 2_000;
 const GMAIL_POLL_TIMEOUT_MS = 2 * 60 * 1_000;
 
-export type ConnectionCheck = "checking" | "connected" | "error";
+export type ConnectionCheck = "checking" | "connected" | "denied" | "error";
 
 export interface GmailStatus {
   client_ready: boolean;
@@ -95,10 +95,11 @@ export function useConnectors(env = "local", { check = true }: { check?: boolean
 
     const checks = await Promise.all(mcpSkills.map(async (skill) => {
       try {
-        const result = await apiJson<{ connected: boolean }>("gateway", "POST", "/v1/skills/test-connection", {
+        const result = await apiJson<{ connected: boolean; reason?: string }>("gateway", "POST", "/v1/skills/test-connection", {
           connection: skill.connection as SkillConnection,
+          skill_id: skill.id,
         }, ...targetTail(env));
-        return { id: skill.id, state: result.connected ? "connected" as const : "error" as const, succeeded: true };
+        return { id: skill.id, state: result.connected ? "connected" as const : result.reason === "denied" ? "denied" as const : "error" as const, succeeded: true };
       } catch {
         return { id: skill.id, state: "error" as const, succeeded: false };
       }

@@ -160,7 +160,7 @@ func (w *Workdir) checkAllowedRoot(real string) error {
 	within := false
 	for _, candidate := range allowed {
 		resolved, err := resolveConfiguredRoot(candidate)
-		if err == nil && !pathsEqual(real, resolved) && pathWithinRoot(resolved, real) {
+		if err == nil && !pathsEqual(real, resolved) && pathWithinRoot(resolved, real) && !ClosedInWideRoot(allowed, resolved, real) {
 			within = true
 		}
 		if err == nil && pathsEqual(real, resolved) {

@@ -252,6 +252,54 @@ func TestLinksAndSearch(t *testing.T) {
 	}
 }
 
+// Runs on Windows too (ci.yml), where every folder was once refused as
+// Amadeus's own.
+func TestAFolderBesideTheClosedOnesIsTaken(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	own := filepath.Join(home, "AppData", "Amadeus", "harness")
+	for _, d := range []string{own, filepath.Join(home, "Documents", "Notlar"), filepath.Join(home, "Obsidian"), filepath.Join(home, ".gizli")} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	history := filepath.Join(t.TempDir(), "h")
+	for _, good := range []string{filepath.Join(home, "Documents", "Notlar"), filepath.Join(home, "Obsidian")} {
+		saved, err := SaveLocation(history, good, []string{own})
+		if err != nil {
+			t.Fatalf("%s: %v", good, err)
+		}
+		if got, err := LoadLocation(history); got != saved || err != nil {
+			t.Fatal(got, err)
+		}
+	}
+	for _, bad := range []string{home, filepath.Dir(home), filepath.Join(home, "Documents"), filepath.Join(home, ".gizli"), filepath.Join(home, "AppData"), own} {
+		if got, err := SaveLocation(history, bad, []string{own}); err == nil {
+			t.Errorf("%s was taken as %s", bad, got)
+		}
+	}
+}
+
+func TestWindowsPathsAreUnderstood(t *testing.T) {
+	for _, c := range []struct {
+		rel, want string
+		in        bool
+	}{{`Documents\Notlar`, "Documents/Notlar", true}, {`..\other`, "../other", false}, {"..", "..", false}, {".", ".", true}, {"..notes", "..notes", true}} {
+		if got, in := inside(c.rel, '\\'); got != c.want || in != c.in {
+			t.Errorf("%s: %s %v", c.rel, got, in)
+		}
+	}
+	for _, c := range []struct {
+		drive, real string
+		want        bool
+	}{{"D:", `D:\Notes`, true}, {"D:", `D:\`, false}, {"c:", `c:\Notes`, false}, {`\\srv\x`, `\\srv\x\n`, false}, {"", "/etc", false}} {
+		if got := otherDrive("C:", c.drive, c.real); got != c.want {
+			t.Errorf("%s: %v", c.real, got)
+		}
+	}
+}
+
 func TestTheFolderIsChosen(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)

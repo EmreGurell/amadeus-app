@@ -110,7 +110,7 @@ func WriteAgentMCPConfig(skill Skill, baseDir, agentID string, scopes []string) 
 	materialized := WithVaultAllowedDirs(skill, scopes)
 	config := map[string]any{
 		"mcpServers": map[string]any{
-			skill.ID: RuntimeConnection(materialized.Connection),
+			skill.ID: ClaudeConnection(materialized.Connection),
 		},
 	}
 	data, err := json.MarshalIndent(config, "", "  ")
@@ -443,7 +443,7 @@ func writeClaudePlugin(dir string, skill Skill, skillName string, document []byt
 // package's Table or the dashboard's secrets store directly.
 func materializeMCP(skill Skill, dir string) error {
 	payload := map[string]any{
-		"mcpServers": map[string]any{skill.ID: RuntimeConnection(skill.Connection)},
+		"mcpServers": map[string]any{skill.ID: ClaudeConnection(skill.Connection)},
 	}
 	data, err := json.MarshalIndent(payload, "", "  ")
 	if err != nil {

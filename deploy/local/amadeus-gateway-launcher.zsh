@@ -159,7 +159,7 @@ exec "$GATEWAY_BIN" \
   -chat-journal \
   -attachments-dir "$PROJECT_DIR/attachments" \
   -secrets-dir "$PROJECT_DIR/.secrets" \
-  -allowed-workdir-roots "$HOME/Documents" \
+  -allowed-workdir-roots "$HOME/Documents,$HOME" \
   -allowed-origins none \
   -mcp-mediation-canary-agents '*' \
   >>"$LOG_DIR/stdout.log" 2>>"$LOG_DIR/stderr.log"

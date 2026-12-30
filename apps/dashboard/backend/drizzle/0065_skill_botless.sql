@@ -1,0 +1,1 @@
+ALTER TABLE `skills` ADD `botless` integer DEFAULT false NOT NULL;

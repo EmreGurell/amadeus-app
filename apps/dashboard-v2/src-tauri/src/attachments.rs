@@ -390,7 +390,8 @@ fn valid_target(target: &str) -> bool {
     crate::connection_store::valid_server_id(target)
 }
 
-const TAURI_PACKAGE_ORIGIN: &str = "tauri://localhost";
+// Where the app's own pages come from. WebView2 has no schemes of an app's own, so Tauri serves them as a website there.
+const TAURI_PACKAGE_ORIGIN: &str = if cfg!(windows) { "http://tauri.localhost" } else { "tauri://localhost" };
 
 fn dev_server_origin() -> Option<String> {
     let config = serde_json::from_str::<serde_json::Value>(include_str!("../tauri.conf.json")).ok()?;
@@ -494,12 +495,16 @@ mod tests {
             let parsed: tauri::http::Uri = uri.parse().unwrap();
             assert_eq!(attachment_from_uri(&parsed).map(|(id, _)| id), if uri.ends_with(valid) && uri.contains("//localhost/") { Some(valid) } else { None });
         }
+        // As the page on Windows writes it.
+        let windows: tauri::http::Uri = format!("http://amadeus-attachment.localhost/{valid}?target=srv1").parse().unwrap();
+        assert_eq!(attachment_from_uri(&windows), Some((valid, Some("srv1"))));
         assert!(!valid_attachment_id("../../etc/passwd"));
     }
 
     #[test]
     fn attachment_protocol_reflects_only_known_app_origins() {
-        for origin in ["tauri://localhost", "http://localhost:1420"] {
+        let package = if cfg!(windows) { "http://tauri.localhost" } else { "tauri://localhost" };
+        for origin in [package, "http://localhost:1420"] {
             let request = tauri::http::Request::builder()
                 .header("Origin", origin)
                 .body(Vec::<u8>::new())

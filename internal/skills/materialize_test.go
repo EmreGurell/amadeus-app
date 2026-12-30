@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -226,6 +227,40 @@ func TestMaterializeMCP(t *testing.T) {
 	}
 	if _, ok := servers["s4"]; !ok {
 		t.Fatalf("mcpServers missing entry for skill id, got %+v", servers)
+	}
+}
+
+// Claude Code drops an address-based server it cannot read without a word:
+// "transport" and "bearer_token_env" mean nothing to it.
+func TestMaterializeMCPWritesAnHTTPServerInClaudesWords(t *testing.T) {
+	base := t.TempDir()
+	read := func(conn map[string]any) any {
+		t.Helper()
+		dir, err := Materialize(context.Background(), Skill{ID: "s5", Type: "mcp", Connection: conn}, base)
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := os.ReadFile(filepath.Join(dir, "mcp-config.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var decoded struct {
+			Servers map[string]any `json:"mcpServers"`
+		}
+		if err := json.Unmarshal(data, &decoded); err != nil {
+			t.Fatal(err)
+		}
+		return decoded.Servers["s5"]
+	}
+	conn := map[string]any{"transport": "http", "url": "https://mcp.example/mcp", "bearer_token_env": "key", "oauth": "signed_in"}
+	want := map[string]any{"type": "http", "url": "https://mcp.example/mcp", "headers": map[string]any{"Authorization": "Bearer key"}}
+	if got := read(conn); !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+	delete(conn, "bearer_token_env")
+	delete(want, "headers")
+	if got := read(conn); !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
 	}
 }
 

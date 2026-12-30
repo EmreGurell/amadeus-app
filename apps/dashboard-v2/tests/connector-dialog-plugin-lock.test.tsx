@@ -59,6 +59,18 @@ describe("connector dialog on a plugin connection", () => {
     expect(inputs.find((el) => el.value === "npx")?.readOnly).toBe(false);
   });
 
+  it("sends the choice for chats with no bot only when it changed", async () => {
+    const submit = () => act(async () => { document.body.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+    const box = () => document.body.querySelector<HTMLInputElement>("[data-botless]")!;
+    await open({ ...SKILL, botless: true });
+    expect(box().checked).toBe(true);
+    await submit();
+    expect(mocks.apiJson.mock.calls.at(-1)![3]).not.toHaveProperty("botless");
+    await act(async () => box().click());
+    await submit();
+    expect(mocks.apiJson.mock.calls.at(-1)![3]).toMatchObject({ botless: false });
+  });
+
   it("shows the server's refusal when a save is turned down", async () => {
     mocks.apiJson.mockRejectedValue(new Error("Eklentiden gelen bağlantının komutu değiştirilemez; kaldırıp yeniden ekle."));
     await open(SKILL);

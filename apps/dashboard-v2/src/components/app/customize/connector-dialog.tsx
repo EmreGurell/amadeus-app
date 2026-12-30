@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { CircleX, Eye, EyeOff, LoaderCircle, Plug, Plus, Terminal, Trash2, X } from "@/components/icons";
 import {
   Dialog,
@@ -9,6 +9,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { CustomizeField as Field } from "@/components/app/customize/agent-dialog-ui";
+import { useConnectionSignIn } from "@/hooks/use-connection-sign-in";
 import { apiJson, ApiError, type DashboardSkill, type SkillConnection } from "@/lib/api";
 import { t } from "@amadeus/chat-core/i18n";
 
@@ -33,6 +34,7 @@ interface ConnectorForm {
   bearerToken: string;
   savedBearerToken?: string;
   bearerChanged: boolean;
+  botless: boolean;
 }
 
 type TestStatus = { kind: "idle" } | { kind: "testing" } | { kind: "connected" } | { kind: "error"; message: string };
@@ -40,7 +42,7 @@ type TestStatus = { kind: "idle" } | { kind: "testing" } | { kind: "connected" }
 const SECRET_PREFIX = "$SECRET:";
 const EMPTY_FORM: ConnectorForm = {
   name: "", description: "", transport: "stdio", command: "", args: "", env: [], url: "",
-  bearerToken: "", bearerChanged: false,
+  bearerToken: "", bearerChanged: false, botless: false,
 };
 
 function connectorFormFrom(skill: DashboardSkill): ConnectorForm {
@@ -61,6 +63,7 @@ function connectorFormFrom(skill: DashboardSkill): ConnectorForm {
     bearerToken: maskedBearer ? "" : bearerToken ?? "",
     savedBearerToken: maskedBearer,
     bearerChanged: false,
+    botless: skill.botless ?? false,
   };
 }
 
@@ -147,7 +150,8 @@ function EnvironmentFields({ rows, onChange, onAdd, onRemove, locked }: {
   );
 }
 
-function ConnectionFields({ form, onProfileChange, onConnectionChange, locked }: {
+function ConnectionFields({ form, onProfileChange, onConnectionChange, locked, signIn }: {
+  signIn: ReactNode;
   form: ConnectorForm;
   locked?: boolean;
   onProfileChange: (next: ConnectorForm) => void;
@@ -165,7 +169,11 @@ function ConnectionFields({ form, onProfileChange, onConnectionChange, locked }:
         </div>
       </Field>
       {locked && <p className="rounded-lg border border-[var(--customize-border)] bg-[var(--customize-input)] px-3 py-2.5 text-[12px] leading-4 text-[var(--customize-hint)]">{t("Bu bağlantı bir eklentiden geldi: komut, argümanlar ve adres değiştirilemez. Gizli değerler değiştirilebilir. Başka bir komut için kaldırıp yeniden ekle.")}</p>}
-      {form.transport === "stdio" ? <StdioFields form={form} locked={locked} onChange={onConnectionChange} /> : <HttpFields form={form} locked={locked} onChange={onConnectionChange} />}
+      {form.transport === "stdio" ? <StdioFields form={form} locked={locked} onChange={onConnectionChange} /> : <><HttpFields form={form} locked={locked} onChange={onConnectionChange} />{signIn}</>}
+      <label className="flex items-start gap-2.5 text-[13px] text-foreground">
+        <input checked={form.botless} className="mt-0.5 size-4 accent-[var(--customize-accent)]" data-botless="" onChange={() => onProfileChange({ ...form, botless: !form.botless })} type="checkbox" />
+        <span>{t("Botsuz sohbetlerde de kullan")}<span className="mt-0.5 block text-[12px] leading-4 text-[var(--customize-hint)]">{t("Bot seçmeden açtığın sohbetler de bu bağlantıyı kullanabilir.")}</span></span>
+      </label>
     </div>
   );
 }
@@ -212,15 +220,19 @@ export function ConnectorDialog({ open, skill, onOpenChange, onSaved }: {
   const [testStatus, setTestStatus] = useState<TestStatus>({ kind: "idle" });
   const [connectionDirty, setConnectionDirty] = useState(false);
   const testRequestId = useRef(0);
+  const formElement = useRef<HTMLFormElement>(null);
+  const browser = useConnectionSignIn();
+  const { waiting, saving, cancel } = browser;
 
   useEffect(() => {
     testRequestId.current += 1;
+    cancel();
     if (!open) return;
     setForm(skill ? connectorFormFrom(skill) : EMPTY_FORM);
     setFormError(null);
     setTestStatus({ kind: "idle" });
     setConnectionDirty(false);
-  }, [open, skill]);
+  }, [open, skill, cancel]);
 
   const updateProfile = (next: ConnectorForm) => { setForm(next); setTestStatus({ kind: "idle" }); };
   const updateConnection = (next: ConnectorForm) => {
@@ -229,7 +241,27 @@ export function ConnectorDialog({ open, skill, onOpenChange, onSaved }: {
     setTestStatus({ kind: "idle" });
     setConnectionDirty(true);
   };
-  const close = (nextOpen: boolean) => { if (!busy) onOpenChange(nextOpen); };
+  const close = (nextOpen: boolean) => { if (!busy && !saving) onOpenChange(nextOpen); };
+
+  // The saved address is the one that is signed in to; another one has to be saved first.
+  const addressChanged = Boolean(skill) && form.url !== (skill?.connection?.url ?? "");
+  async function signIn() {
+    if (!formElement.current?.reportValidity()) return;
+    const saved = await browser.start(form.url, skill ? { skill_id: skill.id } : { name: form.name, description: form.description, ...(form.botless ? { botless: true } : {}) }, form.name);
+    if (!saved) return;
+    // Signing in to a saved connection changes nothing else; this choice goes with it.
+    if (skill && form.botless !== (skill.botless ?? false)) {
+      try {
+        await apiJson<DashboardSkill>("backend", "PUT", `/skills/${encodeURIComponent(saved.id)}`, { botless: form.botless });
+      } catch (cause) {
+        await onSaved();
+        setFormError(errorMessage(cause));
+        return;
+      }
+    }
+    await onSaved();
+    onOpenChange(false);
+  }
 
   async function testConnection() {
     const environmentError = validateEnvironment(form.env);
@@ -237,9 +269,9 @@ export function ConnectorDialog({ open, skill, onOpenChange, onSaved }: {
     const requestId = ++testRequestId.current;
     setTestStatus({ kind: "testing" });
     try {
-      const result = await apiJson<{ connected: boolean }>("gateway", "POST", "/v1/skills/test-connection", { connection: connectionFrom(form, skill?.connection) });
+      const result = await apiJson<{ connected: boolean; reason?: string }>("gateway", "POST", "/v1/skills/test-connection", { connection: connectionFrom(form, skill?.connection), ...(skill ? { skill_id: skill.id } : {}) });
       if (requestId !== testRequestId.current) return;
-      setTestStatus(result.connected ? { kind: "connected" } : { kind: "error", message: t("Bağlantı kurulamadı.") });
+      setTestStatus(result.connected ? { kind: "connected" } : { kind: "error", message: result.reason === "denied" ? t("Sunucu giriş ya da geçerli bir anahtar istiyor.") : t("Bağlantı kurulamadı.") });
     } catch (cause) {
       if (requestId !== testRequestId.current) return;
       setTestStatus({ kind: "error", message: errorMessage(cause) });
@@ -256,6 +288,7 @@ export function ConnectorDialog({ open, skill, onOpenChange, onSaved }: {
       name: form.name,
       description: form.description,
       type: "mcp" as const,
+      ...(form.botless !== (skill?.botless ?? false) ? { botless: form.botless } : {}),
       ...(!skill ? { tags: [] } : {}),
       ...(!skill || connectionDirty ? { connection: connectionFrom(form, skill?.connection) } : {}),
       ...(!skill ? { source: "authored" as const } : {}),
@@ -282,22 +315,23 @@ export function ConnectorDialog({ open, skill, onOpenChange, onSaved }: {
             <div><h2 className="text-[16px] font-semibold leading-5">{skill ? t("{skillName} · Düzenle", { skillName: skill.name }) : t("Yeni bağlantı")}</h2><p className="mt-1 text-[13px] leading-4 text-muted-foreground">{t("Botların kullanacağı bir MCP sunucusu bağla.")}</p></div>
             <button aria-label={t("Dialog'u kapat")} className="flex size-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-white/5 hover:text-foreground" onClick={() => close(false)} type="button"><X aria-hidden="true" size={16} /></button>
           </header>
-          <form className="flex min-h-0 flex-1 flex-col" onSubmit={save}>
+          <form className="flex min-h-0 flex-1 flex-col" onSubmit={save} ref={formElement}>
             <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
               <div className="grid gap-4">
                 {skill?.source === "github" && <ConnectorSource skill={skill} />}
-                <ConnectionFields form={form} locked={Boolean(skill?.plugin_id)} onConnectionChange={updateConnection} onProfileChange={updateProfile} />
+                <ConnectionFields form={form} locked={Boolean(skill?.plugin_id)} onConnectionChange={updateConnection} onProfileChange={updateProfile}
+                  signIn={<SignInRow addressChanged={addressChanged} disabled={busy || waiting || addressChanged || !form.url.trim()} error={browser.error} onStart={() => void signIn()} state={skill?.connection?.oauth} waiting={waiting} />} />
               </div>
             </div>
             {formError && <p className="shrink-0 px-6 pb-2 text-[12px] text-warning" role="alert">{formError}</p>}
             <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-[var(--customize-divider)] px-6 py-4">
               <div className="flex min-w-0 items-center gap-3">
-                <button className="inline-flex h-8 shrink-0 items-center gap-2 rounded-lg border border-[var(--customize-border)] px-4 text-[13px] font-semibold text-foreground hover:bg-white/5 disabled:opacity-50" disabled={busy || testStatus.kind === "testing" || (form.transport === "stdio" ? !form.command.trim() : !form.url.trim())} onClick={() => void testConnection()} type="button">{testStatus.kind === "testing" ? <LoaderCircle className="animate-spin" size={14} /> : <Plug aria-hidden="true" size={14} />}{t("Bağlantıyı dene")}</button>
+                <button className="inline-flex h-8 shrink-0 items-center gap-2 rounded-lg border border-[var(--customize-border)] px-4 text-[13px] font-semibold text-foreground hover:bg-white/5 disabled:opacity-50" disabled={busy || waiting || testStatus.kind === "testing" || (form.transport === "stdio" ? !form.command.trim() : !form.url.trim())} onClick={() => void testConnection()} type="button">{testStatus.kind === "testing" ? <LoaderCircle className="animate-spin" size={14} /> : <Plug aria-hidden="true" size={14} />}{t("Bağlantıyı dene")}</button>
                 <TestResult status={testStatus} />
               </div>
               <div className="flex gap-2">
-                <button className="h-8 min-w-20 rounded-lg border border-[var(--customize-border)] px-4 text-[13px] font-semibold text-foreground hover:bg-white/5 disabled:opacity-50" disabled={busy} onClick={() => close(false)} type="button">{t("Vazgeç")}</button>
-                <button className="inline-flex h-8 min-w-20 items-center justify-center gap-1.5 rounded-lg bg-[var(--customize-primary)] px-4 text-[13px] font-semibold text-[var(--customize-primary-ink)] disabled:opacity-50" disabled={busy} type="submit">{busy && <LoaderCircle className="animate-spin" size={13} />}{t("Kaydet")}</button>
+                <button className="h-8 min-w-20 rounded-lg border border-[var(--customize-border)] px-4 text-[13px] font-semibold text-foreground hover:bg-white/5 disabled:opacity-50" disabled={busy || saving} onClick={() => close(false)} type="button">{t("Vazgeç")}</button>
+                <button className="inline-flex h-8 min-w-20 items-center justify-center gap-1.5 rounded-lg bg-[var(--customize-primary)] px-4 text-[13px] font-semibold text-[var(--customize-primary-ink)] disabled:opacity-50" disabled={busy || waiting} type="submit">{busy && <LoaderCircle className="animate-spin" size={13} />}{t("Kaydet")}</button>
               </div>
             </footer>
           </form>
@@ -305,6 +339,27 @@ export function ConnectorDialog({ open, skill, onOpenChange, onSaved }: {
       </Dialog>
     </>
   );
+}
+
+function SignInRow({ state, waiting, error, disabled, addressChanged, onStart }: {
+  state?: SkillConnection["oauth"];
+  waiting: boolean;
+  error: string | null;
+  disabled: boolean;
+  addressChanged: boolean;
+  onStart: () => void;
+}) {
+  const text = waiting ? t("Tarayıcıda açılan sayfada girişi tamamla, sonra buraya dön.")
+    : addressChanged ? t("Adres değişti; giriş yapmak için önce kaydet.")
+      : state === "expired" ? t("Girişin süresi doldu")
+        : state ? t("Tarayıcıdan giriş yapıldı.") : t("Sunucu hesabınla giriş istiyorsa anahtar yerine tarayıcıda giriş yap.");
+  return <div className="grid gap-2 rounded-lg border border-[var(--customize-border)] bg-[var(--customize-input)] px-3 py-2.5" data-sign-in-row="">
+    <div className="flex items-center justify-between gap-3">
+      <p className={`text-[12px] leading-4 ${state === "expired" && !waiting ? "text-warning" : "text-[var(--customize-hint)]"}`} role="status">{text}</p>
+      <button className="inline-flex h-8 shrink-0 items-center gap-2 rounded-lg border border-[var(--customize-border)] px-3 text-[13px] font-semibold text-foreground hover:bg-white/5 disabled:opacity-50" disabled={disabled} onClick={onStart} type="button">{waiting && <LoaderCircle aria-hidden="true" className="animate-spin" size={14} />}{waiting ? t("Bekleniyor…") : state ? t("Yeniden giriş yap") : t("Tarayıcıda giriş yap")}</button>
+    </div>
+    {error && <p className="text-[12px] leading-4 text-warning" role="alert">{error}</p>}
+  </div>;
 }
 
 function ConnectorSource({ skill }: { skill: DashboardSkill }) {

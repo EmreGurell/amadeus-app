@@ -11,6 +11,7 @@ import {
   normalizeAttachmentUploadError,
   shouldRetryAttachmentUpload,
 } from "@/lib/attachment-upload.mjs";
+import { isWindows } from "@/lib/platform";
 import { t } from "@amadeus/chat-core/i18n";
 
 interface ApiResponse { status: number; body: string }
@@ -127,8 +128,9 @@ export async function downloadAttachment(id: string, name: string, target?: stri
 }
 
 // The app's own address of an attachment: its Rust side reads the file from the gateway with the app's credentials.
+// WebView2 knows no addresses of an app's own; Tauri answers http://<scheme>.localhost there instead.
 export function attachmentPreviewUrl(id: string, target?: string): string | null {
   if (!/^[A-Za-z0-9_-]{32}$/.test(id)) return null;
   const query = target && target !== "local" ? `?target=${encodeURIComponent(target)}` : "";
-  return `amadeus-attachment://localhost/${id}${query}`;
+  return `${isWindows() ? "http://amadeus-attachment.localhost" : "amadeus-attachment://localhost"}/${id}${query}`;
 }

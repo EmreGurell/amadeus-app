@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"amadeus/internal/harness/sandbox"
 )
 
 // gitRepo makes <root>/<rel> a git repository with one commit.
@@ -131,6 +133,70 @@ func TestSandboxGitFilePointerOfALinkedWorktreeCannotBeChanged(t *testing.T) {
 		t.Fatalf(".git file of the worktree changed: %q -> %q", before, after)
 	}
 	other.mustRun(t, "echo x > b && git add b && git -c user.name=t -c user.email=t@example.invalid commit -q -m second")
+}
+
+// A worktree whose repository lies outside the write roots (home is only where
+// sessions may be opened) still commits; the rest of home stays closed.
+func TestSandboxLinkedWorktreeCommitsIntoARepositoryUnderTheWiderRoot(t *testing.T) {
+	e := newSbxEnv(t, "home/Projects/main")
+	gitRepo(t, e.root, ".")
+	docs := filepath.Join(e.home, "Documents")
+	linked := filepath.Join(docs, "linked")
+	if err := os.MkdirAll(docs, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gitSetup(t, e.root, "worktree", "add", "-q", linked)
+	wd, err := NewWorkdir(linked)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wd.ConfigurePathAccess([]string{docs, e.home})
+	other := &sbxEnv{base: e.base, root: linked, home: e.home, tmp: e.tmp, wd: wd, bash: NewBash(wd)}
+	other.mustRun(t, "echo x > b && git add b && git -c user.name=t -c user.email=t@example.invalid commit -q -m second")
+	other.run(t, "echo evil > "+filepath.Join(e.root, ".git", "hooks", "pre-commit"))
+	other.run(t, "echo evil > "+filepath.Join(e.root, "a"))
+	other.run(t, "echo evil > "+filepath.Join(e.home, "stray"))
+	if exists(filepath.Join(e.root, ".git", "hooks", "pre-commit")) || fileHas(t, filepath.Join(e.root, "a"), "evil") || exists(filepath.Join(e.home, "stray")) {
+		t.Fatal("a command wrote outside the worktree and its git directory")
+	}
+
+	// A repository in a closed place of the wider root stays closed.
+	hidden := newSbxEnv(t, "home/.keys/main")
+	gitRepo(t, hidden.root, ".")
+	hiddenDocs := filepath.Join(hidden.home, "Documents")
+	if err := os.MkdirAll(hiddenDocs, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gitSetup(t, hidden.root, "worktree", "add", "-q", filepath.Join(hiddenDocs, "linked"))
+	hw, err := NewWorkdir(filepath.Join(hiddenDocs, "linked"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	hw.ConfigurePathAccess([]string{hiddenDocs, hidden.home})
+	for _, r := range hw.sandboxPolicy(sandbox.KeychainDeny).WriteRoots {
+		if strings.Contains(r, ".keys") {
+			t.Errorf("a hidden repository became a write root: %s", r)
+		}
+	}
+
+	// A .git file the repository does not know opens nothing.
+	fake := filepath.Join(docs, "fake")
+	if err := os.MkdirAll(fake, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	pointer, err := os.ReadFile(filepath.Join(linked, ".git"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(fake, ".git"), pointer, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := linkedCommonDir(linked); got != filepath.Join(e.root, ".git") {
+		t.Errorf("the worktree's repository: %q", got)
+	}
+	if got := linkedCommonDir(fake); got != "" {
+		t.Errorf("a copied .git file opened %s", got)
+	}
 }
 
 func TestSandboxGitModulesAndWorktreesAdminFilesAreClosed(t *testing.T) {

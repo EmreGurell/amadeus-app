@@ -89,7 +89,8 @@ describe("selected model label catalog", () => {
     act(() => root?.render(<LabelHarness />));
 
     expect(mocks.apiJson).toHaveBeenCalledTimes(1);
-    expect(container.textContent).toContain("gpt-6.1-sol");
+    expect(container.querySelector("button")?.textContent).toContain("GPT-6.1 Sol"); // read from the id until the list names it
+    expect(container.textContent).not.toContain("gpt-6.1-sol");
     expect(container.textContent).not.toContain("Modeller");
 
     act(() => root?.render(<LabelHarness />));

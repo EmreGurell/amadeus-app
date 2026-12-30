@@ -86,3 +86,22 @@ func TestValidateWorkdirHidesExistenceWhenRestricted(t *testing.T) {
 		t.Fatalf("unrestricted missing workdir error = %v, want not-directory error", err)
 	}
 }
+
+// With "~/Documents,~" the wider root opens ordinary folders only, whatever the
+// client's own folder picker checked.
+func TestValidateWorkdirWideRootKeepsHiddenAndSystemFoldersClosed(t *testing.T) {
+	home := t.TempDir()
+	docs := makeDir(t, filepath.Join(home, "Documents"))
+	roots := []string{docs, home}
+	for rel, open := range map[string]bool{"": false, ".codex": false, "Library/Mail": false, "Projects/a": true, "Documents": true, "Documents/.x": true} {
+		if _, err := validateWorkdir(makeDir(t, filepath.Join(home, rel)), roots); (err == nil) != open {
+			t.Errorf("%q: %v, want open %v", rel, err, open)
+		}
+	}
+	if err := os.Symlink(filepath.Join(home, ".codex"), filepath.Join(docs, "link")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := validateWorkdir(filepath.Join(docs, "link"), roots); err == nil {
+		t.Error("a link in Documents opened a hidden folder")
+	}
+}

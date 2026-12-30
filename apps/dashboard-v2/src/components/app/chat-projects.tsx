@@ -506,19 +506,18 @@ export function formatRepoPath(repoPath: string, homeDir: string): string {
   return normalizedPath === normalizedHome ? "~" : `~/${normalizedPath.slice(normalizedHome.length + 1)}`;
 }
 
-function documentsDirectory(homeDir: string): string {
-  const separator = homeDir.includes("\\") ? "\\" : "/";
-  return `${homeDir.replace(/[\\/]+$/, "")}${separator}Documents`;
-}
-
-function isWithinDocuments(repoPath: string, homeDir: string): boolean {
+// A folder inside the home folder: not the home folder itself, not a hidden
+// folder (settings, keys) and not the system's app data.
+function isWorkableFolder(repoPath: string, homeDir: string): boolean {
   if (!homeDir) return false;
-  const normalizedRoot = normalizeProjectPath(documentsDirectory(homeDir), homeDir);
+  const normalizedRoot = normalizeProjectPath(homeDir, homeDir);
   const normalizedPath = normalizeProjectPath(repoPath, homeDir);
   const isWindowsPath = /^[A-Za-z]:\//.test(normalizedRoot);
   const root = isWindowsPath ? normalizedRoot.toLocaleLowerCase("en-US") : normalizedRoot;
   const path = isWindowsPath ? normalizedPath.toLocaleLowerCase("en-US") : normalizedPath;
-  return path === root || path.startsWith(`${root}/`);
+  if (!path.startsWith(`${root}/`)) return false;
+  const top = path.slice(root.length + 1).split("/")[0].toLocaleLowerCase("en-US");
+  return !top.startsWith(".") && top !== "library" && top !== "appdata";
 }
 
 function folderName(path: string): string {
@@ -617,11 +616,11 @@ export function AddRepoPage({ onCancel, onCreated, homeDir = "" }: {
   const [createdRepo, setCreatedRepo] = useState<Project | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const validRepoPath = repoPath !== "" && isWithinDocuments(repoPath, homeDir);
+  const validRepoPath = repoPath !== "" && isWorkableFolder(repoPath, homeDir);
 
   const chooseFolder = async () => {
     try {
-      const selectedPath = await pickFolder(homeDir ? documentsDirectory(homeDir) : undefined);
+      const selectedPath = await pickFolder(homeDir || undefined);
       if (selectedPath === null) return;
       setRepoPath(selectedPath);
       setName(limitProjectText(folderName(selectedPath), PROJECT_NAME_MAX_LENGTH));
@@ -667,12 +666,12 @@ export function AddRepoPage({ onCancel, onCreated, homeDir = "" }: {
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[13px] font-medium text-foreground">{repoPath ? folderName(repoPath) : t("Klasör seç")}</span>
             {repoPath ? <span className="block truncate font-mono text-[12px] text-muted-foreground" title={repoPath}>{formatRepoPath(repoPath, homeDir)}</span>
-              : <span className="block text-[12px] text-muted-foreground">{t("Belgeler klasörünün içinden bir klasör")}</span>}
+              : <span className="block text-[12px] text-muted-foreground">{t("Ev klasörünün içinden bir klasör")}</span>}
           </span>
           {repoPath && <span className="shrink-0 text-[12px] text-muted-foreground">{t("Değiştir")}</span>}
         </button>
         {repoPath && !validRepoPath && <p className="text-[12px] text-error" role="alert">
-          {t("Amadeus yalnız Belgeler klasörü altındaki klasörlerde çalışabilir.")}
+          {t("Bu klasörde çalışılamaz. Ev klasörünün içinden bir klasör seç; ev klasörünün kendisi, gizli klasörler ve sistem klasörleri olmaz.")}
         </p>}
         {repoPath && <label className="flex flex-col gap-2 text-[12px] font-medium text-foreground" htmlFor="new-repo-name">
           {t("Projenin adı")}

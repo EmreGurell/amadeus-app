@@ -11,6 +11,11 @@ import (
 // file was written by the profile code as it was before the fields existed.
 func TestBashProfileIsByteForByteWhatItWas(t *testing.T) {
 	t.Setenv("TMPDIR", "/nonexistent-golden/T/")
+	// Run from inside an installed app, the list also closes that app's own
+	// directories (installedApp); the golden file is the list without them.
+	hidden := HomeHidden
+	HomeHidden = hidden[len(installedApp()):]
+	t.Cleanup(func() { HomeHidden = hidden })
 	p := Policy{
 		Home: []string{"/nonexistent-golden/home"}, WriteRoots: []string{"/nonexistent-golden/work"}, Keychain: KeychainDeny,
 		Rules: []Rule{

@@ -60,6 +60,16 @@ export async function assignPluginSkills(pluginId: string, agentId: string, targ
   return assignSkillsToAgent(agentId, summary.skills.filter((entry) => entry.kind === "skill"), target);
 }
 
+/** Gives a connection to the chats with no bot chosen; returns its name when that did not take (an older backend). */
+export async function giveToBotlessChats(skill: { id: string; name: string }): Promise<string[]> {
+  try {
+    const saved = await apiJson<{ botless?: boolean }>("backend", "PUT", `/skills/${encodeURIComponent(skill.id)}`, { botless: true });
+    return saved.botless ? [] : [skill.name];
+  } catch {
+    return [skill.name];
+  }
+}
+
 /**
  * The single-assignment endpoint, one skill at a time; returns the names that could not be added. Shared by the
  * plugin install window and the Claude Code import window.

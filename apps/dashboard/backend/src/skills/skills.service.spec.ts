@@ -51,6 +51,18 @@ describe('SkillsService', () => {
     process.env.AMADEUS_SECRETS_DIR = previousSecretsDir;
   });
 
+  it('tells the gateway which connections the chats with no bot may use', async () => {
+    const connection = { transport: 'http', url: 'https://example.com/mcp' };
+    const made = await service.create({ name: 'Uzak', description: 'd', type: 'mcp', source: 'authored', connection });
+    expect(made.botless).toBe(false);
+    const given = await service.update(made.id, { botless: true });
+    expect(given.botless).toBe(true);
+    expect(JSON.parse(fetchMock.mock.calls.at(-1)![1].body as string)).toMatchObject({ id: made.id, botless: true });
+    expect((await service.update(made.id, { name: 'Uzak 2' })).botless).toBe(true);
+    await expect(service.update(made.id, { botless: 'yes' as never })).rejects.toThrow('botless');
+    await expect(service.create({ ...promptInput, botless: true })).rejects.toThrow('botless');
+  });
+
   it('list() returns an empty array on a fresh database', () => {
     expect(service.list()).toEqual([]);
   });

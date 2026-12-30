@@ -1,4 +1,5 @@
 import { Body, Controller, Delete, Get, Param, Post, Put } from '@nestjs/common';
+import { McpOAuthService, type FinishSignInInput } from './mcp-oauth.service';
 import { SkillImportService } from './skill-import.service';
 import {
   SkillsService,
@@ -20,6 +21,7 @@ export class SkillsController {
   constructor(
     private readonly skillsService: SkillsService,
     private readonly skillImportService: SkillImportService,
+    private readonly oauth: McpOAuthService,
   ) {}
 
   @Get()
@@ -40,6 +42,17 @@ export class SkillsController {
   @Post('draft-from-text')
   draftFromText(@Body() body: DraftSkillFromTextInput) {
     return this.skillImportService.draftFromText(body.text);
+  }
+
+  // Signing in to a service in the browser instead of pasting a key.
+  @Post('sign-in/start')
+  startSignIn(@Body() body: { url: string; redirect_uri: string }) {
+    return this.oauth.start(body);
+  }
+
+  @Post('sign-in/finish')
+  finishSignIn(@Body() body: FinishSignInInput) {
+    return this.oauth.finish(body);
   }
 
   @Get(':id')

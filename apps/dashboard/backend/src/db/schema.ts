@@ -616,6 +616,8 @@ export const skills = sqliteTable('skills', {
   // devre dışı bir skill agent'ın CLI çağrısına hiç karışmıyor ama
   // atama/geçmiş kaybolmuyor, tek tık ile tekrar aktif edilebiliyor.
   active: integer('active', { mode: 'boolean' }).notNull().default(true),
+  // type=mcp: the person's own chats with no bot chosen may use it too.
+  botless: integer('botless', { mode: 'boolean' }).notNull().default(false),
   // H8.2-1: set when the skill came from an installed plugin.
   plugin_id: text('plugin_id'),
   // H8.2-3: a plugin connection whose definition changed in an update stays as

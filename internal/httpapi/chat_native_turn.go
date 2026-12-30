@@ -606,7 +606,7 @@ func (n *nativeChatTurn) build() error {
 	// compaction: opening servers is a side effect a summary does not need.
 	n.external = nil
 	if !t.body.compact() && local.Agents != nil && local.Skills != nil {
-		if agent, ok := local.Agents.Resolve(t.body.AgentID); ok && mcpbridge.HasServers(agent, local.Skills) {
+		if agent, ok := nativeConnectionAgent(&local, t.body); ok && mcpbridge.HasServers(agent, local.Skills) {
 			// Deferred behind ToolSearch and CallTool or not (H2.9d):
 			// Install decides from the tool set and the gateway's mode.
 			n.external = &engine.ExternalTools{ToolSearch: deps.ToolSearch}
@@ -1112,6 +1112,15 @@ func (n *nativeChatTurn) compact(ctx context.Context, turnID string, emit func(r
 	return nil
 }
 
+// nativeConnectionAgent is whose connections the chat uses: its bot's, or with
+// no bot those given to such chats (engine.BotlessAgent).
+func nativeConnectionAgent(deps *engine.Deps, body chatStreamRequest) (agents.Agent, bool) {
+	if body.AgentID == "" {
+		return deps.BotlessAgent(body.nativeAgentID())
+	}
+	return deps.Agents.Resolve(body.AgentID)
+}
+
 // openExternal opens the agent's external MCP servers for this turn and
 // installs their tools in the session's slot (H3.6h). A server that cannot be
 // opened, and a tool the native list cannot take, are left out and said in
@@ -1131,8 +1140,12 @@ func (n *nativeChatTurn) openExternal(ctx context.Context, sink func(router.Stre
 		sink(router.StreamEvent{Type: "notice", Message: nativeExternalNoAudit})
 		return nil, nil
 	}
+	agent := built.Agent
+	if botless, ok := nativeConnectionAgent(deps, n.turn.body); ok && n.turn.body.AgentID == "" {
+		agent = botless
+	}
 	native, err := mcpbridge.PrepareNative(ctx, mcpbridge.NativeRequest{
-		Agent: built.Agent, Skills: deps.Skills, Workdir: built.WorkDir, SessionID: n.turn.session.ID,
+		Agent: agent, Skills: deps.Skills, Workdir: built.WorkDir, SessionID: n.turn.session.ID,
 		Recorder: mcpapproval.NewFileRecorder(deps.MediationAuditPath),
 		Reserved: func(name string) bool { _, taken := built.Registry.Get(name); return taken },
 		Spill:    n.external.Spill,

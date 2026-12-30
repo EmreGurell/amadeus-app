@@ -1059,6 +1059,9 @@ func (d *Deps) Build(req Request) (Built, error) {
 	if req.MaxTurns > 0 {
 		opts = append(opts, harness.WithMaxTurns(req.MaxTurns))
 	}
+	if req.MainChat {
+		opts = append(opts, harness.WithEmptyAnswerRetry())
+	}
 	if d.ContextUsage != nil {
 		opts = append(opts, harness.WithContextLedger(d.ContextUsage))
 	}
@@ -2107,6 +2110,19 @@ func localBrandAgent(id string) (agents.Agent, bool) {
 		return agents.Agent{}, false
 	}
 	return agents.Agent{ID: id, Brand: brand}, true
+}
+
+// BotlessAgent is who a main chat with no bot chosen uses connections as: the
+// brand's reserved id with the connections given to such chats
+// (skills.Skill.Botless), or false when there are none. Only for the person's
+// own chat; a brand in a room is not one.
+func (d *Deps) BotlessAgent(id string) (agents.Agent, bool) {
+	brand, found := strings.CutPrefix(id, brandAgentPrefix)
+	if !found || d == nil || d.Skills == nil {
+		return agents.Agent{}, false
+	}
+	ids := d.Skills.BotlessConnections()
+	return agents.Agent{ID: id, Brand: brand, SkillIDs: ids}, len(ids) > 0
 }
 
 func (d *Deps) resolveBrandAccount(req Request, brand string) (accounts.Account, error) {

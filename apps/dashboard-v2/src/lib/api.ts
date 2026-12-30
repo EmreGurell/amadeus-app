@@ -187,6 +187,8 @@ export interface SkillConnection {
   env?: Record<string, string>;
   url?: string;
   bearer_token_env?: string;
+  /** The token came from a browser sign-in, renewed by the backend; "expired" asks for a new one. */
+  oauth?: "signed_in" | "expired";
   timeout?: number;
   observe_tool?: string;
 }
@@ -209,6 +211,8 @@ export interface DashboardSkill {
   created_at: string;
   updated_at: string;
   assigned_agent_count: number;
+  /** A connection the chats with no bot chosen may use too; absent on older backends. */
+  botless?: boolean;
   plugin_id?: string | null;
 }
 

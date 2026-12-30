@@ -58,6 +58,46 @@ func TestSandboxPolicyWriteRootsFollowTheSession(t *testing.T) {
 	}
 }
 
+// "~/Documents,~": a session may be opened anywhere under home, while its
+// commands do not get the whole of home to write in.
+func TestSandboxPolicyWiderRootIsNotAWriteRoot(t *testing.T) {
+	home, _ := filepath.EvalSymlinks(fakeHome(t))
+	docs, project := filepath.Join(home, "Documents"), filepath.Join(home, "Projects", "app")
+	for _, d := range []string{docs, project} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w, err := NewWorkdir(project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	has := func(want string) bool {
+		for _, r := range w.sandboxPolicy(sandbox.KeychainDeny).WriteRoots {
+			if r == want {
+				return true
+			}
+		}
+		return false
+	}
+	w.ConfigurePathAccess([]string{docs, home})
+	if !has(project) || !has(docs) || has(home) {
+		t.Errorf("project %v, documents %v, home %v; want true, true, false", has(project), has(docs), has(home))
+	}
+	other := filepath.Join(home, "Projects", "other")
+	if err := os.MkdirAll(other, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.GrantRoot(other, true); err != nil || !has(other) {
+		t.Errorf("a folder under home cannot be granted: %v", err)
+	}
+	// Alone, a root keeps its meaning.
+	w.ConfigurePathAccess([]string{home})
+	if !has(home) {
+		t.Error("the only allowed root is no write root")
+	}
+}
+
 func TestSandboxPolicyDoesNotCarryACallsOneTimeGrant(t *testing.T) {
 	fakeHome(t)
 	w, _ := newTestWorkdir(t)

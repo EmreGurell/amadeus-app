@@ -10,6 +10,7 @@ mod chat_window_registry;
 mod chat_window_seed;
 mod chat_windows;
 mod connection;
+mod connection_sign_in;
 mod connection_store;
 mod desktop;
 mod diagnostics;
@@ -162,6 +163,7 @@ pub fn run() -> Result<(), tauri::Error> {
         .manage(terminal::TerminalManager::default())
         .manage(browser::BrowserState::default())
         .manage(google_auth::GoogleState::default())
+        .manage(connection_sign_in::ConnectionSignIn::default())
         .on_menu_event(browser::menu_event)
         .plugin(frame_guard::init())
         .plugin(tauri_plugin_dialog::init())
@@ -253,6 +255,9 @@ pub fn run() -> Result<(), tauri::Error> {
             google_auth::auth_sign_in_options,
             google_auth::auth_google_import_config,
             google_auth::auth_google_sign_in,
+            connection_sign_in::connection_sign_in_listen,
+            connection_sign_in::connection_sign_in_wait,
+            connection_sign_in::connection_sign_in_cancel,
             google_auth::auth_google_setup,
             connection::server_list,
             connection::server_add,

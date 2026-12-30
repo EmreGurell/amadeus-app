@@ -1,3 +1,4 @@
+import { modelNameOf, rememberedModelName, rememberModelNames } from "@/lib/model-names";
 import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { Check, ChevronDown, ChevronRight, RotateCcw, Search, Users, Zap } from "@/components/icons";
 import { Slider } from "radix-ui";
@@ -91,6 +92,7 @@ export function fetchModelCatalog(brand: string, accountId: string, env = "local
   const params = new URLSearchParams({ brand, account_id: accountId });
   const request = apiJson<ModelCatalogResponse>("gateway", "GET", `/v1/models?${params.toString()}`, ...bodylessTargetTail(env))
     .then((result) => {
+      rememberModelNames(brand, result.models);
       modelCatalogCache.set(modelCatalogKey(brand, result.account_id, env), {
         value: result,
         expiresAt: Date.now() + MODEL_CATALOG_CACHE_TTL_MS,
@@ -339,9 +341,9 @@ function modelLabel(target: ChatTarget, providers: Provider[], accounts: Account
   const accountId = targetAccountId(target.brand, target, accounts);
   const models = readPickerCatalog(target.brand, accountId)?.models ?? [];
   if (target.model) {
-    name = models.find((model) => model.id === target.model)?.label ?? target.model;
+    name = models.find((model) => model.id === target.model)?.label ?? modelNameOf(target.brand, target.model);
   } else {
-    name = models.find((model) => model.id === "default")?.label ?? name;
+    name = models.find((model) => model.id === "default")?.label ?? rememberedModelName(target.brand, "default") ?? name;
   }
   return name;
 }

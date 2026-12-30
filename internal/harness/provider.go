@@ -322,7 +322,7 @@ type ProviderRequest struct {
 // granularity would make one brand feel smoother than another for no product
 // reason.
 type ProviderEvent struct {
-	Type     string // "text" | "thinking" | "tool_use"
+	Type     string // "text" | "thinking" | "tool_use" | "notice"
 	Delta    string
 	ToolID   string
 	ToolName string
@@ -334,6 +334,9 @@ const (
 	EventText     = "text"
 	EventThinking = "thinking"
 	EventToolUse  = "tool_use"
+	// EventNotice is a line for the person about this request (Delta), never
+	// part of the answer or of the conversation.
+	EventNotice = "notice"
 )
 
 // ProviderResult is what one completed turn produced.

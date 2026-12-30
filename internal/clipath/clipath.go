@@ -1,7 +1,8 @@
 // Package clipath keeps the gateway's PATH fit for finding the claude, codex
-// and agy commands on Windows. Elsewhere it does nothing.
+// and agy commands on Windows. Elsewhere it only adds the folder of a Node.js
+// that a version manager put where a shell alone looks.
 //
-// Three things go wrong there without it. An installer writes its folder to
+// Three things go wrong on Windows without it. An installer writes its folder to
 // the user's PATH in the registry, which a program that is already running
 // never sees. npm installs a batch file, and a batch file's arguments go
 // through cmd.exe, which mangles the quotes and line breaks of a prompt; the

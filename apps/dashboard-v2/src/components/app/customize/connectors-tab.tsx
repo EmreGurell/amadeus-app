@@ -34,6 +34,7 @@ function mcpSubtitle(skill: DashboardSkill): string {
 
 function connectionLabel(check: ConnectionCheck | undefined): { text: string; tone: "success" | "error" | "muted" } {
   if (!check || check === "checking") return { text: t("Kontrol ediliyor"), tone: "muted" };
+  if (check === "denied") return { text: t("Giriş gerekiyor"), tone: "error" };
   return check === "connected" ? { text: t("Bağlı"), tone: "success" } : { text: t("Hata"), tone: "error" };
 }
 
@@ -149,7 +150,7 @@ export function ConnectorsTab({ query, limit }: { query: string; limit?: number 
                   title={skill.name}
                   toggleLabel={t("{name} etkin", { name: skill.name })}
                   warning={warning}
-                />;
+                >{connectionChecks[skill.id] === "denied" && <button className={`${STORE_BUTTON} mt-2 self-start`} onClick={() => openEdit(skill)} type="button">{t("Giriş yap")}</button>}</CustomizeCard>;
               })}
           </ul>
           {status === "error" && <CustomizeListError onRetry={() => void refresh()}>{t("Bağlantılar yüklenemedi.")}</CustomizeListError>}

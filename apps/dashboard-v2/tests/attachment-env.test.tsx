@@ -36,6 +36,13 @@ it("builds a preview address that names the server only when there is one", () =
   expect(attachmentPreviewUrl("short", "srv1")).toBeNull();
 });
 
+it("uses the address WebView2 answers on Windows", () => {
+  const platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Win32");
+  expect(attachmentPreviewUrl(id)).toBe(`http://amadeus-attachment.localhost/${id}`);
+  expect(attachmentPreviewUrl(id, "srv1")).toBe(`http://amadeus-attachment.localhost/${id}?target=srv1`);
+  platform.mockRestore();
+});
+
 describe("transcript attachments", () => {
   let root: Root, container: HTMLDivElement;
   beforeEach(() => {

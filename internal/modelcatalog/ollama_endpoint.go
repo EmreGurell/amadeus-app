@@ -175,3 +175,55 @@ func (s OllamaAwareSource) CapabilitiesSettled(ctx context.Context, model string
 	caps, err := s.Fallback.Capabilities(ctx, model)
 	return caps, 0, err
 }
+
+// OllamaLoadedContext is the context window (tokens) the Ollama server behind
+// an OpenAI compatible endpoint has model loaded with (GET /api/ps); 0 when the
+// endpoint is not one, the model is not loaded or the server does not say
+// (older versions). Asked under the same guards as DetectOllama.
+func OllamaLoadedContext(ctx context.Context, client *http.Client, endpoint, model string) int {
+	root, ok := DetectOllama(ctx, client, endpoint)
+	if !ok {
+		return 0
+	}
+	target, err := localprobe.URL(root, "/api/ps")
+	if err != nil {
+		return 0
+	}
+	ctx, cancel := context.WithTimeout(ctx, ollamaProbeTimeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+	if err != nil {
+		return 0
+	}
+	resp, err := localprobe.Client(client).Do(req)
+	if err != nil {
+		return 0
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return 0
+	}
+	var ps struct {
+		Models []struct {
+			Name          string `json:"name"`
+			Model         string `json:"model"`
+			ContextLength int    `json:"context_length"`
+		} `json:"models"`
+	}
+	if json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&ps) != nil {
+		return 0
+	}
+	// "qwen3" is served as "qwen3:latest".
+	tagged := func(name string) string {
+		if strings.Contains(name[strings.LastIndex(name, "/")+1:], ":") {
+			return name
+		}
+		return name + ":latest"
+	}
+	for _, m := range ps.Models {
+		if tagged(m.Name) == tagged(model) || tagged(m.Model) == tagged(model) {
+			return max(m.ContextLength, 0)
+		}
+	}
+	return 0
+}

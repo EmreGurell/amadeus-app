@@ -35,6 +35,7 @@ import (
 	"amadeus/internal/accountauth"
 	"amadeus/internal/accounts"
 	"amadeus/internal/agents"
+	"amadeus/internal/clipath"
 	"amadeus/internal/envfilter"
 	"amadeus/internal/environment"
 	"amadeus/internal/harness/filechange"
@@ -42,6 +43,7 @@ import (
 	"amadeus/internal/harness/room"
 	"amadeus/internal/harness/sessionlog"
 	"amadeus/internal/harness/tools"
+	"amadeus/internal/mcpclient"
 	"amadeus/internal/memory/approval"
 	"amadeus/internal/memory/notes"
 	"amadeus/internal/memory/vaultread"
@@ -1097,7 +1099,9 @@ func NewHandler(r *router.Router, vaultCfg *vaultconfig.Store, bearerToken strin
 	// /v1/skills/test-connection can never reach handleSkillItem, only this
 	// handler (POST-only) - see TestSkillTestConnectionLiteralRouteShadows
 	// TheIDWildcard.
-	mux.HandleFunc("/v1/skills/test-connection", handleSkillTestConnection)
+	mux.HandleFunc("/v1/skills/test-connection", func(w http.ResponseWriter, req *http.Request) {
+		handleSkillTestConnection(w, req, skillsDeps)
+	})
 	mux.HandleFunc("/v1/skills/observe", handleSkillObserve)
 	mux.HandleFunc("/v1/skills/{id}", func(w http.ResponseWriter, req *http.Request) {
 		handleSkillItem(w, req, skillsDeps)
@@ -2887,22 +2891,26 @@ func handleSkillCreate(w http.ResponseWriter, req *http.Request, deps *SkillsDep
 // handleSkillItem dispatches PUT (update) and DELETE (remove) on
 // /v1/skills/{id}.
 // handleSkillTestConnection (M3 spec 3c "doğrula" step / 3a's per-skill
-// "bağlı" signal) runs the exact same shallow reachability probe (PATH
-// lookup for stdio, bare TCP dial for http - never a real
-// internal/mcpclient.Dial handshake, see environment.Reachable's doc
-// comment) the periodic heartbeat already computes per assigned skill
-// (6c-3's internal/environment.Capabilities.MCPServers), but on demand and
-// against a connection object the caller supplies directly rather than a
-// saved skill id - so the dashboard's "test before you save" form
-// (ConnectorsPage.tsx, a connection that may not be a skill yet) and an
-// already-saved skill's card both call the exact same path with no lookup.
-func handleSkillTestConnection(w http.ResponseWriter, req *http.Request) {
+// "bağlı" signal) tries a connection the caller supplies, saved or not. An
+// address-based one is opened for real (mcpclient.Probe), so a wrong key is
+// not "connected"; a command is only looked up on PATH, since starting it could
+// download and run a package. The periodic heartbeat stays shallow
+// (environment.Reachable).
+//
+// A saved connection reaches the client with its key replaced by a
+// placeholder ("$SECRET:..."). skill_id then names the saved one, whose real
+// key is used, only for the address it was saved with. Without a match the
+// address alone is checked: a handshake without the key would say "wrong key".
+func handleSkillTestConnection(w http.ResponseWriter, req *http.Request, deps *SkillsDeps) {
 	if req.Method != http.MethodPost {
 		writeError(w, http.StatusMethodNotAllowed, "only POST is supported")
 		return
 	}
 	var body struct {
 		Connection map[string]any `json:"connection"`
+		SkillID    string         `json:"skill_id"`
+		// Start: the person is connecting it now, so a program is really run.
+		Start bool `json:"start"`
 	}
 	if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON body: "+err.Error())
@@ -2912,7 +2920,51 @@ func handleSkillTestConnection(w http.ResponseWriter, req *http.Request) {
 		writeError(w, http.StatusBadRequest, "connection is required")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]bool{"connected": environment.LiveReachable(req.Context(), body.Connection)})
+	connection, probe := testableConnection(body.Connection, body.SkillID, deps)
+	if connection["transport"] == "stdio" {
+		clipath.Refresh() // Node.js may have been installed since the gateway started
+		if body.Start {
+			result := mcpclient.Start(req.Context(), connection)
+			writeJSON(w, http.StatusOK, map[string]any{"connected": result == mcpclient.ProbeOK, "reason": result})
+			return
+		}
+	}
+	if !probe {
+		writeJSON(w, http.StatusOK, map[string]any{"connected": environment.LiveReachable(req.Context(), connection)})
+		return
+	}
+	switch mcpclient.Probe(req.Context(), connection) {
+	case mcpclient.ProbeOK:
+		writeJSON(w, http.StatusOK, map[string]any{"connected": true})
+	case mcpclient.ProbeDenied:
+		writeJSON(w, http.StatusOK, map[string]any{"connected": false, "reason": "denied"})
+	default:
+		writeJSON(w, http.StatusOK, map[string]any{"connected": false})
+	}
+}
+
+// skillSecretPrefix marks a key the backend keeps to itself
+// (skill-secrets.service.ts).
+const skillSecretPrefix = "$SECRET:"
+
+// testableConnection is the connection to try and whether a real handshake
+// can be made with it (handleSkillTestConnection).
+func testableConnection(connection map[string]any, skillID string, deps *SkillsDeps) (map[string]any, bool) {
+	if transport, _ := connection["transport"].(string); transport != "http" {
+		return connection, false
+	}
+	token, _ := connection["bearer_token_env"].(string)
+	if !strings.HasPrefix(token, skillSecretPrefix) {
+		return connection, true
+	}
+	if skillID == "" || deps == nil || deps.Table == nil {
+		return connection, false
+	}
+	saved, ok := deps.Table.Resolve(skillID)
+	if !ok || saved.Type != "mcp" || saved.Connection["transport"] != "http" || saved.Connection["url"] != connection["url"] {
+		return connection, false
+	}
+	return saved.Connection, true
 }
 
 func handleSkillItem(w http.ResponseWriter, req *http.Request, deps *SkillsDeps) {

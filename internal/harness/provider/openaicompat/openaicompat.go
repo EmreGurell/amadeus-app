@@ -63,7 +63,13 @@ type Provider struct {
 	// (WithoutTableWindow).
 	noTableWindow func(context.Context) bool
 
+	// loadedContext, when set, is the context the server loaded a model with;
+	// 0 unknown or not that kind of server (WithCutNotice).
+	loadedContext func(ctx context.Context, model string) int
+
 	mu sync.Mutex
+	// cutSaid: the notice was given; once per Provider, not per request.
+	cutSaid bool
 	// dialect is what this endpoint is known to take; see concede.
 	dialect dialect
 }
@@ -302,7 +308,11 @@ func (p *Provider) Complete(ctx context.Context, req harness.ProviderRequest, on
 		}
 		p.learn(d)
 		defer resp.Body.Close()
-		return p.readResponse(ctx, resp, onEvent)
+		res, err := p.readResponse(ctx, resp, onEvent)
+		if err == nil {
+			p.noticeCut(ctx, req, res, onEvent)
+		}
+		return res, err
 	}
 }
 

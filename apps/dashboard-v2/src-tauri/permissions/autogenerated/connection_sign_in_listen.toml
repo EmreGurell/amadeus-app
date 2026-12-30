@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-connection-sign-in-listen"
+description = "Enables the connection_sign_in_listen command without any pre-configured scope."
+commands.allow = ["connection_sign_in_listen"]
+
+[[permission]]
+identifier = "deny-connection-sign-in-listen"
+description = "Denies the connection_sign_in_listen command without any pre-configured scope."
+commands.deny = ["connection_sign_in_listen"]

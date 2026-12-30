@@ -776,3 +776,34 @@ func TestCanaryListedWildcardCoversEveryRealClaudeAgent(t *testing.T) {
 		t.Fatal("explicit entries must keep working")
 	}
 }
+
+// A Codex agent with an address-based server gets its servers through the
+// bridge in "ask" mode too: there is no direct way in for that one.
+func TestCodexWithAnAddressBasedServerIsMediated(t *testing.T) {
+	table := skills.New()
+	for id, connection := range map[string]map[string]any{
+		"web":   {"transport": "http", "url": "https://mcp.example/mcp"},
+		"local": {"transport": "stdio", "command": "x"},
+	} {
+		if err := table.Add(skills.Skill{ID: id, Name: id, Type: "mcp", Connection: connection}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	list := agents.New()
+	for id, assigned := range map[string][]string{"both": {"web", "local"}, "stdio": {"local"}} {
+		if err := list.Add(agents.Agent{ID: id, Name: id, Brand: "codex", SkillIDs: assigned}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	deps := &engine.Deps{Agents: list, Skills: table, MediationAuditPath: t.TempDir() + "/audit.jsonl"}
+	if got := mediatedSkillIDs(deps, "both", "codex"); !got["web"] || !got["local"] {
+		t.Fatalf("mediated %v, want both servers", got)
+	}
+	if got := mediatedSkillIDs(deps, "stdio", "codex"); got != nil {
+		t.Fatalf("mediated %v for stdio alone, want none", got)
+	}
+	deps.MediationAuditPath = ""
+	if mediationRequested(deps, "both", "codex") {
+		t.Fatal("no audit path: the turn must run as before, not fail")
+	}
+}

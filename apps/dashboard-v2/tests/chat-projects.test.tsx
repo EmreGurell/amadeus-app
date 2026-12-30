@@ -876,7 +876,7 @@ describe("chat projects", () => {
     expect(addButton()?.disabled).toBe(true);
     click(Array.from(document.querySelectorAll("button")).find((button) => button.getAttribute("aria-label") === "Klasör seç") ?? null);
     await settle();
-    expect(mocks.pickFolder).toHaveBeenCalledWith("/home/test/Documents");
+    expect(mocks.pickFolder).toHaveBeenCalledWith("/home/test");
     expect(document.body.textContent).toContain("~/Documents/source");
     expect(document.querySelector<HTMLInputElement>("#new-repo-name")?.value).toBe("source");
     expect(addButton()?.disabled).toBe(false);
@@ -909,17 +909,39 @@ describe("chat projects", () => {
     expect(document.body.textContent).toContain(previousPath);
   });
 
-  it("warns and disables repo creation for folders outside Documents", async () => {
-    mocks.pickFolder.mockResolvedValueOnce("/tmp/source");
-    mount(<AddRepoPage homeDir="/home/test" onCancel={() => undefined} onCreated={() => undefined} />);
+  const pickAndRead = async (folder: string, homeDir: string) => {
+    mocks.pickFolder.mockResolvedValueOnce(folder);
+    mount(<AddRepoPage homeDir={homeDir} onCancel={() => undefined} onCreated={() => undefined} />);
     click(Array.from(document.querySelectorAll("button")).find((button) => button.getAttribute("aria-label") === "Klasör seç") ?? null);
     await settle();
+    return {
+      alert: document.querySelector('[role="alert"]')?.textContent ?? null,
+      disabled: Array.from(document.querySelectorAll<HTMLButtonElement>("button"))
+        .find((button) => button.textContent?.trim() === "Klasörü ekle")?.disabled,
+    };
+  };
 
-    expect(document.querySelector('[role="alert"]')?.textContent).toBe(
-      "Amadeus yalnız Belgeler klasörü altındaki klasörlerde çalışabilir.",
-    );
-    expect(Array.from(document.querySelectorAll<HTMLButtonElement>("button"))
-      .find((button) => button.textContent?.trim() === "Klasörü ekle")?.disabled).toBe(true);
+  it.each([
+    ["/home/test/Projects/app", "/home/test"],
+    ["/home/test/Desktop", "/home/test/"],
+    ["/home/test/Documents", "/home/test"],
+    ["/home/test/Projects/.dotfiles", "/home/test"],
+    ["C:\\Users\\Test\\source\\app", "C:\\Users\\test"],
+  ])("accepts %s, a folder inside the home folder", async (folder, homeDir) => {
+    expect(await pickAndRead(folder, homeDir)).toEqual({ alert: null, disabled: false });
+  });
+
+  it.each([
+    ["/tmp/source", "/home/test"],
+    ["/home/test", "/home/test"],
+    ["/home/test-other/app", "/home/test"],
+    ["/home/test/.ssh", "/home/test"],
+    ["/home/test/Library/Mail", "/home/test"],
+    ["C:\\Users\\test\\AppData\\Local", "C:\\Users\\test"],
+  ])("warns and disables repo creation for %s", async (folder, homeDir) => {
+    const { alert, disabled } = await pickAndRead(folder, homeDir);
+    expect(alert).toContain("Bu klasörde çalışılamaz.");
+    expect(disabled).toBe(true);
     expect(mocks.apiJson).not.toHaveBeenCalled();
   });
 

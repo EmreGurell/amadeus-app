@@ -458,6 +458,9 @@ func newOpenAICompat(cfg Config) (harness.Provider, error) {
 	if endpoint := cfg.Preset.Endpoint(cfg.BaseURL); modelcatalog.MayProbeOllama(endpoint) {
 		opts = append(opts,
 			openaicompat.WithContextHint(ollamaContextHint(endpoint)),
+			openaicompat.WithCutNotice(func(ctx context.Context, model string) int {
+				return modelcatalog.OllamaLoadedContext(ctx, nil, endpoint, model)
+			}),
 			// Fix 4: on an Ollama server the embedded table's window is not
 			// the model's: unknown.
 			openaicompat.WithoutTableWindow(func(ctx context.Context) bool {

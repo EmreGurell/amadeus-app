@@ -45,6 +45,8 @@ export interface CreateSkillInput {
   // Varsayılan true; değişiklik gateway skill kaydına ve atanmış ajanların
   // güncel skill listelerine aktarılır.
   active?: boolean;
+  // type=mcp only: usable in chats with no bot chosen.
+  botless?: boolean;
 }
 
 export const REAPPROVAL_REQUIRED =
@@ -78,10 +80,23 @@ function assertPluginSkillUnchanged(existing: SkillRow, input: UpdateSkillInput)
     value && typeof value === 'object' ? Object.keys(value as object).sort() : [];
   // Only the values of env entries and the bearer token may differ.
   const fixed = (c: Record<string, unknown>) =>
-    Object.fromEntries(Object.entries(c).filter(([k]) => k !== 'env' && k !== 'bearer_token_env'));
+    Object.fromEntries(Object.entries(c).filter(([k]) => k !== 'env' && k !== 'bearer_token_env' && k !== 'oauth'));
   if (!isDeepStrictEqual(fixed(current), fixed(sent))) locked();
   if (!isDeepStrictEqual(keys(current.env), keys(sent.env))) locked();
   if ((typeof current.bearer_token_env === 'string') !== (typeof sent.bearer_token_env === 'string')) locked();
+}
+
+type Connection = Record<string, unknown>;
+
+const parseConnection = (row: SkillRow): Connection => (row.connection ? (JSON.parse(row.connection) as Connection) : {});
+
+// connection.oauth says the token came from a browser sign-in: "signed_in", or
+// "expired" once the service refused to renew it. Only the sign-in itself sets
+// it, never a request body.
+function withoutSignIn(connection: unknown): unknown {
+  if (!connection || typeof connection !== 'object' || !('oauth' in connection)) return connection;
+  const { oauth: _, ...rest } = connection as Connection;
+  return rest;
 }
 
 export type UpdateSkillInput = Partial<Omit<CreateSkillInput, 'source'>>;
@@ -107,6 +122,7 @@ export interface SkillView {
   gateway_synced: boolean;
   cleanup_failed: boolean;
   active: boolean;
+  botless: boolean;
   plugin_id: string | null;
   // H8.2-3: a plugin connection off until its new definition is approved.
   needs_reapproval: boolean;
@@ -127,6 +143,11 @@ function assertNonEmptyString(value: unknown, field: string): void {
   if (typeof value !== 'string' || value.trim().length === 0) {
     throw new BadRequestException(`${field} boş olamaz`);
   }
+}
+
+function assertBotless(value: unknown, type: SkillType): void {
+  if (value === undefined || value === false) return;
+  if (value !== true || type !== 'mcp') throw new BadRequestException('botless yalnız bağlantılar için true ya da false olabilir');
 }
 
 export function slugify(name: string): string {
@@ -187,6 +208,7 @@ function toView(row: SkillRow, assignedAgentCount = 0): SkillView {
     gateway_synced: row.gateway_synced,
     cleanup_failed: row.cleanup_failed,
     active: row.active,
+    botless: row.botless,
     plugin_id: row.plugin_id,
     needs_reapproval: row.needs_reapproval,
     created_at: row.created_at,
@@ -246,7 +268,7 @@ export class SkillsService {
   // everything else gets a generated slug-plus-suffix id. options.pluginId
   // (H8.2-2) marks a connection added from an installed plugin; it is never
   // read from the request body.
-  async create(input: CreateSkillInput, options: { id?: string; pluginId?: string } = {}): Promise<SkillView> {
+  async create(input: CreateSkillInput, options: { id?: string; pluginId?: string; signIn?: string } = {}): Promise<SkillView> {
     assertNonEmptyString(input.name, 'name');
     assertNonEmptyString(input.description, 'description');
     if (!VALID_TYPES.includes(input.type)) {
@@ -273,6 +295,7 @@ export class SkillsService {
     ) {
       throw new BadRequestException('mcp_policy yalnız type=mcp için geçerli');
     }
+    assertBotless(input.botless, input.type);
     const mcpPolicy =
       input.mcp_policy != null ? parseMcpPolicy(input.mcp_policy) : null;
     if (input.source === 'github') {
@@ -291,9 +314,11 @@ export class SkillsService {
     // Redact BEFORE the row is ever written - the raw connection (with real
     // secret material, if any) must never touch the skills table, even for
     // the single insert() call below.
-    const redactedConnection = input.connection
-      ? this.secrets.redactConnection(id, input.connection)
+    const connection = withoutSignIn(input.connection);
+    const redactedConnection = connection
+      ? this.secrets.redactConnection(id, options.signIn ? { ...connection, oauth: 'signed_in' } : connection)
       : null;
+    if (options.signIn) this.secrets.writeSignIn(id, options.signIn);
     const row = this.db
       .insert(skills)
       .values({
@@ -312,6 +337,7 @@ export class SkillsService {
         gateway_synced: false,
         cleanup_failed: false,
         active: input.active ?? true,
+        botless: input.botless ?? false,
         plugin_id: options.pluginId ?? null,
         created_at: now,
         updated_at: now,
@@ -371,7 +397,15 @@ export class SkillsService {
       if (c.transport === 'http') return typeof c.bearer_token_env === 'string' ? ['bearer_token'] : [];
       return c.env && typeof c.env === 'object' ? Object.keys(c.env) : [];
     };
-    const redacted = this.secrets.redactConnection(id, connection);
+    // A browser sign-in stays with the address it was made for, and no other.
+    const before = row.connection ? parseConnection(row) : {};
+    const sameAddress = connection.transport === 'http' && connection.url === before.url;
+    const keepsSignIn = Boolean(before.oauth) && sameAddress && connection.bearer_token_env === undefined;
+    if (before.oauth && !keepsSignIn) this.secrets.deleteSignIn(id);
+    const redacted = this.secrets.redactConnection(
+      id,
+      keepsSignIn ? { ...connection, bearer_token_env: before.bearer_token_env, oauth: before.oauth } : connection,
+    );
     const kept = new Set(keys(redacted));
     for (const key of keys(row.connection ? JSON.parse(row.connection) : null)) {
       if (!kept.has(key)) this.secrets.deleteKey(id, key);
@@ -444,10 +478,9 @@ export class SkillsService {
     if (input.source_path !== undefined) patch.source_path = input.source_path;
     if (input.tags !== undefined) patch.tags = JSON.stringify(input.tags);
     if (input.content !== undefined) patch.content = input.content;
+    const signIn = this.signInAfter(existing, input.connection);
     if (input.connection !== undefined) {
-      const redacted = input.connection
-        ? this.secrets.redactConnection(id, input.connection)
-        : null;
+      const redacted = signIn.connection ? this.secrets.redactConnection(id, signIn.connection) : null;
       patch.connection = redacted ? JSON.stringify(redacted) : null;
     }
     if (input.mcp_policy !== undefined) {
@@ -457,8 +490,10 @@ export class SkillsService {
           : null;
     }
     if (input.active !== undefined) patch.active = input.active;
+    if (input.botless !== undefined) patch.botless = input.botless;
 
     const effectiveType = (patch.type ?? existing.type) as SkillType;
+    assertBotless(input.botless ?? existing.botless, effectiveType);
     const effectiveSource = existing.source as SkillSource; // source is immutable (Omit<..., 'source'>)
     const effectiveName = (patch.name ?? existing.name) as string;
     const effectiveDescription = (patch.description ?? existing.description) as string;
@@ -491,6 +526,10 @@ export class SkillsService {
       .where(eq(skills.id, id))
       .returning()
       .get();
+    if (signIn.dropped) {
+      this.secrets.deleteSignIn(id);
+      if (!parseConnection(row).bearer_token_env) this.secrets.deleteKey(id, 'bearer_token');
+    }
 
     const view = await this.syncAndPersist(
       row,
@@ -519,6 +558,79 @@ export class SkillsService {
 
     this.events.record('skills', id, 'updated');
     return view;
+  }
+
+  // --- browser sign-in (McpOAuthService) ---
+
+  // An edit that keeps the address and the token keeps the sign-in. Another
+  // address or a pasted key ends it, and its token does not go to that address.
+  private signInAfter(existing: SkillRow, sent: unknown): { connection: unknown; dropped: boolean } {
+    const next = withoutSignIn(sent) as Connection | null | undefined;
+    const current = parseConnection(existing);
+    if (!next || !current.oauth) return { connection: next, dropped: false };
+    const sameToken = next.bearer_token_env === current.bearer_token_env;
+    if (sameToken && next.transport === 'http' && next.url === current.url) {
+      return { connection: { ...next, oauth: current.oauth }, dropped: false };
+    }
+    if (!sameToken) return { connection: next, dropped: true };
+    const { bearer_token_env: _, ...rest } = next;
+    return { connection: rest, dropped: true };
+  }
+
+  signedInIds(): string[] {
+    return this.db
+      .select()
+      .from(skills)
+      .where(eq(skills.type, 'mcp'))
+      .all()
+      .filter((row) => parseConnection(row).oauth === 'signed_in')
+      .map((row) => row.id);
+  }
+
+  // Throws unless id is a connection to url.
+  signInTarget(id: string, url: string): SkillRow {
+    const row = this.getRow(id);
+    const connection = parseConnection(row);
+    if (row.type !== 'mcp' || connection.transport !== 'http' || connection.url !== url) {
+      throw new BadRequestException('Bu bağlantı değişmiş. Kaldırıp yeniden ekle.');
+    }
+    return row;
+  }
+
+  async signedIn(id: string, url: string, token: string, signIn: string): Promise<SkillView> {
+    this.setSignIn(this.signInTarget(id, url), 'signed_in', token, signIn);
+    return this.republish(id);
+  }
+
+  // was: the renewal data the caller started from. Edited, removed or signed in
+  // again meanwhile, and the answer belongs to nothing.
+  async signInRenewed(id: string, was: string, token: string, signIn: string): Promise<void> {
+    const row = this.renewable(id, was);
+    if (!row) return;
+    this.setSignIn(row, 'signed_in', token, signIn);
+    await this.republish(id);
+  }
+
+  async signInEnded(id: string, was: string | null): Promise<void> {
+    const row = this.renewable(id, was);
+    if (!row) return;
+    this.setSignIn(row, 'expired');
+    this.events.record('skills', id, 'updated');
+  }
+
+  private renewable(id: string, was: string | null): SkillRow | null {
+    const row = this.db.select().from(skills).where(eq(skills.id, id)).get();
+    return row && parseConnection(row).oauth === 'signed_in' && this.secrets.readSignIn(id) === was ? row : null;
+  }
+
+  private setSignIn(row: SkillRow, oauth: 'signed_in' | 'expired', token?: string, signIn?: string): void {
+    if (signIn !== undefined) this.secrets.writeSignIn(row.id, signIn);
+    const connection = { ...parseConnection(row), oauth, ...(token === undefined ? {} : { bearer_token_env: token }) };
+    this.db
+      .update(skills)
+      .set({ connection: JSON.stringify(this.secrets.redactConnection(row.id, connection)), updated_at: new Date() })
+      .where(eq(skills.id, row.id))
+      .run();
   }
 
   async remove(id: string): Promise<void> {
@@ -663,6 +775,7 @@ export class SkillsService {
       type: row.type,
       source: row.source,
       active: row.active,
+      botless: row.botless,
       repo_url: row.repo_url,
       ref: row.ref,
       tags: row.tags ? JSON.parse(row.tags) : [],

@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"amadeus/internal/harness/tools"
 )
 
 type isolatedWorkdirExecutor interface {
@@ -153,7 +155,8 @@ func pathWithinRoots(path string, roots []string) error {
 			continue
 		}
 		rel, err := filepath.Rel(rootResolved, path)
-		if err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		if err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) &&
+			!tools.ClosedInWideRoot(roots, rootResolved, path) {
 			return nil
 		}
 	}

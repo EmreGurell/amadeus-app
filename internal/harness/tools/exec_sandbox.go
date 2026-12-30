@@ -66,12 +66,15 @@ func (w *Workdir) sandboxPolicy(keychain sandbox.Keychain) sandbox.Policy {
 		}
 		allowed = nil
 	}
-	for _, candidate := range allowed {
-		resolved, err := resolveConfiguredRoot(candidate)
-		if err != nil || resolved == string(filepath.Separator) {
-			continue
+	boundary := resolvedRoots(allowed)
+	writeRoots = append(writeRoots, narrowestRoots(boundary)...)
+	if common := linkedCommonDir(root); common != "" {
+		for _, b := range boundary {
+			if pathWithinRoot(b, common) && !ClosedInWideRoot(allowed, b, common) {
+				writeRoots = append(writeRoots, common)
+				break
+			}
 		}
-		writeRoots = append(writeRoots, resolved)
 	}
 
 	var home string
@@ -100,6 +103,76 @@ func (w *Workdir) sandboxPolicy(keychain sandbox.Keychain) sandbox.Policy {
 	policy.ProtectWrite, policy.ProtectAll = prot.Write, prot.All
 	policy.Private = gwtemp.Path()
 	return policy
+}
+
+// resolvedRoots are the allowed roots that exist, resolved; never "/".
+func resolvedRoots(allowed []string) []string {
+	var out []string
+	for _, candidate := range allowed {
+		resolved, err := resolveConfiguredRoot(candidate)
+		if err != nil || resolved == string(filepath.Separator) {
+			continue
+		}
+		out = append(out, resolved)
+	}
+	return out
+}
+
+// narrowestRoots leaves out a root that holds another one of the list. With
+// "~/Documents,~" a session may work anywhere under home, but its commands
+// write only in its own folder, the granted ones and ~/Documents: the wider
+// root says where sessions may be opened, not what every command may change.
+func narrowestRoots(roots []string) []string {
+	var out []string
+	for _, r := range roots {
+		holdsAnother := false
+		for _, other := range roots {
+			if !pathsEqual(r, other) && pathWithinRoot(r, other) {
+				holdsAnother = true
+				break
+			}
+		}
+		if !holdsAnother {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// linkedCommonDir is the main repository's git directory when root is a linked
+// worktree of it, else "". A commit in the worktree writes there. The
+// repository must name the worktree too (worktrees/<name>/gitdir): a .git file
+// that came with a folder cannot open a directory of its choice.
+func linkedCommonDir(root string) string {
+	admin := linkedGitDir(root)
+	if admin == "" || !strings.EqualFold(filepath.Base(filepath.Dir(admin)), "worktrees") {
+		return ""
+	}
+	back, err := os.ReadFile(filepath.Join(admin, "gitdir"))
+	if err != nil {
+		return ""
+	}
+	named := strings.TrimSpace(string(back))
+	if !filepath.IsAbs(named) {
+		named = filepath.Join(admin, named)
+	}
+	if !pathsEqual(realOrClean(named), realOrClean(filepath.Join(root, ".git"))) {
+		return ""
+	}
+	common := filepath.Dir(filepath.Dir(admin))
+	// Both files above can be written by whoever can write next to each other;
+	// what they open must still be a repository's git directory, never a folder
+	// that merely holds one named "worktrees" (home, another project).
+	if name := strings.ToLower(filepath.Base(common)); !strings.HasSuffix(name, ".git") {
+		return ""
+	}
+	if head, err := os.Stat(filepath.Join(common, "HEAD")); err != nil || !head.Mode().IsRegular() {
+		return ""
+	}
+	if objects, err := os.Stat(filepath.Join(common, "objects")); err != nil || !objects.IsDir() {
+		return ""
+	}
+	return common
 }
 
 // sandboxStoreRules closes the harness stores the file tools keep out of

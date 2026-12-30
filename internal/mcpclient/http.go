@@ -30,6 +30,11 @@ var errCrossOriginRedirect = errors.New("mcpclient: başka bir kökene yönlendi
 // The token goes only to the configured server's origin (scheme + host +
 // port), and a redirect is followed only inside that origin.
 func dialHTTP(ctx context.Context, skillID string, connection map[string]any) (*Session, error) {
+	return dialHTTPVia(ctx, skillID, connection, nil)
+}
+
+// dialHTTPVia is dialHTTP over base; nil is http.DefaultTransport.
+func dialHTTPVia(ctx context.Context, skillID string, connection map[string]any, base http.RoundTripper) (*Session, error) {
 	raw, _ := connection["url"].(string)
 	if raw == "" {
 		return nil, fmt.Errorf("mcpclient: %s: connection.url is required for http", skillID)
@@ -46,7 +51,7 @@ func dialHTTP(ctx context.Context, skillID string, connection map[string]any) (*
 	token, _ := connection["bearer_token_env"].(string)
 
 	t := &mcp.StreamableClientTransport{Endpoint: raw, HTTPClient: &http.Client{
-		Transport: &bearerTransport{token: token, origin: origin},
+		Transport: &bearerTransport{token: token, origin: origin, base: base},
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if target, ok := originOf(req.URL); !ok || target != origin {
 				return errCrossOriginRedirect

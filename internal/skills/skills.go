@@ -35,6 +35,9 @@ type Skill struct {
 	// MCPPolicy is type=mcp only (OA-02 faz 3) - nil means every tool is
 	// unknown effect/prompt approval, see MCPPolicy's doc comment.
 	MCPPolicy *MCPPolicy `yaml:"mcp_policy,omitempty" json:"mcp_policy,omitempty"`
+	// Botless (type=mcp) gives the connection to the person's own chats with no
+	// bot chosen, beside the bots it is assigned to.
+	Botless bool `yaml:"botless,omitempty" json:"botless,omitempty"`
 }
 
 // ErrDuplicateID is returned by Add when a skill with the given id already
@@ -88,6 +91,31 @@ func (t *Table) List() []Skill {
 		out = append(out, t.byID[id])
 	}
 	return out
+}
+
+// BotlessConnections are the ids of the active connections a chat with no bot
+// may use. One whose transport or environment cannot be read is left out: it
+// would otherwise end every such chat's turn, not one bot's.
+func (t *Table) BotlessConnections() []string {
+	if t == nil {
+		return nil
+	}
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+	var ids []string
+	for _, id := range t.order {
+		s := t.byID[id]
+		transport, _ := s.Connection["transport"].(string)
+		switch s.Connection["env"].(type) {
+		case nil, map[string]any, map[string]string:
+		default:
+			continue
+		}
+		if s.Botless && s.Type == "mcp" && (s.Active == nil || *s.Active) && (transport == "stdio" || transport == "http") {
+			ids = append(ids, id)
+		}
+	}
+	return ids
 }
 
 // Len returns the number of configured skills.
@@ -187,6 +215,20 @@ func RuntimeConnection(conn map[string]any) map[string]any {
 		default:
 			out[k] = v
 		}
+	}
+	return out
+}
+
+// ClaudeConnection is conn as Claude Code's --mcp-config wants it. It knows an
+// address-based server only by "type" and "headers": one written in Amadeus's
+// own keys ("transport", "bearer_token_env") it leaves out without a word.
+func ClaudeConnection(conn map[string]any) map[string]any {
+	if transport, _ := conn["transport"].(string); transport != "http" {
+		return RuntimeConnection(conn)
+	}
+	out := map[string]any{"type": "http", "url": conn["url"]}
+	if token, _ := conn["bearer_token_env"].(string); token != "" {
+		out["headers"] = map[string]any{"Authorization": "Bearer " + token}
 	}
 	return out
 }

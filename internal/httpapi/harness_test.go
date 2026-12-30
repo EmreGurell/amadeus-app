@@ -2554,8 +2554,9 @@ func TestHarnessApprovalResumesASessionAfterRestart(t *testing.T) {
 	// for the response.
 	deadline := time.Now().Add(5 * time.Second)
 	for {
+		// The file exists, empty, a moment before its content is in.
 		data, err := os.ReadFile(target)
-		if err == nil {
+		if err == nil && len(data) > 0 {
 			if string(data) != "restart sonrası" {
 				t.Fatalf("dosya içeriği = %q", data)
 			}

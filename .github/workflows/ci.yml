@@ -49,7 +49,9 @@ jobs:
           go-version-file: go.mod
           cache: true
       - run: go vet ./internal/clipath ./internal/proctree ./internal/mcpexec && go test -count=1 ./internal/clipath ./internal/proctree ./internal/sqlitefile
+      - run: go test -count=1 -run 'BatchFile' ./internal/mcpclient
       - run: go test -count=1 -run 'GitShell|TheShellsOwn' ./internal/harness/approval
+      - run: go test -count=1 -run 'AFolderBeside|WindowsPaths' ./internal/memory/notes
       - run: go build -o gateway.exe ./apps/gateway/cmd/gateway && node scripts/ci/gateway-smoke.mjs gateway.exe
       - run: ./scripts/ci/windows-terminal-test.ps1
 

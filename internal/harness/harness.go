@@ -94,6 +94,8 @@ type Loop struct {
 	// compactNotes are what a compaction's summary carries after the summary
 	// itself, in order (WithCompactNote, H7.1a); none: nothing.
 	compactNotes []func(context.Context) string
+	// emptyRetry: WithEmptyAnswerRetry.
+	emptyRetry bool
 }
 
 // WithCompactNote gives a compaction's summary block one more part, right
@@ -430,6 +432,10 @@ func (l *Loop) Run(ctx context.Context, req RunRequest, onEvent func(router.Stre
 	cs := l.newContextState(req.SessionID, messages)
 	schemas := l.schemas(ctx, cs.window)
 
+	// askedAgain: the model's last answer was empty and this request is the one
+	// more it gets for the whole Run (WithEmptyAnswerRetry).
+	askedAgain, emptyRetried := false, false
+
 	for turn := 0; turn < l.maxTurns; turn++ {
 		result.Turns = turn + 1
 
@@ -463,6 +469,9 @@ func (l *Loop) Run(ctx context.Context, req RunRequest, onEvent func(router.Stre
 			if l.todoWriteOffered() {
 				sent = withTodoReminders(sent)
 			}
+			if askedAgain {
+				sent = withEmptyAnswerNote(sent)
+			}
 			return ProviderRequest{
 				System:    system,
 				Messages:  sent,
@@ -495,6 +504,16 @@ func (l *Loop) Run(ctx context.Context, req RunRequest, onEvent func(router.Stre
 		}
 
 		addUsage(&result, turnResult)
+		askedAgain = false
+		empty := l.emptyRetry && emptyAnswer(turnResult)
+		if empty && !emptyRetried && turnResult.StopReason != StopMaxTokens && turn+1 < l.maxTurns {
+			// Not kept in the conversation: an empty assistant message says
+			// nothing, and some providers refuse one.
+			askedAgain, emptyRetried = true, true
+			log.Printf("harness: turn %d: model boş yanıt verdi, bir kez daha soruluyor", turn+1)
+			onEvent(router.StreamEvent{Type: "provider_retry", Message: emptyRetryTR, Attempt: 2, MaxAttempts: 2, RetryAt: time.Now()})
+			continue
+		}
 
 		assistant := Message{Role: RoleAssistant, Content: turnResult.Content, ToolCalls: turnResult.ToolCalls, Reasoning: turnResult.Reasoning, TurnID: req.TurnID}
 		messages = append(messages, assistant)
@@ -512,6 +531,9 @@ func (l *Loop) Run(ctx context.Context, req RunRequest, onEvent func(router.Stre
 				if messages, took = l.takePendingInput(ctx, req, messages, onEvent); took {
 					continue
 				}
+			}
+			if empty {
+				onEvent(router.StreamEvent{Type: "notice", Message: emptyAnswerNotice(turnResult.StopReason)})
 			}
 			result.StopReason = turnResult.StopReason
 			result.Messages = messages
@@ -1102,6 +1124,8 @@ func toStreamEvent(e ProviderEvent) (router.StreamEvent, bool) {
 	switch e.Type {
 	case EventThinking:
 		return router.StreamEvent{Type: "thinking", Delta: e.Delta}, true
+	case EventNotice:
+		return router.StreamEvent{Type: "notice", Message: e.Delta}, true
 	case EventToolUse:
 		return router.StreamEvent{}, false
 	default:

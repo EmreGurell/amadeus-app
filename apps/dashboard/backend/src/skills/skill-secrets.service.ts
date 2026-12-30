@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
@@ -8,6 +8,8 @@ import { join } from 'node:path';
 // "MCP config şeması" section ($SECRET:<key>). A value without this prefix
 // is treated as raw secret material that needs redacting on write.
 const SECRET_PREFIX = '$SECRET:';
+
+const SIGN_IN_KEY = 'sign_in';
 
 // resolveSecretsDir follows the same homedir()-based, env-overridable
 // convention db/client.ts already uses for the SQLite DB path
@@ -119,6 +121,30 @@ export class SkillSecretsService {
   // deleteKey drops one secret a replaced connection no longer uses.
   deleteKey(skillId: string, key: string): void {
     rmSync(secretPath(skillId, key), { force: true });
+  }
+
+  // A browser sign-in's renewal data (McpOAuthService): never part of the
+  // connection, never sent to the gateway. Renamed into place, since the only
+  // copy of a one-use refresh token must not be left half written.
+  writeSignIn(skillId: string, value: string): void {
+    const path = secretPath(skillId, SIGN_IN_KEY);
+    const next = `${path}.tmp`;
+    writeFileSync(next, value, { mode: 0o600 });
+    renameSync(next, path);
+  }
+
+  readSignIn(skillId: string): string | null {
+    try {
+      return this.read(skillId, SIGN_IN_KEY);
+    } catch (error) {
+      // Only a file that is not there means no sign-in; a disk in trouble passes.
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+      throw error;
+    }
+  }
+
+  deleteSignIn(skillId: string): void {
+    this.deleteKey(skillId, SIGN_IN_KEY);
   }
 
   private write(skillId: string, key: string, value: string): void {

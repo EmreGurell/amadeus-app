@@ -28,7 +28,8 @@ import (
 )
 
 // canaryListed identifies the legacy Claude-only rollout, and Antigravity's
-// agents with an MCP server, which are always mediated. Explicit
+// agents with an MCP server and Codex's with an address-based one, which are
+// always mediated. Explicit
 // automation modes opt into mediation separately through mediationRequested.
 //
 // Deliberately does NOT check MediationAuditPath - prepareMediation needs
@@ -45,6 +46,13 @@ func canaryListed(deps *engine.Deps, agentID, brand string) bool {
 		// agy is given the bridge alone (cliexec refuses any other server), so
 		// an agent's assigned MCP servers have no other way in.
 		return assignsMCP(deps, agentID)
+	case "codex":
+		// An address-based server has no direct way into a Codex turn
+		// (skills.codexMCPServerFromSkill renders stdio alone), so an agent with
+		// one gets all of its servers through the bridge, with approval cards.
+		// Without an audit path no external call can run: such a gateway keeps
+		// the direct stdio servers it had.
+		return strings.TrimSpace(deps.MediationAuditPath) != "" && !strings.HasPrefix(agentID, "brand:") && assignsHTTPMCP(deps, agentID)
 	default:
 		return false
 	}
@@ -62,10 +70,22 @@ func canaryListed(deps *engine.Deps, agentID, brand string) bool {
 
 // assignsMCP reports whether the agent has an MCP server assigned.
 func assignsMCP(deps *engine.Deps, agentID string) bool {
+	return assignsMCPWhere(deps, agentID, func(skills.Skill) bool { return true })
+}
+
+// assignsHTTPMCP reports whether the agent has an address-based one.
+func assignsHTTPMCP(deps *engine.Deps, agentID string) bool {
+	return assignsMCPWhere(deps, agentID, func(s skills.Skill) bool {
+		transport, _ := s.Connection["transport"].(string)
+		return transport == "http"
+	})
+}
+
+func assignsMCPWhere(deps *engine.Deps, agentID string, match func(skills.Skill) bool) bool {
 	agent, found := deps.Agents.Resolve(agentID)
 	return found && slices.ContainsFunc(agent.SkillIDs, func(id string) bool {
 		skill, ok := deps.Skills.Resolve(id)
-		return ok && skill.Type == "mcp"
+		return ok && skill.Type == "mcp" && match(skill)
 	})
 }
 
@@ -135,7 +155,17 @@ func prepareMediation(ctx context.Context, deps *engine.Deps, req engine.Request
 	// A search worker has no assigned external tools to mediate (H6.3a): its
 	// registry is Read, Grep, Glob, CodeGraph and ReturnResult. The turn's mark says
 	// so; the agent table does not get a vote.
-	if req.PlanMode || req.ExploreWorker || !mediationRequested(deps, req.AgentID, brand) {
+	if req.PlanMode || req.ExploreWorker {
+		return nil, nil, nil
+	}
+	if req.MainChat && strings.TrimSpace(deps.MediationAuditPath) != "" {
+		// The person's own chat with no bot: only the connections given to such
+		// chats, always through the bridge and its approval cards.
+		if agent, ok := deps.BotlessAgent(req.AgentID); ok {
+			return mediate(ctx, deps, req, agent)
+		}
+	}
+	if !mediationRequested(deps, req.AgentID, brand) {
 		return nil, nil, nil
 	}
 	if strings.TrimSpace(deps.MediationAuditPath) == "" {
@@ -150,6 +180,10 @@ func prepareMediation(ctx context.Context, deps *engine.Deps, req engine.Request
 	if !ok {
 		return nil, nil, fmt.Errorf("httpapi: mediation: agent %q not found", req.AgentID)
 	}
+	return mediate(ctx, deps, req, agent)
+}
+
+func mediate(ctx context.Context, deps *engine.Deps, req engine.Request, agent agents.Agent) (*mcpbridge.Mediation, mcpapproval.AuditRecorder, error) {
 	mediation, err := mcpbridge.Prepare(ctx, mcpbridge.PrepareRequest{Agent: agent, Skills: deps.Skills, Workdir: req.WorkDir, Resources: deps.MCPResources})
 	if err != nil {
 		return nil, nil, fmt.Errorf("httpapi: mediation prepare: %w", err)

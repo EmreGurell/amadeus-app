@@ -931,7 +931,8 @@ func TestGoalLoopBlocksAfterThreeEmptyTurns(t *testing.T) {
 	f, p := newGoalLoopFixture(t, false)
 	s := goalChat(t, f, 20, nil, nil)
 	kickGoal(t, f, s.SessionID)
-	f.llm.queue(sseText(""), sseText(""), sseText(""))
+	// Each turn asks once more before it ends empty (harness.WithEmptyAnswerRetry).
+	f.llm.queue(sseText(""), sseText(""), sseText(""), sseText(""), sseText(""), sseText(""))
 	var last []string
 	for range 3 {
 		d := p.expect(t, goalStarted)

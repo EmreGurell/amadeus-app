@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"amadeus/internal/envfilter"
 )
 
 // dialStdio spawns connection's command/args as a subprocess and speaks
@@ -19,13 +21,11 @@ import (
 // already established for this shape (codexprofile.go's
 // renderMCPServerBlock, materialize.go's materializeMCP).
 //
-// Env is deliberately minimal: PATH (so `npx`/`docker` on this machine's
-// PATH resolve) plus exactly the binding's own explicit env values - not
-// a full inherited-environment passthrough (design doc 4.4: "env yalnız
-// gerekli PATH/runtime ve o binding'in açık env değerleri"). A server that
-// needs more than that from its environment is a real operational gap to
-// discover during phase 10's live per-agent acceptance, not something to
-// quietly widen here.
+// Env is deliberately minimal: what any program needs to run at all
+// (envfilter.BaseNames: PATH, the home and temp folders, the locale, and on
+// Windows the system's own folders) plus exactly the binding's own explicit
+// env values - not a full inherited-environment passthrough (design doc 4.4).
+// None of the base names carries a credential.
 func dialStdio(ctx context.Context, skillID string, connection map[string]any) (*Session, error) {
 	command, _ := connection["command"].(string)
 	if command == "" {
@@ -45,7 +45,12 @@ func dialStdio(ctx context.Context, skillID string, connection map[string]any) (
 	// caller passing a short request-scoped ctx here must not have this
 	// session's subprocess killed out from under a still-open connection.
 	cmd := exec.Command(command, args...)
-	cmd.Env = []string{"PATH=" + os.Getenv("PATH")}
+	cmd.Env = []string{}
+	for _, name := range envfilter.BaseNames() {
+		if value, ok := os.LookupEnv(name); ok {
+			cmd.Env = append(cmd.Env, name+"="+value)
+		}
+	}
 	if env, ok := connection["env"].(map[string]any); ok && len(env) > 0 {
 		keys := make([]string, 0, len(env))
 		for k := range env {
@@ -134,7 +139,7 @@ func (p *processInput) Close() error {
 			return err
 		}
 	}
-	if err := p.cmd.Process.Kill(); err != nil {
+	if err := killServer(p.cmd.Process); err != nil {
 		return err
 	}
 	if err, ok := wait(); ok {
