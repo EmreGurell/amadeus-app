@@ -9,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"amadeus/internal/winpath"
 )
 
 type pathGrant struct {
@@ -155,7 +157,7 @@ func (w *Workdir) checkRootOverlap(real string) error {
 
 func (w *Workdir) checkAllowedRoot(real string) error {
 	w.mu.RLock()
-	allowed := append([]string(nil), w.allowedRoots...)
+	allowed := winpath.Roots(w.allowedRoots, real)
 	w.mu.RUnlock()
 	within := false
 	for _, candidate := range allowed {

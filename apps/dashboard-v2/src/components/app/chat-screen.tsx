@@ -110,6 +110,7 @@ import { apiTargetOf, bodylessTargetTail, decodeSessionId } from "@/lib/session-
 import { backfillAgentAvatars } from "@/lib/avatar-backfill";
 import { useChatSlashMenu } from "@/hooks/use-chat-slash-menu";
 import { chatProjectIdForChat } from "@/lib/chat-project-draft";
+import { folderName } from "@/lib/project-path";
 import { locale, t, tServer } from "@amadeus/chat-core/i18n";
 
 interface Props {
@@ -384,7 +385,7 @@ export function ContextBar({ project, projects, adhocWorkdir, branch, locked, mi
   const environmentName = environment && environment.value !== LOCAL_ENV ? current?.name ?? t("Sunucu") : t("Yerel");
   const choices = environment?.servers ?? [];
   const projectName = missingProject ? t("Proje silinmiş") : project?.name ?? (locked && adhocWorkdir
-    ? adhocWorkdir.replace(/\/+$/, "").split("/").pop() : null);
+    ? folderName(adhocWorkdir) : null);
   return <div className="composer-context-glass relative z-0 mx-5 -mb-3 flex h-11 items-start gap-4 rounded-t-xl bg-surface-raised px-4 pt-2.5 text-xs">
     <DropdownMenu>
       <DropdownMenuTrigger disabled={locked} className={`flex items-center gap-2 ${projectName && !missingProject ? "text-foreground" : "text-text-dim"}`}>

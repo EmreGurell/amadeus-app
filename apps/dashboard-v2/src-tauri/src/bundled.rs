@@ -78,6 +78,9 @@ impl Runtime {
     pub(crate) fn gateway(&self, tokens: &Tokens) -> io::Result<Command> {
         let mut command = self.command(GATEWAY, "gateway")?;
         private_dir(&self.gateway_data())?;
+        for dir in self.own_work_dirs() {
+            private_dir(&dir)?;
+        }
         command
             .current_dir(self.gateway_data())
             .args(self.gateway_args())
@@ -199,6 +202,32 @@ impl Runtime {
         ]
     }
 
+    /// Where the bots work inside the gateway's own folder: tasks, invited
+    /// agents and chats without a folder.
+    fn own_work_dirs(&self) -> [PathBuf; 3] {
+        ["work", "workers", "harness/chat-stream/workspaces"].map(|dir| self.gateway_data().join(dir))
+    }
+
+    /// The folders a session may be opened in. Home holds the others, so the
+    /// gateway keeps home itself, its hidden folders and the system's closed
+    /// (tools.ClosedInWideRoot); the bots' own folders are hidden ones and are
+    /// named for that. The first is where a task without a folder works;
+    /// Windows may have moved Documents away.
+    fn workdir_roots(&self) -> OsString {
+        let documents = Some(self.home.join("Documents")).filter(|dir| dir.is_dir());
+        let mut roots = OsString::new();
+        for dir in documents.into_iter().chain(self.own_work_dirs()) {
+            roots.push(dir);
+            roots.push(",");
+        }
+        roots.push(&self.home);
+        // Projects live anywhere on the drives there (winpath.EveryDrive).
+        if cfg!(windows) {
+            roots.push(r",*:\");
+        }
+        roots
+    }
+
     fn gateway_args(&self) -> Vec<OsString> {
         let data = self.gateway_data();
         let mut args: Vec<OsString> = Vec::new();
@@ -236,7 +265,7 @@ impl Runtime {
             flag(name, data.join(path).into());
         }
         flag("-tasks-runner-kind", "desktop".into());
-        flag("-allowed-workdir-roots", self.home.clone().into());
+        flag("-allowed-workdir-roots", self.workdir_roots());
         flag("-allowed-origins", "none".into());
         flag("-mcp-mediation-canary-agents", "*".into());
         args.push("-chat-journal".into());
@@ -369,6 +398,17 @@ mod tests {
             if value.is_absolute() && pair[0] != "-allowed-workdir-roots" {
                 assert!(value.starts_with(gateway), "{:?}", pair[0]);
             }
+        }
+    }
+
+    #[test]
+    fn home_is_never_the_only_folder_sessions_may_open_in() {
+        let roots = runtime().workdir_roots().into_string().unwrap();
+        let roots: Vec<_> = roots.split(',').map(Path::new).collect();
+        assert_eq!(roots.len(), if cfg!(windows) { 5 } else { 4 }, "{roots:?}");
+        assert_eq!(roots[3], Path::new("/home/someone"));
+        for dir in &roots[..3] {
+            assert!(dir.starts_with("/home/someone/.amadeus-app"), "{dir:?}");
         }
     }
 

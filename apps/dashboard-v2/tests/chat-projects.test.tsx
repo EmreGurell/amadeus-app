@@ -927,7 +927,10 @@ describe("chat projects", () => {
     ["/home/test/Documents", "/home/test"],
     ["/home/test/Projects/.dotfiles", "/home/test"],
     ["C:\\Users\\Test\\source\\app", "C:\\Users\\test"],
-  ])("accepts %s, a folder inside the home folder", async (folder, homeDir) => {
+    ["C:\\Projeler\\app", "C:\\Users\\test"],
+    ["D:\\Kod", "C:\\Users\\test"],
+    ["D:\\Users\\x", "C:\\Users\\test"],
+  ])("accepts %s with the home folder %s", async (folder, homeDir) => {
     expect(await pickAndRead(folder, homeDir)).toEqual({ alert: null, disabled: false });
   });
 
@@ -938,6 +941,17 @@ describe("chat projects", () => {
     ["/home/test/.ssh", "/home/test"],
     ["/home/test/Library/Mail", "/home/test"],
     ["C:\\Users\\test\\AppData\\Local", "C:\\Users\\test"],
+    ["C:\\", "C:\\Users\\test"],
+    ["D:\\", "C:\\Users\\test"],
+    ["C:\\Users", "C:\\Users\\test"],
+    ["C:\\Users\\test", "C:\\Users\\test"],
+    ["C:\\Users\\other\\x", "C:\\Users\\test"],
+    ["C:\\Windows\\x", "C:\\Users\\test"],
+    ["C:\\Program Files (x86)\\x", "C:\\Users\\test"],
+    ["C:\\$Recycle.Bin", "C:\\Users\\test"],
+    ["D:\\.gizli", "C:\\Users\\test"],
+    ["\\\\sunucu\\pay\\x", "C:\\Users\\test"],
+    ["D:\\Ev", "D:\\Ev\\test"],
   ])("warns and disables repo creation for %s", async (folder, homeDir) => {
     const { alert, disabled } = await pickAndRead(folder, homeDir);
     expect(alert).toContain("Bu klasörde çalışılamaz.");

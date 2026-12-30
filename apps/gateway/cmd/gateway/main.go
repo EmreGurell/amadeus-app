@@ -73,6 +73,7 @@ import (
 	"amadeus/internal/taskrunner"
 	"amadeus/internal/vaultconfig"
 	"amadeus/internal/vaultsearch"
+	"amadeus/internal/winpath"
 )
 
 const (
@@ -195,7 +196,7 @@ func main() {
 	tasksPollInterval := flag.Duration("tasks-poll-interval", taskrunner.DefaultPollInterval, "delay before polling the tasks backend again when no supported task was claimed")
 	secretsDir := flag.String("secrets-dir", ".secrets", "directory accounts.Account.secret_ref names a file in (Amadeus#20) - API keys and OAuth tokens are read from here at use time, never stored in the account table")
 	allowInsecure := flag.Bool("allow-insecure", false, "allow missing auth and unrestricted workdir/origin access for loopback-only development")
-	allowedWorkdirRoots := flag.String("allowed-workdir-roots", "", "comma-separated absolute directory roots accepted by harness and MCP workdir parameters; sandboxed commands may write in them too, except in a root that holds another one of the list (\"~/Documents,~\": work anywhere under home, write freely only in Documents). The first is the task runner's default directory")
+	allowedWorkdirRoots := flag.String("allowed-workdir-roots", "", "comma-separated absolute directory roots accepted by harness and MCP workdir parameters; sandboxed commands may write in them too, except in a root that holds another one of the list (\"~/Documents,~\": work anywhere under home, write freely only in Documents). On Windows \"*:\\\" stands for the ordinary folders of every drive. The first is the task runner's default directory")
 	allowedProjectRoots := flag.String("allowed-project-roots", "", "comma-separated absolute directory roots a project's repo_path must already live under, or that a project clone (Amadeus#27 6d-2) may be created under - empty means every project's repo_path is trusted as-is, today's behaviour, and cloning is refused rather than picking an unbounded location")
 	allowedOrigins := flag.String("allowed-origins", "", "comma-separated browser origins allowed to read gateway responses; use 'none' when no browser client exists")
 	tlsCert := flag.String("tls-cert", "", "path to the TLS certificate (must be used with -tls-key)")
@@ -938,6 +939,9 @@ func validateSecurityConfig(
 	}
 
 	for _, root := range config.allowedWorkdirRoots {
+		if root == winpath.EveryDrive && runtime.GOOS == "windows" {
+			continue
+		}
 		if !filepath.IsAbs(root) {
 			return securityConfig{}, fmt.Errorf("-allowed-workdir-roots entries must be absolute: %q", root)
 		}

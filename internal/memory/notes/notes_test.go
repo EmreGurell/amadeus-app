@@ -290,14 +290,6 @@ func TestWindowsPathsAreUnderstood(t *testing.T) {
 			t.Errorf("%s: %s %v", c.rel, got, in)
 		}
 	}
-	for _, c := range []struct {
-		drive, real string
-		want        bool
-	}{{"D:", `D:\Notes`, true}, {"D:", `D:\`, false}, {"c:", `c:\Notes`, false}, {`\\srv\x`, `\\srv\x\n`, false}, {"", "/etc", false}} {
-		if got := otherDrive("C:", c.drive, c.real); got != c.want {
-			t.Errorf("%s: %v", c.real, got)
-		}
-	}
 }
 
 func TestTheFolderIsChosen(t *testing.T) {

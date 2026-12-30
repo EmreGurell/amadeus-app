@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"amadeus/internal/harness/tools"
+	"amadeus/internal/winpath"
 )
 
 var (
@@ -36,6 +37,7 @@ func validateWorkdir(workDir string, allowedRoots []string) (string, error) {
 		return resolved, nil
 	}
 
+	allowedRoots = winpath.Roots(allowedRoots, resolved)
 	for _, root := range allowedRoots {
 		rootAbs, err := filepath.Abs(expandHome(root))
 		if err != nil {

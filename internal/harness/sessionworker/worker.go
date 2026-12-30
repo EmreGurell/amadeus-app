@@ -212,7 +212,7 @@ func (w *Worker) RunOnce(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if p := claim.PreviousOwner; p != "" && (p == w.baseOwner || strings.HasPrefix(p, w.baseOwner+"/")) && !w.resumable(claim.Item.Command) {
+	if w.ownLane(claim.PreviousOwner) && !w.resumable(claim.Item.Command) {
 		// A half-run command of this same worker (any of its lanes), back after
 		// its lease ran out while the machine slept: it is closed, not run a
 		// second time. Another owner's leftover (a gateway that died) is the
@@ -261,6 +261,11 @@ func (w *Worker) RunOnce(ctx context.Context) error {
 
 var errLeaseLostWhileRunning = errors.New("lease lost while the command ran")
 
+// ownLane says owner is this worker, in any of its lanes.
+func (w *Worker) ownLane(owner string) bool {
+	return owner != "" && (owner == w.baseOwner || strings.HasPrefix(owner, w.baseOwner+"/"))
+}
+
 // resumable says the command may run again after a lost lease (KeepForResume).
 func (w *Worker) resumable(cmd sessionlog.Command) bool {
 	return w.keepForResume != nil && w.keepForResume(cmd)
@@ -275,13 +280,14 @@ func (w *Worker) leaseLost(claim sessionlog.Claim, err error) error {
 	if !errors.Is(err, sessionlog.ErrLeaseLost) || w.resumable(claim.Item.Command) {
 		return err
 	}
-	closed, abandonErr := w.store.Abandon(context.Background(), claim, errLeaseLostWhileRunning.Error())
+	closed, holder, abandonErr := w.store.Abandon(context.Background(), claim, errLeaseLostWhileRunning.Error())
 	if abandonErr != nil {
 		log.Printf("sessionworker: a command with a lost lease could not be closed: %v", abandonErr)
 	}
 	// Not closed means another owner holds the command now and its turn is
-	// theirs to end.
-	if closed && w.onLeaseLost != nil {
+	// theirs to end. Another lane of this worker is no such owner: it has only
+	// picked the command up to close it (RunOnce) and leaves the report to us.
+	if (closed || w.ownLane(holder)) && w.onLeaseLost != nil {
 		w.onLeaseLost(claim.Item.Command)
 	}
 	return err

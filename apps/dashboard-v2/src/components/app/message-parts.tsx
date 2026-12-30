@@ -839,7 +839,7 @@ const STEP_ICONS: Record<ActivityKind, ToolStepIcon> = {
 
 // A long path keeps its last two segments, so the chip still names the file.
 function shortPath(path: string): string {
-  const parts = path.split("/").filter(Boolean);
+  const parts = path.split(/[\\/]/).filter(Boolean);
   return parts.length > 3 ? `…/${parts.slice(-2).join("/")}` : path;
 }
 
@@ -1089,7 +1089,7 @@ function turnFileChanges(items: TranscriptItem[]): { diffs: ToolDiff[]; lines: R
 // Each path's shortest trailing segments that no other path shares: "app.ts" alone, "a/app.ts" beside "b/app.ts",
 // with "…/" when segments were left out.
 function distinctFileNames(paths: string[]): Map<string, string> {
-  const segments = new Map(paths.map((path) => [path, path.split("/").filter(Boolean)]));
+  const segments = new Map(paths.map((path) => [path, path.split(/[\\/]/).filter(Boolean)]));
   const names = new Map<string, string>();
   for (const [path, parts] of segments) {
     let count = 1;

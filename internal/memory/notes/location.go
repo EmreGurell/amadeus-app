@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"amadeus/internal/memory/vaultread"
+	"amadeus/internal/winpath"
 )
 
 // Where the notes are is the person's choice (H4.4b), kept beside the undo
@@ -92,17 +93,26 @@ func checkFolder(folder string, closed []string) (string, error) {
 	}
 	rel, inHome := below(home, real)
 	disk, onVolume := below("/Volumes", real)
-	onVolume = onVolume && disk != "." || otherDrive(filepath.VolumeName(home), filepath.VolumeName(real), real)
+	onVolume = onVolume && disk != "." || winpath.Ordinary(home, real)
+	if _, around := below(real, home); around {
+		return "", ErrFolder("Ev klasörünün ya da diskin tamamı not klasörü olamaz; içinde bir klasör seç")
+	}
 	if (!inHome && !onVolume) || rel == "." {
 		return "", ErrFolder("Ev klasörünün içinden ya da bağlı bir diskten bir klasör seç")
 	}
+	place := disk
+	if inHome {
+		place = rel
+	} else if drive := filepath.VolumeName(real); drive != "" {
+		place = filepath.ToSlash(real[len(drive):])
+	}
+	for _, part := range strings.Split(place, "/") {
+		if strings.HasPrefix(part, ".") {
+			return "", ErrFolder("Gizli bir klasör not klasörü olamaz")
+		}
+	}
 	if inHome {
 		parts := strings.Split(vaultread.SameName(rel), "/")
-		for _, part := range parts {
-			if strings.HasPrefix(part, ".") {
-				return "", ErrFolder("Gizli bir klasör not klasörü olamaz")
-			}
-		}
 		// iCloud Drive, where Obsidian's own vaults are, is in Library.
 		if parts[0] == "appdata" || parts[0] == "library" && (len(parts) < 3 || parts[1] != "mobile documents") {
 			return "", ErrFolder("Sistem klasörü not klasörü olamaz")
@@ -150,10 +160,4 @@ func below(dir, p string) (string, bool) {
 func inside(rel string, sep rune) (string, bool) {
 	rel = strings.ReplaceAll(rel, string(sep), "/")
 	return rel, rel != ".." && !strings.HasPrefix(rel, "../")
-}
-
-// otherDrive says whether real is a folder on another drive than home's
-// (D:\Notes): Windows' own /Volumes. Not the drive itself and not a share.
-func otherDrive(home, drive, real string) bool {
-	return len(drive) == 2 && drive[1] == ':' && !strings.EqualFold(home, drive) && len(strings.Trim(real[2:], `\/`)) > 0
 }

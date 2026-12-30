@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"amadeus/internal/harness/filelock"
+	"amadeus/internal/winpath"
 )
 
 var errTurnIDExhausted = errors.New("checkpoint: tur kimliği türetilemedi")
@@ -621,6 +622,7 @@ type guard struct {
 	roots     []string
 	rootInfos []os.FileInfo
 	limited   bool
+	drives    bool // winpath.EveryDrive is among the roots
 }
 
 func newGuard(storeDir string, allowed []string) guard {
@@ -628,6 +630,10 @@ func newGuard(storeDir string, allowed []string) guard {
 	g.storeInfo, _ = os.Stat(storeDir)
 	for _, r := range allowed {
 		if r == "" {
+			continue
+		}
+		if r == winpath.EveryDrive {
+			g.drives = true
 			continue
 		}
 		abs, err := filepath.Abs(r)
@@ -673,6 +679,9 @@ func (g guard) inStore(p string) bool { return within(p, g.store, g.storeInfo) }
 
 func (g guard) allowed(p string) bool {
 	if !g.limited {
+		return true
+	}
+	if g.drives && len(winpath.Roots([]string{winpath.EveryDrive}, p)) > 0 {
 		return true
 	}
 	for i, r := range g.roots {

@@ -48,7 +48,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      - run: go vet ./internal/clipath ./internal/proctree ./internal/mcpexec && go test -count=1 ./internal/clipath ./internal/proctree ./internal/sqlitefile
+      - run: go vet ./internal/clipath ./internal/proctree ./internal/mcpexec && go test -count=1 ./internal/clipath ./internal/proctree ./internal/sqlitefile ./internal/winpath
       - run: go test -count=1 -run 'BatchFile' ./internal/mcpclient
       - run: go test -count=1 -run 'GitShell|TheShellsOwn' ./internal/harness/approval
       - run: go test -count=1 -run 'AFolderBeside|WindowsPaths' ./internal/memory/notes

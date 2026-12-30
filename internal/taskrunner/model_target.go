@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"amadeus/internal/harness/tools"
+	"amadeus/internal/winpath"
 )
 
 type isolatedWorkdirExecutor interface {
@@ -145,6 +146,7 @@ func pathWithinRoots(path string, roots []string) error {
 	if len(roots) == 0 {
 		return nil
 	}
+	roots = winpath.Roots(roots, path)
 	for _, root := range roots {
 		rootAbs, err := filepath.Abs(root)
 		if err != nil {

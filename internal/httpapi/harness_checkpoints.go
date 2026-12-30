@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"amadeus/internal/harness/checkpoint"
+	"amadeus/internal/winpath"
 )
 
 // Checkpoints (H2.5b): a session's Write/Edit records and undo.
@@ -177,6 +178,10 @@ func checkpointRoots(deps *HarnessDeps, chats *ChatStreamSessions, sessionID str
 		return roots
 	}
 	for _, r := range allowed {
+		if r == winpath.EveryDrive {
+			roots = append(roots, r)
+			continue
+		}
 		if abs, err := filepath.Abs(expandHome(r)); err == nil {
 			roots = append(roots, abs)
 		}

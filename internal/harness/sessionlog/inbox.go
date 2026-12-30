@@ -572,14 +572,15 @@ func (s *Store) finish(ctx context.Context, claim Claim, status, message string,
 // model calls and tool side effects. It acts only while the row is still this
 // claim's (same owner and generation, lease over or not); a command another
 // owner has claimed since is left alone. It says whether the command is closed
-// now, by this call or by an earlier one: false means somebody else holds it.
-func (s *Store) Abandon(ctx context.Context, claim Claim, message string) (bool, error) {
+// now, by this call or by an earlier one: false means somebody else holds it,
+// and holder is who ("" for a command that waits in the queue).
+func (s *Store) Abandon(ctx context.Context, claim Claim, message string) (closed bool, holder string, err error) {
 	if s == nil || s.db == nil {
-		return false, errors.New("sessionlog: store is closed")
+		return false, "", errors.New("sessionlog: store is closed")
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return false, fmt.Errorf("sessionlog: begin abandon: %w", err)
+		return false, "", fmt.Errorf("sessionlog: begin abandon: %w", err)
 	}
 	defer tx.Rollback()
 	now := time.Now().UTC().Format(time.RFC3339Nano)
@@ -588,25 +589,25 @@ func (s *Store) Abandon(ctx context.Context, claim Claim, message string) (bool,
 		WHERE inbox_seq = ? AND status = 'running' AND owner_id = ? AND lease_generation = ?`,
 		message, now, claim.Item.Seq, claim.OwnerID, claim.Generation)
 	if err != nil {
-		return false, fmt.Errorf("sessionlog: abandon inbox: %w", err)
+		return false, "", fmt.Errorf("sessionlog: abandon inbox: %w", err)
 	}
 	changed, _ := result.RowsAffected()
 	if changed != 1 {
-		var status string
-		if err := tx.QueryRowContext(ctx, `SELECT status FROM command_inbox WHERE inbox_seq = ?`, claim.Item.Seq).Scan(&status); err != nil {
-			return false, fmt.Errorf("sessionlog: abandon read status: %w", err)
+		var status, owner string
+		if err := tx.QueryRowContext(ctx, `SELECT status, owner_id FROM command_inbox WHERE inbox_seq = ?`, claim.Item.Seq).Scan(&status, &owner); err != nil {
+			return false, "", fmt.Errorf("sessionlog: abandon read status: %w", err)
 		}
-		return status != "running" && status != "queued", nil
+		return status != "running" && status != "queued", owner, nil
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM session_leases
 		WHERE session_id = ? AND owner_id = ? AND generation = ?`,
 		claim.Item.Command.SessionID, claim.OwnerID, claim.Generation); err != nil {
-		return false, fmt.Errorf("sessionlog: abandon lease: %w", err)
+		return false, "", fmt.Errorf("sessionlog: abandon lease: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
-		return false, fmt.Errorf("sessionlog: commit abandon: %w", err)
+		return false, "", fmt.Errorf("sessionlog: commit abandon: %w", err)
 	}
-	return true, nil
+	return true, "", nil
 }
 
 func (s *Store) readInboxByCommand(ctx context.Context, commandID string) (InboxItem, error) {

@@ -8,7 +8,7 @@
 // --clis also starts a sign-in and a chat with claude, codex and agy. It needs
 // them installed and opens sign-in pages, so it is for a throwaway machine.
 import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -19,6 +19,14 @@ const data = join(home, ".amadeus-app");
 const project = join(home, "proje klasörü");
 mkdirSync(data);
 mkdirSync(project);
+// As the package names them (bundled.rs, workdir_roots), without a Documents folder.
+const own = ["work", "workers", join("harness", "chat-stream", "workspaces")].map((dir) => join(data, dir));
+for (const dir of [...own, join(home, ".gizli"), join(home, "Library")]) mkdirSync(dir, { recursive: true });
+
+// The person's projects elsewhere on the computer (Windows).
+const windows = process.platform === "win32";
+const drives = windows ? ["C:\\", "D:\\"].filter((drive) => existsSync(drive)) : [];
+const outside = drives.map((drive) => mkdtempSync(join(drive, "amadeus smoke ")));
 
 // The model: writes a file, edits it, reads it with a command, then repeats what it got.
 const text = "kaydedildi, \"tırnak\" ve ş";
@@ -62,7 +70,7 @@ const key = "smoke-key-smoke-key-smoke-key-1234567";
 const base = "http://127.0.0.1:18911";
 const paths = { accounts: "accounts.yaml", agents: "agents.yaml", roles: "roles.yaml", "receipt-dir": "receipts", "vault-config": "vault-config.json", "vault-clone": "vault-clone", "vault-index": "vault-index", "approval-log": "approvals.jsonl", "worktree-base-dir": "work", "skills-dir": "skills", "accounts-config-base-dir": "accounts", "harness-dir": "harness", "attachments-dir": "attachments", "secrets-dir": ".secrets" };
 const gateway = spawn(resolve(binary), [
-  "-addr", "127.0.0.1:18911", "-allowed-workdir-roots", home, "-allowed-origins", "none", "-mcp-mediation-canary-agents", "*", "-chat-journal",
+  "-addr", "127.0.0.1:18911", "-allowed-workdir-roots", [...own, home, ...(windows ? ["*:\\"] : [])].join(","), "-allowed-origins", "none", "-mcp-mediation-canary-agents", "*", "-chat-journal",
   ...Object.entries(paths).flatMap(([name, file]) => [`-${name}`, join(data, file)]),
 ], {
   cwd: data, windowsHide: true, stdio: ["ignore", "pipe", "pipe"],
@@ -78,7 +86,7 @@ async function call(method, path, body) {
   const response = await fetch(base + path, { method, body: body && JSON.stringify(body), headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, signal: AbortSignal.timeout(150_000) });
   return { status: response.status, body: await response.text() };
 }
-const chat = (brand, prompt) => call("POST", "/v1/chat/stream", { ...(brand === "lmstudio" ? { agent_id: "bot" } : { brand, account_id: `${brand}-1` }), prompt, session_id: `smoke-${brand}`, conversation_id: `smoke-${brand}`, client_message_id: `m-${brand}`, workdir: project, approval_mode: "full_auto" });
+const chat = (brand, prompt, workdir = project, id = `smoke-${brand}`) => call("POST", "/v1/chat/stream", { ...(brand === "lmstudio" ? { agent_id: "bot" } : { brand, account_id: `${brand}-1` }), prompt, session_id: id, conversation_id: id, client_message_id: `m-${id}`, ...(workdir && { workdir }), approval_mode: "full_auto" });
 
 let failed = false;
 const check = (name, ok, detail) => {
@@ -94,6 +102,20 @@ try {
   check("the file it wrote", (() => { try { return readFileSync(join(project, "not.txt"), "utf8") === `${text}\n`; } catch { return false; } })(), "other content");
   const journal = await call("GET", "/v1/chat/conversations/smoke-lmstudio/items");
   check("the chat's journal", journal.status === 200 && journal.body.includes("bitti"), `${journal.status} ${journal.body.slice(0, 1000)}`);
+  // The one route that only looks at a folder; every other one asks the same rule.
+  const opens = async (dir) => !(await call("GET", `/v1/project-git-status?repo_path=${encodeURIComponent(dir)}`)).body.includes("outside allowed roots");
+  const folders = { home: [home, false], hidden: [join(home, ".gizli"), false], Library: [join(home, "Library"), false], "the gateway's data": [data, false], project: [project, true], work: [own[0], true], workers: [own[1], true], chats: [own[2], true] };
+  for (const dir of outside) folders[dir] = [dir, true];
+  if (windows) for (const dir of [...drives, "C:\\Windows", "C:\\Program Files", "C:\\Users\\Public"]) folders[dir] = [dir, false];
+  const wrong = [];
+  for (const [name, [dir, open]] of Object.entries(folders)) if ((await opens(dir)) !== open) wrong.push(`${name}: want ${open ? "open" : "closed"}`);
+  check("home itself and its hidden folders are closed, the bots' own are open", !wrong.length, wrong.join("\n"));
+  const scratch = await chat("lmstudio", "çalış", null, "smoke-scratch");
+  check("a chat without a folder works", scratch.status === 200 && scratch.body.includes("bitti"), `${scratch.status} ${scratch.body.slice(0, 1500)}`);
+  for (const [i, dir] of outside.entries()) {
+    const reply = await chat("lmstudio", "çalış", dir, `smoke-outside-${i}`);
+    check(`a bot works in ${dir}`, reply.body.includes("bitti") && existsSync(join(dir, "not.txt")), `${reply.status} ${reply.body.slice(0, 1500)}`);
+  }
   if (flags.includes("--clis")) {
     for (const brand of ["claude", "codex", "antigravity"]) {
       const start = await call("POST", "/v1/accounts/login", { account_id: `${brand}-1`, brand });
@@ -116,6 +138,7 @@ try {
   gateway.kill();
   model.close();
   await wait(500);
+  for (const dir of outside) try { rmSync(dir, { recursive: true, force: true }); } catch { /* still in use */ }
   try { rmSync(home, { recursive: true, force: true }); } catch { /* still in use on Windows */ }
 }
 process.exit(failed ? 1 : 0);

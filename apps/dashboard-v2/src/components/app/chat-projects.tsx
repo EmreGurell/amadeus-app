@@ -21,7 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { pickFolder } from "@/lib/folder-picker";
-import { normalizeProjectPath } from "@/lib/project-path";
+import { folderName, isWindowsPath, isWorkableFolder } from "@/lib/project-path";
 import { ChatListRow, ChatListRowsProvider } from "@/components/app/chat-list-row";
 import { ProjectSourcesPanel, useProjectSources } from "@/components/app/project-sources";
 import { t } from "@amadeus/chat-core/i18n";
@@ -506,24 +506,6 @@ export function formatRepoPath(repoPath: string, homeDir: string): string {
   return normalizedPath === normalizedHome ? "~" : `~/${normalizedPath.slice(normalizedHome.length + 1)}`;
 }
 
-// A folder inside the home folder: not the home folder itself, not a hidden
-// folder (settings, keys) and not the system's app data.
-function isWorkableFolder(repoPath: string, homeDir: string): boolean {
-  if (!homeDir) return false;
-  const normalizedRoot = normalizeProjectPath(homeDir, homeDir);
-  const normalizedPath = normalizeProjectPath(repoPath, homeDir);
-  const isWindowsPath = /^[A-Za-z]:\//.test(normalizedRoot);
-  const root = isWindowsPath ? normalizedRoot.toLocaleLowerCase("en-US") : normalizedRoot;
-  const path = isWindowsPath ? normalizedPath.toLocaleLowerCase("en-US") : normalizedPath;
-  if (!path.startsWith(`${root}/`)) return false;
-  const top = path.slice(root.length + 1).split("/")[0].toLocaleLowerCase("en-US");
-  return !top.startsWith(".") && top !== "library" && top !== "appdata";
-}
-
-function folderName(path: string): string {
-  return path.replaceAll("\\", "/").replace(/\/+$/, "").split("/").at(-1) ?? "";
-}
-
 function ProjectSessionsContent({ loading, error, sessions, onOpenSession, onShowAll, streamingSessionIds }: {
   loading: boolean; error: string | null; sessions: ChatProjectSession[];
   onOpenSession: (sessionId: number) => void; onShowAll?: () => void; streamingSessionIds?: ReadonlySet<number>;
@@ -666,12 +648,14 @@ export function AddRepoPage({ onCancel, onCreated, homeDir = "" }: {
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[13px] font-medium text-foreground">{repoPath ? folderName(repoPath) : t("Klasör seç")}</span>
             {repoPath ? <span className="block truncate font-mono text-[12px] text-muted-foreground" title={repoPath}>{formatRepoPath(repoPath, homeDir)}</span>
-              : <span className="block text-[12px] text-muted-foreground">{t("Ev klasörünün içinden bir klasör")}</span>}
+              : <span className="block text-[12px] text-muted-foreground">{isWindowsPath(homeDir) ? t("Bilgisayarındaki bir klasör") : t("Ev klasörünün içinden bir klasör")}</span>}
           </span>
           {repoPath && <span className="shrink-0 text-[12px] text-muted-foreground">{t("Değiştir")}</span>}
         </button>
         {repoPath && !validRepoPath && <p className="text-[12px] text-error" role="alert">
-          {t("Bu klasörde çalışılamaz. Ev klasörünün içinden bir klasör seç; ev klasörünün kendisi, gizli klasörler ve sistem klasörleri olmaz.")}
+          {isWindowsPath(homeDir)
+            ? t("Bu klasörde çalışılamaz. Başka bir klasör seç; sürücünün tamamı, kullanıcı klasörünün kendisi, gizli klasörler, sistem klasörleri ve ağ paylaşımları olmaz.")
+            : t("Bu klasörde çalışılamaz. Ev klasörünün içinden bir klasör seç; ev klasörünün kendisi, gizli klasörler ve sistem klasörleri olmaz.")}
         </p>}
         {repoPath && <label className="flex flex-col gap-2 text-[12px] font-medium text-foreground" htmlFor="new-repo-name">
           {t("Projenin adı")}

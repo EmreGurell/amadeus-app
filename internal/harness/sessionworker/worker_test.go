@@ -507,6 +507,45 @@ func TestAResumableCommandRunsAgainAfterALostLease(t *testing.T) {
 	}
 }
 
+// Seen on CI: another lane of the same worker picks the command up to close it
+// just before the lane that ran it gives it up. The turn is still reported.
+func TestALostLeaseHeldByAnotherLaneIsReported(t *testing.T) {
+	store := testStore(t)
+	enqueue(t, store, "command-1")
+	var lost atomic.Int32
+	started := make(chan struct{})
+	worker, err := New(Config{
+		Store: store, OwnerID: "worker-1",
+		Execute: func(ctx context.Context, _ sessionlog.Command, _ Attempt) error {
+			close(started)
+			<-ctx.Done()
+			return ctx.Err()
+		},
+		OnLeaseLost: func(sessionlog.Command) { lost.Add(1) },
+		LeaseTTL:    60 * time.Millisecond, PollInterval: time.Millisecond, RetryDelay: time.Millisecond, MaxAttempts: 3,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- worker.RunOnce(context.Background()) }()
+	<-started
+	if err := store.ExpireLeasesForTest(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.ClaimNext(context.Background(), "worker-1/2", time.Now(), time.Minute); err != nil {
+		t.Fatalf("the other lane could not take the command: %v", err)
+	}
+	select {
+	case <-done:
+	case <-time.After(3 * time.Second):
+		t.Fatal("the lost lease was never noticed")
+	}
+	if lost.Load() != 1 {
+		t.Fatalf("reported %d times, want 1", lost.Load())
+	}
+}
+
 // A command another owner took over is theirs: the lane that lost it does not
 // end its turn.
 func TestALostLeaseTakenByAnotherOwnerIsNotReported(t *testing.T) {

@@ -638,6 +638,8 @@ const en: Catalog = {
   "Bilgisayarındaki bir kod ya da belge klasörünü seç. Ona bağlı bir proje açılır; o projedeki sohbetlerde botlar bu klasörde çalışır.": "Choose a code or document folder on your computer. A project linked to it will be created; in chats in that project, bots work in this folder.",
   "Klasörü değiştir": "Change folder",
   "Ev klasörünün içinden bir klasör": "A folder inside your home folder",
+  "Bilgisayarındaki bir klasör": "A folder on your computer",
+  "Bu klasörde çalışılamaz. Başka bir klasör seç; sürücünün tamamı, kullanıcı klasörünün kendisi, gizli klasörler, sistem klasörleri ve ağ paylaşımları olmaz.": "Amadeus can't work in this folder. Choose another one; a whole drive, your user folder itself, hidden folders, system folders and network shares can't be used.",
   "Değiştir": "Change",
   "Bu klasörde çalışılamaz. Ev klasörünün içinden bir klasör seç; ev klasörünün kendisi, gizli klasörler ve sistem klasörleri olmaz.": "Amadeus can't work in this folder. Choose a folder inside your home folder; the home folder itself, hidden folders and system folders aren't allowed.",
   "Projenin adı": "Project name",
