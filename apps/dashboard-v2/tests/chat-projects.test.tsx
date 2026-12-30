@@ -6,7 +6,7 @@ import {
   AddRepoPage, ChatProjectPage, ChatProjectSessionLink, ChatProjectSettingsDialog, CreateChatProjectDialog,
   formatRepoPath, useChatProjects,
 } from "@/components/app/chat-projects";
-import { ApiError, type ChatProject, type ChatProjectSession, type ChatSession, type GroupRoom, type Project } from "@/lib/api";
+import { ApiError, type ChatProject, type ChatProjectSession, type ChatSession, type GroupRoom, type Project, withLinkedFolder } from "@/lib/api";
 import { markChatTurnFinished, markChatTurnRead } from "@/lib/chat-session-runtime";
 import { createManagedChatTurn, dispatchChatTurn, finishChatTurn, getChatTurnSidebarStatuses,
   moveChatTurn, subscribeToChatTurnSidebar } from "@/lib/chat-turn-manager";
@@ -831,6 +831,80 @@ describe("chat projects", () => {
 
     expect(mocks.apiJson).toHaveBeenCalledWith("backend", "PATCH", "/chat-projects/7", {
       name: "Research", icon: "folder", color: "blue", instructions: "", repo_id: 51,
+    });
+  });
+
+  describe("choosing a folder from the computer in the settings", () => {
+    const home = "C:\\Users\\test";
+    const button = (text: string) => Array.from(document.querySelectorAll("button")).find((item) => item.textContent?.trim() === text) ?? null;
+    const open = async (props: Partial<Parameters<typeof ChatProjectSettingsDialog>[0]> = {}) => {
+      mount(<ChatProjectSettingsDialog homeDir={home} onOpenChange={() => undefined} onSaved={() => undefined} open project={project()} {...props} />);
+      await settle();
+    };
+    const pick = async (folder: string | null) => {
+      mocks.pickFolder.mockResolvedValueOnce(folder);
+      click(button("Bilgisayardan klasör seç"));
+      await settle();
+    };
+    const posts = () => mocks.apiJson.mock.calls.filter((call) => call[1] === "POST");
+
+    it("registers a new folder on save, and only once when linking fails", async () => {
+      const repo = { ...repository(60, "site"), repo_path: "D:\\work\\site" };
+      let failures = 1;
+      mocks.apiJson.mockImplementation((_service: string, method: string) => {
+        if (method === "POST") return Promise.resolve(repo);
+        return failures-- > 0 ? Promise.reject(new ApiError(500, "down")) : Promise.resolve(project({ repo }));
+      });
+      const onSaved = vi.fn();
+      await open({ onSaved });
+      await pick("D:\\work\\site");
+      expect(mocks.pickFolder).toHaveBeenCalledWith(home);
+      expect(document.body.textContent).toContain("D:\\work\\site");
+      expect(posts()).toHaveLength(0);
+      click(button("Kaydet"));
+      await settle();
+      expect(document.body.textContent).toContain("Proje ayarları kaydedilemedi.");
+      click(button("Kaydet"));
+      await settle();
+      expect(posts()).toEqual([["backend", "POST", "/projects", { name: "site", repo_path: "D:\\work\\site", vault_note: "site" }]]);
+      expect(mocks.apiJson).toHaveBeenLastCalledWith("backend", "PATCH", "/chat-projects/7", expect.objectContaining({ repo_id: 60 }));
+      expect(onSaved).toHaveBeenCalledTimes(1);
+    });
+
+    it("uses the registered folder with the same path", async () => {
+      const repo = { ...repository(61, "site"), repo_path: "d:/Work/site" };
+      mocks.apiJson.mockResolvedValue(project({ repo }));
+      await open({ repositories: [repo] });
+      await pick("D:\\work\\site");
+      click(button("Kaydet"));
+      await settle();
+      expect(posts()).toHaveLength(0);
+      expect(mocks.apiJson).toHaveBeenLastCalledWith("backend", "PATCH", "/chat-projects/7", expect.objectContaining({ repo_id: 61 }));
+    });
+
+    it("knows the project's own folder before the list of folders arrives", async () => {
+      const repo = { ...repository(63, "site"), repo_path: "D:\\work\\site" };
+      mocks.apiJson.mockResolvedValue(project({ repo }));
+      await open({ project: project({ repo }) });
+      mocks.pickFolder.mockResolvedValueOnce("D:\\work\\site");
+      click(button("Değiştir"));
+      await settle();
+      click(button("Kaydet"));
+      await settle();
+      expect(posts()).toHaveLength(0);
+      expect(withLinkedFolder([], repo).map((item) => item.id)).toEqual([63]);
+      expect(withLinkedFolder([repo], repo)).toHaveLength(1);
+    });
+
+    it("refuses a folder of another project and one bots can't work in", async () => {
+      const repo = { ...repository(62, "site"), repo_path: "D:\\work\\site" };
+      await open({ repositories: [repo], chatProjects: [project({ id: 8, repo })] });
+      await pick("D:\\work\\site");
+      expect(document.body.textContent).toContain("Bu klasör başka bir projeye bağlı.");
+      await pick("C:\\Windows");
+      expect(document.body.textContent).toContain("Bu klasörde çalışılamaz.");
+      await pick(null);
+      expect(button("Bağlantıyı kaldır")).toBeNull();
     });
   });
 

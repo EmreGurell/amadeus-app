@@ -612,6 +612,8 @@ const en: Catalog = {
   "Proje ayarları kaydedilemedi.": "Couldn't save project settings.",
   "Bağlantıyı kaldır": "Remove connection",
   "Klasör seç": "Choose folder",
+  "Bilgisayardan klasör seç": "Choose a folder from the computer",
+  "Ya da eklenmiş bir klasör seç": "Or choose an added folder",
   " · başka projeye bağlı": " · linked to another project",
   "Talimatlar": "Instructions",
   "Bu projedeki sohbetlerde Amadeus bu talimatlara uyar.": "In chats in this project, Amadeus follows these instructions.",

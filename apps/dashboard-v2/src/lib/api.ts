@@ -414,6 +414,12 @@ export interface ChatProject {
   updated_at: string;
 }
 
+// A folder just linked in the settings is on the project before the list of folders is read again; without it the
+// composer would hold the first message back.
+export function withLinkedFolder(projects: Project[], repo: ChatProject["repo"]): Project[] {
+  return repo && !projects.some((item) => item.id === repo.id) ? [...projects, { ...repo, vault_note: repo.name }] : projects;
+}
+
 export type ProjectSourceKind = "file" | "text" | "url" | "vault";
 export type ProjectSourceStatus = "pending" | "ready" | "error";
 export type ProjectSourceSummaryStatus = "pending" | "ready" | "failed";

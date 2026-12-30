@@ -21,7 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { pickFolder } from "@/lib/folder-picker";
-import { folderName, isWindowsPath, isWorkableFolder } from "@/lib/project-path";
+import { folderName, isWindowsPath, isWorkableFolder, sameFolder } from "@/lib/project-path";
 import { ChatListRow, ChatListRowsProvider } from "@/components/app/chat-list-row";
 import { ProjectSourcesPanel, useProjectSources } from "@/components/app/project-sources";
 import { t } from "@amadeus/chat-core/i18n";
@@ -237,30 +237,73 @@ export function CreateChatProjectDialog({ open, onOpenChange, onCreated }: {
   </Dialog>;
 }
 
+function unworkableFolderText(homeDir: string): string {
+  return isWindowsPath(homeDir)
+    ? t("Bu klasörde çalışılamaz. Başka bir klasör seç; sürücünün tamamı, kullanıcı klasörünün kendisi, gizli klasörler, sistem klasörleri ve ağ paylaşımları olmaz.")
+    : t("Bu klasörde çalışılamaz. Ev klasörünün içinden bir klasör seç; ev klasörünün kendisi, gizli klasörler ve sistem klasörleri olmaz.");
+}
+
 function useChatProjectSettings(project: ChatProject | null, open: boolean, onOpenChange: (open: boolean) => void,
-  onSaved: (project: ChatProject) => void) {
+  onSaved: (project: ChatProject) => void, repositories: Project[], chatProjects: ChatProject[], homeDir: string) {
   const [name, setName] = useState("");
   const [icon, setIcon] = useState<ChatProjectIcon>("folder");
   const [color, setColor] = useState<ChatProjectColor>("blue");
   const [instructions, setInstructions] = useState("");
   const [photo, setPhoto] = useState<string | null>(null);
   const [repoId, setRepoId] = useState<number | null>(null);
+  // A folder picked from the computer that isn't registered yet: registered on save, so cancelling leaves nothing behind.
+  const [newFolder, setNewFolder] = useState<string | null>(null);
+  // Registered here but not yet in the caller's list: a retry after a failed save uses it again.
+  const [addedRepo, setAddedRepo] = useState<Project | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const knownRepos = addedRepo && !repositories.some((repo) => repo.id === addedRepo.id) ? [...repositories, addedRepo] : repositories;
 
   useEffect(() => {
     if (!open || !project) return;
+    setNewFolder(null);
     setName(project.name); setIcon(project.icon); setColor(project.color); setRepoId(project.repo?.id ?? null);
     setInstructions(project.instructions); setPhoto(readProjectPhoto(project.id)); setError(null);
   }, [open, project?.id]);
+
+  const chooseFolder = async () => {
+    let folder: string | null;
+    try { folder = await pickFolder(homeDir || undefined); }
+    catch { setError(t("Klasör seçilemedi.")); return; }
+    if (folder === null) return;
+    if (!isWorkableFolder(folder, homeDir)) { setError(unworkableFolderText(homeDir)); return; }
+    const picked = folder;
+    // The linked folders too: the list of registered ones may not have arrived yet.
+    const linked = [project, ...chatProjects].flatMap((item) => item?.repo ? [item.repo] : []);
+    const registered = [...knownRepos, ...linked].filter((repo) => sameFolder(repo.repo_path, picked, homeDir));
+    const free = registered.find((repo) => !chatProjects.some((other) => other.id !== project?.id && other.repo?.id === repo.id));
+    if (registered.length > 0 && !free) { setError(t("Bu klasör başka bir projeye bağlı.")); return; }
+    setError(null);
+    setRepoId(free?.id ?? null);
+    setNewFolder(free ? null : picked);
+  };
+
+  const unlinkFolder = () => { setRepoId(null); setNewFolder(null); setError(null); };
 
   const saveProject = async () => {
     if (!project || !name.trim() || saving) return;
     setSaving(true);
     setError(null);
+    let linkedId = repoId;
+    if (newFolder !== null) {
+      try {
+        const label = limitProjectText(folderName(newFolder), PROJECT_NAME_MAX_LENGTH);
+        const repo = await apiJson<Project>("backend", "POST", "/projects", { name: label, repo_path: newFolder, vault_note: label });
+        linkedId = repo.id;
+        setAddedRepo(repo); setRepoId(repo.id); setNewFolder(null);
+      } catch {
+        setError(t("Klasör eklenemedi.")); setSaving(false);
+        return;
+      }
+    }
     try {
       const updated = await updateChatProject(project.id, {
-        name: name.trim(), icon, color, instructions, repo_id: repoId,
+        name: name.trim(), icon, color, instructions, repo_id: linkedId,
       });
       try { writeProjectPhoto(project.id, photo); }
       catch { onSaved(updated); setError(t("Ayarlar kaydedildi; fotoğraf bu bilgisayara kaydedilemedi.")); return; }
@@ -275,14 +318,18 @@ function useChatProjectSettings(project: ChatProject | null, open: boolean, onOp
     }
   };
   return { name, setName, icon, setIcon, color, setColor, photo, setPhoto, instructions, setInstructions, repoId, setRepoId,
-    error, saving, saveProject };
+    newFolder, knownRepos, chooseFolder, unlinkFolder, error, saving, saveProject };
 }
 
-function ProjectSettingsForm({ project, repositories, chatProjects, name, setName, icon, setIcon, color, setColor,
+function ProjectSettingsForm({ project, knownRepos, chatProjects, homeDir, newFolder, chooseFolder, unlinkFolder, name, setName, icon, setIcon, color, setColor,
   photo, setPhoto, instructions, setInstructions, repoId, setRepoId, error, saving, saveProject, onCancel }: {
   project: ChatProject;
-  repositories: Project[];
+  knownRepos: Project[];
   chatProjects: ChatProject[];
+  homeDir: string;
+  newFolder: string | null;
+  chooseFolder: () => Promise<void>;
+  unlinkFolder: () => void;
   name: string;
   setName: (name: string) => void;
   icon: ChatProjectIcon;
@@ -301,6 +348,8 @@ function ProjectSettingsForm({ project, repositories, chatProjects, name, setNam
   onCancel: () => void;
 }) {
   const [photoBusy, setPhotoBusy] = useState(false);
+  const linkedRepo = project.repo?.id === repoId ? project.repo : knownRepos.find((repo) => repo.id === repoId);
+  const linkedPath = newFolder ?? linkedRepo?.repo_path ?? "";
   return (
     <form className="px-5" onSubmit={(event) => { event.preventDefault(); if (!photoBusy) saveProject(); }}>
       <div className="flex items-center gap-2">
@@ -310,21 +359,27 @@ function ProjectSettingsForm({ project, repositories, chatProjects, name, setNam
       <ProjectPhotoPicker value={photo} onChange={setPhoto} onBusyChange={setPhotoBusy} disabled={saving} />
       <div className="mt-5 flex flex-col gap-2">
         <label className="text-[12px] font-medium text-foreground" htmlFor="project-repo">{t("Klasör")}</label>
-        {repoId !== null ? <div className="flex min-h-9 items-center gap-3 rounded-md border border-[var(--customize-border)] px-3">
-          <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">
-            {project.repo?.id === repoId ? project.repo.name : repositories.find((repo) => repo.id === repoId)?.name ?? t("Klasör")}
+        {repoId !== null || newFolder !== null ? <div className="flex min-h-9 items-center gap-3 rounded-md border border-[var(--customize-border)] px-3 py-1.5">
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[13px] text-foreground">{newFolder !== null ? folderName(newFolder) : linkedRepo?.name ?? t("Klasör")}</span>
+            {linkedPath && <span className="block truncate font-mono text-[11px] text-muted-foreground" title={linkedPath}>{formatRepoPath(linkedPath, homeDir)}</span>}
           </span>
-          <button className="shrink-0 text-[12px] text-muted-foreground hover:text-foreground" onClick={() => setRepoId(null)} type="button">{t("Bağlantıyı kaldır")}</button>
-        </div> : <select aria-label={t("Klasör")} className="h-9 rounded-md border border-[var(--customize-border)] bg-transparent px-3 text-[13px] text-foreground"
-          id="project-repo" onChange={(event) => setRepoId(event.target.value ? Number(event.target.value) : null)} value="">
-          <option className="bg-[var(--customize-panel)]" value="">{t("Klasör seç")}</option>
-          {repositories.map((repo) => {
-            const assignedElsewhere = chatProjects.some((candidate) => candidate.id !== project.id && candidate.repo?.id === repo.id);
-            return <option className="bg-[var(--customize-panel)]" disabled={assignedElsewhere} key={repo.id} value={repo.id}>
-              {repo.name}{assignedElsewhere ? t(" · başka projeye bağlı") : ""}
-            </option>;
-          })}
-        </select>}
+          <button className="shrink-0 text-[12px] text-muted-foreground hover:text-foreground" disabled={saving} onClick={() => void chooseFolder()} type="button">{t("Değiştir")}</button>
+          <button className="shrink-0 text-[12px] text-muted-foreground hover:text-foreground" disabled={saving} onClick={unlinkFolder} type="button">{t("Bağlantıyı kaldır")}</button>
+        </div> : <>
+          <Button className="h-9 justify-start gap-2 rounded-md border-[var(--customize-border)] px-3 text-[13px] font-normal" disabled={saving}
+            id="project-repo" onClick={() => void chooseFolder()} type="button" variant="outline"><AddFolderIcon size={16} />{t("Bilgisayardan klasör seç")}</Button>
+          {knownRepos.length > 0 && <select aria-label={t("Klasör")} className="h-9 rounded-md border border-[var(--customize-border)] bg-transparent px-3 text-[13px] text-foreground"
+            disabled={saving} onChange={(event) => setRepoId(event.target.value ? Number(event.target.value) : null)} value="">
+            <option className="bg-[var(--customize-panel)]" value="">{t("Ya da eklenmiş bir klasör seç")}</option>
+            {knownRepos.map((repo) => {
+              const assignedElsewhere = chatProjects.some((candidate) => candidate.id !== project.id && candidate.repo?.id === repo.id);
+              return <option className="bg-[var(--customize-panel)]" disabled={assignedElsewhere} key={repo.id} value={repo.id}>
+                {repo.name}{assignedElsewhere ? t(" · başka projeye bağlı") : ""}
+              </option>;
+            })}
+          </select>}
+        </>}
       </div>
       <div className="mt-5 flex flex-col gap-2">
         <label className="text-[12px] font-medium text-foreground" htmlFor="project-instructions">{t("Talimatlar")}</label>
@@ -343,18 +398,19 @@ function ProjectSettingsForm({ project, repositories, chatProjects, name, setNam
   );
 }
 
-export function ChatProjectSettingsDialog({ project, open, onOpenChange, onSaved, repositories = [], chatProjects = [] }: {
+export function ChatProjectSettingsDialog({ project, open, onOpenChange, onSaved, repositories = [], chatProjects = [], homeDir = "" }: {
   project: ChatProject | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSaved: (project: ChatProject) => void;
   repositories?: Project[];
   chatProjects?: ChatProject[];
+  homeDir?: string;
 }) {
-  const form = useChatProjectSettings(project, open, onOpenChange, onSaved);
+  const form = useChatProjectSettings(project, open, onOpenChange, onSaved, repositories, chatProjects, homeDir);
   return <Dialog onOpenChange={onOpenChange} open={open}>
     <ProjectDialogContent descriptionId="project-settings-description" onClose={() => onOpenChange(false)} title={t("Proje ayarları")}>
-      {project && <ProjectSettingsForm {...form} chatProjects={chatProjects} onCancel={() => onOpenChange(false)} project={project} repositories={repositories} />}
+      {project && <ProjectSettingsForm {...form} chatProjects={chatProjects} homeDir={homeDir} onCancel={() => onOpenChange(false)} project={project} />}
     </ProjectDialogContent>
   </Dialog>;
 }
@@ -515,13 +571,13 @@ function ProjectSessionsContent({ loading, error, sessions, onOpenSession, onSho
   return <ProjectSessionList onOpenSession={onOpenSession} onShowAll={onShowAll} sessions={sessions} streamingSessionIds={streamingSessionIds} />;
 }
 
-function ProjectDialogs({ project, settingsOpen, deleteState, repositories, chatProjects, onSettingsOpenChange, onProjectSaved }: {
+function ProjectDialogs({ project, settingsOpen, deleteState, repositories, chatProjects, homeDir, onSettingsOpenChange, onProjectSaved }: {
   project: ChatProject; settingsOpen: boolean; deleteState: ReturnType<typeof useChatProjectDeletion>;
-  repositories: Project[]; chatProjects: ChatProject[];
+  repositories: Project[]; chatProjects: ChatProject[]; homeDir: string;
   onSettingsOpenChange: (open: boolean) => void; onProjectSaved: (project: ChatProject) => void;
 }) {
   return <>
-    <ChatProjectSettingsDialog chatProjects={chatProjects} onOpenChange={onSettingsOpenChange} onSaved={onProjectSaved}
+    <ChatProjectSettingsDialog chatProjects={chatProjects} homeDir={homeDir} onOpenChange={onSettingsOpenChange} onSaved={onProjectSaved}
       open={settingsOpen} project={project} repositories={repositories} />
     <ConfirmDialog busy={deleteState.busy} description={<>{t("\"{projectName}\" silinecek. Sohbetler silinmez; projeden çıkarılır. Bu işlem geri alınamaz.", { projectName: project.name })}</>} error={deleteState.error}
       onConfirm={() => void deleteState.deleteProject()} onOpenChange={deleteState.setOpen} open={deleteState.open} title={t("Projeyi sil")} />
@@ -585,7 +641,7 @@ export function ChatProjectPage({ projectId, onProjectMissing, onProjectChanged,
       <ProjectSourcesPanel active={activeTab === "sources"} id="project-sources-panel" projectId={projectId} state={sources}
         requestedSourceId={openSourceId} onRequestHandled={onOpenSourceHandled} />
     </div>
-    <ProjectDialogs chatProjects={chatProjects ?? []} deleteState={deleteState} onProjectSaved={(updated) => { page.setProject(updated); onProjectChanged(); }}
+    <ProjectDialogs chatProjects={chatProjects ?? []} homeDir={homeDir ?? ""} deleteState={deleteState} onProjectSaved={(updated) => { page.setProject(updated); onProjectChanged(); }}
       onSettingsOpenChange={setSettingsOpen} project={page.project} repositories={repositories ?? []} settingsOpen={settingsOpen} />
   </main>;
 }
@@ -653,9 +709,7 @@ export function AddRepoPage({ onCancel, onCreated, homeDir = "" }: {
           {repoPath && <span className="shrink-0 text-[12px] text-muted-foreground">{t("Değiştir")}</span>}
         </button>
         {repoPath && !validRepoPath && <p className="text-[12px] text-error" role="alert">
-          {isWindowsPath(homeDir)
-            ? t("Bu klasörde çalışılamaz. Başka bir klasör seç; sürücünün tamamı, kullanıcı klasörünün kendisi, gizli klasörler, sistem klasörleri ve ağ paylaşımları olmaz.")
-            : t("Bu klasörde çalışılamaz. Ev klasörünün içinden bir klasör seç; ev klasörünün kendisi, gizli klasörler ve sistem klasörleri olmaz.")}
+          {unworkableFolderText(homeDir)}
         </p>}
         {repoPath && <label className="flex flex-col gap-2 text-[12px] font-medium text-foreground" htmlFor="new-repo-name">
           {t("Projenin adı")}

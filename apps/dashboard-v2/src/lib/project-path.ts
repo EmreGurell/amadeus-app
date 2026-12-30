@@ -42,6 +42,12 @@ export function isWindowsPath(path: string): boolean {
   return /^[A-Za-z]:[\\/]/.test(path);
 }
 
+export function sameFolder(left: string, right: string, homeDir: string): boolean {
+  const a = normalizeProjectPath(left, homeDir);
+  const b = normalizeProjectPath(right, homeDir);
+  return a === b || (isWindowsPath(a) && a.toLocaleLowerCase("en-US") === b.toLocaleLowerCase("en-US"));
+}
+
 export function folderName(path: string): string {
   return path.replaceAll("\\", "/").replace(/\/+$/, "").split("/").at(-1) ?? "";
 }

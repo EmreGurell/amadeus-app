@@ -65,7 +65,7 @@ import { useSidebarData } from "@/hooks/use-sidebar-data";
 import { useServers } from "@/lib/connection-client";
 import { chatIsDeleted, knownSessionIdsAfterRefresh } from "@/lib/chat-session-reconcile";
 import { encodeSessionId } from "@/lib/session-ref";
-import { apiJson, apiStream, archiveChatSession, updateChatSessionChatProject, type ChatSession } from "@/lib/api";
+import { apiJson, apiStream, archiveChatSession, updateChatSessionChatProject, withLinkedFolder, type ChatSession } from "@/lib/api";
 import { getStreamingChatSessionIds, markChatResultDelivered, subscribeToChatSessionRuntime } from "@/lib/chat-session-runtime";
 import { isChatOpen } from "@/lib/automation-notices";
 import { watchFinishedChats } from "@/lib/finish-chime";
@@ -1014,7 +1014,7 @@ function App() {
           <ChatProjectPage key={route.projectId} onOpenSession={(sessionId) => handleNavigate({ page: "chat", sessionId })}
             agents={sidebarAgents} streamingSessionIds={streamingSessionIds}
             onShowAllSessions={() => handleNavigate({ page: "project-chats", projectId: route.projectId })}
-            onProjectChanged={() => { void reloadChatProjects(); }} onProjectDeleted={onProjectDeleted}
+            onProjectChanged={() => { void reload(); void reloadChatProjects(); }} onProjectDeleted={onProjectDeleted}
             onProjectMissing={removeMissingChatProject} projectId={route.projectId} repositories={projects}
             chatProjects={chatProjects} homeDir={homeDir}
             openSourceId={projectSourceRequest?.projectId === route.projectId ? projectSourceRequest.sourceId : null}
@@ -1025,7 +1025,7 @@ function App() {
               composerPlaceholder={t("{projectName} içinde yeni sohbet", { projectName: project.name })}
               onNewChat={navigateToNewChat}
               onProjectChatStart={(submission, draftId) => acceptQuickChatSubmission(submission, draftId, false)}
-              sessions={sessions} projects={projects} onSessionCreated={onSessionCreated}
+              sessions={sessions} projects={withLinkedFolder(projects, project.repo)} onSessionCreated={onSessionCreated}
               onTranscriptAttachmentIdsChanged={updateChatTranscriptAttachmentIds}
               onSessionsChanged={reload} onForkEdit={onForkEdit} onForkBranch={onForkBranch} onResultContinue={onResultContinue}
               onForkAutoSendStarted={onForkAutoSendStarted} openSettings={openSettings}
