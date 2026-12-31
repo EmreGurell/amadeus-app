@@ -53,3 +53,10 @@
     Quit
   FunctionEnd
 !macroend
+
+; The app's own entry for its notifications (src/notifications.rs).
+!macro NSIS_HOOK_POSTUNINSTALL
+  ${If} $UpdateMode <> 1
+    DeleteRegKey HKCU "Software\Classes\AppUserModelId\${BUNDLEID}"
+  ${EndIf}
+!macroend

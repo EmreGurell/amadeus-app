@@ -392,27 +392,41 @@ mod system {
         });
     }
 
-    /// Windows knows an app by the shortcut the installer made. Where that is
-    /// gone the app introduces itself by name.
+    /// Windows shows notifications only of an app it knows: by the shortcut the
+    /// installer made, or by this entry. Its answer about an app that never showed
+    /// one is an error, which must not keep the first one back.
     pub(super) fn notifier(
         identifier: &str,
-    ) -> windows::core::Result<(ToastNotifier, NotificationSetting)> {
-        let id = HSTRING::from(identifier);
-        let known = || {
-            let notifier = ToastNotificationManager::CreateToastNotifierWithId(&id)?;
-            let setting = notifier.Setting()?;
-            Ok((notifier, setting))
-        };
-        known().or_else(|_: windows::core::Error| {
+    ) -> windows::core::Result<(ToastNotifier, Option<NotificationSetting>)> {
+        let notifier =
+            ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(identifier))?;
+        let setting = notifier.Setting().ok();
+        if setting.is_none() {
             introduce(identifier)?;
-            known()
-        })
+        }
+        Ok((notifier, setting))
     }
 
     fn introduce(identifier: &str) -> windows::core::Result<()> {
-        let key = HSTRING::from(format!("Software\\Classes\\AppUserModelId\\{identifier}"));
-        let name = HSTRING::from("DisplayName");
-        let value: Vec<u16> = "Amadeus\0".encode_utf16().collect();
+        let key = format!("Software\\Classes\\AppUserModelId\\{identifier}");
+        write_text(&key, "DisplayName", "Amadeus")?;
+        // The icon can only be a file of its own.
+        let Some(folder) = std::env::var_os("LOCALAPPDATA") else {
+            return Ok(());
+        };
+        let folder = std::path::PathBuf::from(folder).join(identifier);
+        let icon = folder.join("notification.png");
+        let written = std::fs::create_dir_all(&folder)
+            .and_then(|()| std::fs::write(&icon, include_bytes!("../icons/128x128.png")));
+        match (written, icon.to_str()) {
+            (Ok(()), Some(icon)) => write_text(&key, "IconUri", icon),
+            _ => Ok(()),
+        }
+    }
+
+    fn write_text(key: &str, name: &str, value: &str) -> windows::core::Result<()> {
+        let (key, name) = (HSTRING::from(key), HSTRING::from(name));
+        let value: Vec<u16> = value.encode_utf16().chain([0]).collect();
         // SAFETY: the strings end with a zero and outlive the call; the size is in bytes.
         unsafe {
             RegSetKeyValueW(
@@ -472,7 +486,7 @@ mod system {
     pub(super) async fn access(app: &AppHandle, _may_ask: bool) -> Access {
         let identifier = app.config().identifier.clone();
         tokio::task::spawn_blocking(move || match notifier(&identifier) {
-            Ok((_, NotificationSetting::Enabled)) => Access::Allowed,
+            Ok((_, None | Some(NotificationSetting::Enabled))) => Access::Allowed,
             Ok(_) => Access::Denied,
             Err(_) => Access::Unavailable,
         })
@@ -631,8 +645,7 @@ mod tests {
             format!("{title}{}", message.replace('\u{1}', " "))
         );
         const ID: &str = "app.amadeus.test";
-        let (_, setting) = system::notifier(ID).unwrap();
-        println!("setting: {setting:?}");
+        println!("setting: {:?}", system::notifier(ID).unwrap().1);
         let notification = Notification {
             title: title.into(),
             message: message.into(),
@@ -640,14 +653,13 @@ mod tests {
         };
         system::post(ID, &notification, || {}).unwrap();
         std::thread::sleep(std::time::Duration::from_secs(2));
+        println!("setting after: {:?}", system::notifier(ID).unwrap().1);
         let history = windows::UI::Notifications::ToastNotificationManager::History().unwrap();
         let listed = history
             .GetHistoryWithId(&HSTRING::from(ID))
-            .unwrap()
-            .Size()
-            .unwrap();
-        println!("listed: {listed}");
+            .and_then(|list| list.Size());
+        println!("listed: {listed:?}");
         let _ = history.ClearWithId(&HSTRING::from(ID));
-        assert_eq!(listed, 1);
+        assert_eq!(listed, Ok(1));
     }
 }
