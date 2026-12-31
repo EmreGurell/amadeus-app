@@ -3,15 +3,34 @@ import { t } from "@amadeus/chat-core/i18n";
 
 const MAX_DOWNLOAD_BYTES = 50 * 1024 * 1024;
 
-export async function notifySubagentApproval(agentName: string, toolName: string): Promise<void> {
+// `chat` is the session a click on the notification opens.
+export async function notifySubagentApproval(agentName: string, toolName: string, chat?: number): Promise<void> {
   if (!("__TAURI_INTERNALS__" in window)) return;
-  await invoke<void>("notify_subagent_approval", { agentName, toolName });
+  await invoke<void>("notify_subagent_approval", { message: t("{agentName} izin bekliyor: {toolName}", { agentName, toolName }), chat });
 }
 
 // False when the main process already showed this id (another window reported it first).
-export async function notifyAgentNotice(id: string, title: string, message: string): Promise<boolean> {
+export async function notifyAgentNotice(id: string, title: string, message: string, chat?: number): Promise<boolean> {
   if (!("__TAURI_INTERNALS__" in window)) return false;
-  return invoke<boolean>("notify_agent_notice", { id, title, message });
+  return invoke<boolean>("notify_agent_notice", { id, title, message, chat });
+}
+
+// "unasked": macOS has not put its question yet. "unavailable": not an installed app, or a system without notifications.
+export type NotificationAccess = "allowed" | "denied" | "unasked" | "unavailable";
+
+export async function notificationAccess(ask = false): Promise<NotificationAccess> {
+  if (!("__TAURI_INTERNALS__" in window)) return "unavailable";
+  return invoke<NotificationAccess>("notification_access", { ask });
+}
+
+// The chat of the notification clicked last, once.
+export async function takeNotificationChat(): Promise<number | null> {
+  return invoke<number | null>("notification_take_chat");
+}
+
+export async function openNotificationSettings(): Promise<void> {
+  if (!("__TAURI_INTERNALS__" in window)) return;
+  await invoke<void>("notification_settings_open");
 }
 
 export async function setSubagentApprovalBadge(count: number): Promise<void> {

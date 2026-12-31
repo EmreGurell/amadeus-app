@@ -2,8 +2,9 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { PendingSubagentApproval } from "@/lib/subagent-approval-status";
 
-const desktop = vi.hoisted(() => ({ notify: vi.fn(), badge: vi.fn() }));
-vi.mock("@/lib/desktop-bridge", () => ({ notifySubagentApproval: desktop.notify, setSubagentApprovalBadge: desktop.badge }));
+const desktop = vi.hoisted(() => ({ notify: vi.fn(), badge: vi.fn(), access: vi.fn(), settings: vi.fn() }));
+vi.mock("@/lib/desktop-bridge", () => ({ notifySubagentApproval: desktop.notify, setSubagentApprovalBadge: desktop.badge,
+  notificationAccess: desktop.access, openNotificationSettings: desktop.settings }));
 
 const NOW = Date.parse("2026-10-12T00:00:00Z");
 const ALL_ON = { subagentApproval: true, agentNotice: true, dockBadge: true };
@@ -40,6 +41,8 @@ describe("notification preferences", () => {
     window.localStorage.clear();
     desktop.notify.mockReset().mockResolvedValue(undefined);
     desktop.badge.mockReset().mockResolvedValue(undefined);
+    desktop.access.mockReset().mockResolvedValue("allowed");
+    desktop.settings.mockReset().mockResolvedValue(undefined);
     vi.spyOn(document, "hasFocus").mockReturnValue(false);
     vi.spyOn(console, "warn").mockImplementation(() => {});
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -101,9 +104,9 @@ describe("notification preferences", () => {
   it("flips the switches in the settings tab and saves them", async () => {
     const container = await mount(<Settings />);
     const toggle = (label: string) => container.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)!;
-    expect(toggle("Yardımcı bot izin istediğinde").getAttribute("aria-checked")).toBe("true");
-    await act(async () => { toggle("Yardımcı bot izin istediğinde").click(); });
-    expect(toggle("Yardımcı bot izin istediğinde").getAttribute("aria-checked")).toBe("false");
+    expect(toggle("Bot izin istediğinde").getAttribute("aria-checked")).toBe("true");
+    await act(async () => { toggle("Bot izin istediğinde").click(); });
+    expect(toggle("Bot izin istediğinde").getAttribute("aria-checked")).toBe("false");
     expect(toggle("Simgede izin sayısı").getAttribute("aria-checked")).toBe("true");
     expect(JSON.parse(window.localStorage.getItem(prefs.NOTIFICATION_STORAGE_KEY)!)).toEqual({ ...ALL_ON, subagentApproval: false });
     expect(toggle("Bot haber verdiğinde").getAttribute("aria-checked")).toBe("true");
@@ -119,6 +122,24 @@ describe("notification preferences", () => {
     await act(async () => { container.querySelector<HTMLButtonElement>('[aria-label="Simgede izin sayısı"]')!.click(); });
     expect(container.querySelector('[role="alert"]')!.textContent).toContain("kaydedilemedi");
     expect(container.querySelector('[aria-label="Simgede izin sayısı"]')!.getAttribute("aria-checked")).toBe("false");
+  });
+
+  it("says when the system hides the notifications, and asks where it never did", async () => {
+    const button = (container: HTMLElement, label: string) => [...container.querySelectorAll("button")].find((el) => el.textContent === label);
+    desktop.access.mockResolvedValue("denied");
+    const denied = await mount(<Settings />);
+    await act(async () => { button(denied, "Ayarları aç")!.click(); });
+    expect(desktop.settings).toHaveBeenCalledTimes(1);
+    // Allowed there: gone when the person comes back.
+    desktop.access.mockResolvedValue("allowed");
+    await act(async () => { window.dispatchEvent(new Event("focus")); });
+    expect(button(denied, "Ayarları aç")).toBeUndefined();
+    desktop.access.mockResolvedValue("unasked");
+    const unasked = await mount(<Settings />);
+    desktop.access.mockResolvedValue("allowed");
+    await act(async () => { button(unasked, "İzin ver")!.click(); });
+    expect(desktop.access).toHaveBeenLastCalledWith(true);
+    expect(button(unasked, "İzin ver")).toBeUndefined();
   });
 
   it("follows a change made in another window", async () => {

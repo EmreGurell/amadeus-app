@@ -745,12 +745,14 @@ dependencies = [
 name = "dashboard-v2"
 version = "0.1.0"
 dependencies = [
+ "block2",
  "futures-util",
  "getrandom 0.3.4",
  "keyring",
  "objc2",
  "objc2-app-kit",
  "objc2-foundation",
+ "objc2-user-notifications",
  "portable-pty",
  "reqwest",
  "serde",
@@ -764,6 +766,7 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
  "tokio",
+ "windows",
 ]
 
 [[package]]
@@ -2644,6 +2647,8 @@ version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9df9128cbbfef73cda168416ccf7f837b62737d748333bfe9ab71c245d76613e"
 dependencies = [
+ "bitflags 2.13.2",
+ "block2",
  "objc2",
  "objc2-foundation",
 ]

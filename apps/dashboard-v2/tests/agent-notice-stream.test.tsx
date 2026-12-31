@@ -84,7 +84,7 @@ it("notifies a notice of a running turn under the chat's name, and nothing when 
   act(() => { sent = state.send("devam", brandTarget("claude"), null, () => true); });
   await act(async () => { await vi.waitFor(() => expect(streams).toHaveLength(1)); });
   act(() => streams[0]!.line(notice(1, `ntc_live_${id}`, "Testler geçti")));
-  expect(mocks.notify.mock.calls).toEqual([[`ntc_live_${id}`, "Paketleme", "Testler geçti"]]);
+  expect(mocks.notify.mock.calls).toEqual([[`ntc_live_${id}`, "Paketleme", "Testler geçti", id]]);
   // A reconnect sends the same event again.
   act(() => streams[0]!.line(notice(1, `ntc_live_${id}`, "Testler geçti")));
   expect(mocks.notify).toHaveBeenCalledTimes(1);
@@ -101,7 +101,7 @@ it("notifies files handed to the person from a running and from a recovered turn
   act(() => { sent = state.send("devam", brandTarget("claude"), null, () => true); });
   await act(async () => { await vi.waitFor(() => expect(streams).toHaveLength(1)); });
   act(() => streams[0]!.line(file(1, `fil_live_${id}`)));
-  expect(mocks.notify.mock.calls).toEqual([[`fil_live_${id}`, "Paketleme", "Bir dosya gönderildi"]]);
+  expect(mocks.notify.mock.calls).toEqual([[`fil_live_${id}`, "Paketleme", "Bir dosya gönderildi", id]]);
   await act(async () => { streams[0]!.line({ type: "done", seq: 2 }); streams[0]!.end(); await sent; });
   // Saved with its attachments: what the backend queues for release when the chat is deleted.
   expect(items.find((item) => item.kind === "user_file")?.attachments).toMatchObject([{ id: "a".repeat(32), name: "gizli.pdf" }]);
@@ -115,7 +115,7 @@ it("notifies a page from a running turn, without its title", async () => {
   await act(async () => { await vi.waitFor(() => expect(streams).toHaveLength(1)); });
   act(() => streams[0]!.line({ type: "user_artifact", seq: 1, id: `uar_live_${id}`, artifact_id: "art_0123456789abcdef", version: 1,
     title: "gizli başlık", attachment_id: "a".repeat(32), size: 5, at: "2026-12-10T10:05:00Z" }));
-  expect(mocks.notify.mock.calls).toEqual([[`uar_live_${id}`, "Paketleme", "Bir sayfa hazırlandı"]]);
+  expect(mocks.notify.mock.calls).toEqual([[`uar_live_${id}`, "Paketleme", "Bir sayfa hazırlandı", id]]);
   await act(async () => { streams[0]!.line({ type: "done", seq: 2 }); streams[0]!.end(); await sent; });
   expect(items.find((item) => item.kind === "user_artifact")?.attachments).toMatchObject([{ id: "a".repeat(32), name: "gizli başlık.html" }]);
 });
@@ -128,7 +128,7 @@ it("a recovered turn notifies the files sent after it was found", async () => {
   for (const [seq, name] of [[4, "before"], [5, "after"]] as const) {
     streams[0]!.line({ type: "user_file", seq, id: `fil_${name}_${id}`, files: [{ attachment_id: `${name}`, name: "a.txt", mime: "text/plain", size: 1 }] });
   }
-  expect(mocks.notify.mock.calls).toEqual([[`fil_after_${id}`, "Paketleme", "Bir dosya gönderildi"]]);
+  expect(mocks.notify.mock.calls).toEqual([[`fil_after_${id}`, "Paketleme", "Bir dosya gönderildi", id]]);
   streams[0]!.line({ type: "done", seq: 6 });
   streams[0]!.end();
   await turn.completion;
@@ -143,7 +143,7 @@ it("a recovered turn notifies only what was sent after it was found; its replaye
   streams[0]!.line(notice(4, `ntc_b_${id}`, "tam sınırda"));
   expect(mocks.notify).not.toHaveBeenCalled();
   streams[0]!.line(notice(5, `ntc_c_${id}`, "canlı"));
-  expect(mocks.notify.mock.calls).toEqual([[`ntc_c_${id}`, "Paketleme", "canlı"]]);
+  expect(mocks.notify.mock.calls).toEqual([[`ntc_c_${id}`, "Paketleme", "canlı", id]]);
   expect(turn.transcript.items.filter((item) => item.kind === "user_notice")).toHaveLength(4);
   streams[0]!.line({ type: "done", seq: 6 });
   streams[0]!.end();

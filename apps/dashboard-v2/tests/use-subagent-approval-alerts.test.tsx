@@ -80,7 +80,7 @@ describe("useSubagentApprovalAlerts delivery and retries", () => {
     vi.resetModules();
     useAlerts = (await import("@/hooks/use-subagent-approval-alerts")).useSubagentApprovalAlerts;
     await mount("success", NOW + POLL_MS);
-    expect(desktop.notify).toHaveBeenCalledExactlyOnceWith("Coder", "bash");
+    expect(desktop.notify).toHaveBeenCalledExactlyOnceWith("Coder", "bash", undefined);
     expect(JSON.stringify(remembered())).not.toContain("private command");
   });
 

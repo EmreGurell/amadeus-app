@@ -303,8 +303,7 @@ fn can_replace(exe: &Path) -> bool {
             .any(|part| part.as_os_str() == "AppTranslocation")
 }
 
-/// What a second start of the app brings forward.
-#[cfg(windows)]
+/// What a second start of the app, or a click on a notification, brings forward.
 pub(crate) fn bring_forward(app: &AppHandle) {
     if let Some(splash) = app.get_window(LABEL) {
         let _ = splash.set_focus();

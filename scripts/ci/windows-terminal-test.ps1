@@ -1,4 +1,4 @@
-# Runs the desktop app's terminal tests on Windows. A Tauri test program needs
+# Runs the desktop app's terminal and notification tests on Windows. A Tauri test program needs
 # the version 6 common controls, which only a manifest gives it; without one it
 # does not even start (0xc0000139).
 $ErrorActionPreference = 'Stop'
@@ -16,5 +16,5 @@ Set-Content "$exe.manifest" @'
   </dependentAssembly></dependency>
 </assembly>
 '@
-& $exe terminal --nocapture
+& $exe terminal notifications --nocapture
 exit $LASTEXITCODE

@@ -1,3 +1,4 @@
+import { isQuestionApproval } from "@amadeus/chat-core/question";
 import { ApiError, apiJson, apiStream, type ChatSession, type Project, type ApprovalMode } from "@/lib/api";
 import { markChatTurnFinished } from "@/lib/chat-session-runtime";
 import type { ChatTarget } from "@/components/app/model-picker";
@@ -21,13 +22,37 @@ export function subscribeToChatTurnSidebar(listener: () => void): () => void {
   sidebarListeners.add(listener);
   return () => sidebarListeners.delete(listener);
 }
+// The oldest permission or question a turn waits on.
+const waitingCard = (turn: ManagedChatTurn) => turn.transcript.items.find((item) =>
+  item.kind === "approval" && !!item.approvalId && !item.decision);
+
+// `chat` is null until the first turn of a new chat has been saved.
+export interface WaitingTurn { approvalId: string; tool: string; question: boolean; chat: { id: number; title: string } | null }
+let waitingTurns: readonly WaitingTurn[] = [];
+const waitingListeners = new Set<(waiting: readonly WaitingTurn[]) => void>();
+export function subscribeToWaitingTurns(listener: (waiting: readonly WaitingTurn[]) => void): () => void {
+  waitingListeners.add(listener);
+  return () => waitingListeners.delete(listener);
+}
+function publishWaitingTurns(): void {
+  const next: WaitingTurn[] = [];
+  for (const turn of turns.values()) {
+    const card = turn.sending ? waitingCard(turn) : undefined;
+    if (card) next.push({ approvalId: card.approvalId!, tool: card.tool ?? "", question: isQuestionApproval(card),
+      chat: turn.row && { id: turn.row.id, title: turn.row.title } });
+  }
+  if (next.length === waitingTurns.length && next.every(({ approvalId }, index) => waitingTurns[index]!.approvalId === approvalId)) return;
+  waitingTurns = next;
+  for (const listener of waitingListeners) listener(next);
+}
+
 // Text deltas must not invalidate the sidebar's snapshot.
 function publishSidebarStatuses(): void {
+  publishWaitingTurns();
   const next = new Map<number, ChatTurnSidebarStatus>();
   for (const turn of turns.values()) {
     if (!turn.sending || !turn.row) continue;
-    const awaitingApproval = turn.transcript.items.some((item) =>
-      item.kind === "approval" && !!item.approvalId && !item.decision);
+    const awaitingApproval = waitingCard(turn) !== undefined;
     const previous = sidebarStatuses.get(turn.row.id);
     const turnId = turn.turnId ?? turn.stream?.checkpoint()?.id ?? null;
     const gatewaySessionId = turn.gatewaySessionId ?? null;

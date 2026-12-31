@@ -21,6 +21,7 @@ mod frame_guard;
 mod google_auth;
 mod keep_awake;
 mod launch;
+mod notifications;
 mod own_services;
 mod preview;
 mod quick_chat;
@@ -200,6 +201,8 @@ pub fn run() -> Result<(), tauri::Error> {
             if let Some(main) = app.get_window("main") {
                 top_edge_resizes(&main);
             }
+            // Before the app has started: a click on an old notification can start it.
+            notifications::begin(app.handle());
             launch::begin(app.handle());
             tauri::async_runtime::spawn(async move {
                 app_handle.state::<launch::Launch>().services_may_start().await;
@@ -285,8 +288,11 @@ pub fn run() -> Result<(), tauri::Error> {
             avatars::avatar_library_save,
             avatars::avatar_library_remove,
             desktop::clipboard_write_text,
-            desktop::notify_subagent_approval,
-            desktop::notify_agent_notice,
+            notifications::notification_access,
+            notifications::notification_settings_open,
+            notifications::notification_take_chat,
+            notifications::notify_subagent_approval,
+            notifications::notify_agent_notice,
             desktop::set_subagent_approval_badge,
             desktop::desktop_home_dir,
             desktop::save_download,
@@ -386,6 +392,7 @@ pub fn run() -> Result<(), tauri::Error> {
 
 /// Everything this app started ends with it.
 fn stop_everything(app: &tauri::AppHandle) {
+    notifications::end(app);
     app.state::<terminal::TerminalManager>().shutdown();
     app.state::<services::ServiceManager>().shutdown();
     app.state::<voice::DictationState>().shutdown();

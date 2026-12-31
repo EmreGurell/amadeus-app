@@ -14,6 +14,7 @@ import { WindowControls } from "./components/app/window-controls";
 import { isWindows } from "./lib/platform";
 import { applyChatTransparency } from "./lib/chat-background";
 import { applyGeneralDisplayPreferences } from "./lib/general-preferences";
+import { watchWaitingChats } from "./lib/chat-approval-alerts";
 import { LANGUAGE_KEY } from "./lib/i18n";
 import { offerTour } from "./lib/onboarding";
 import { installWindowVisibility } from "./lib/window-visibility";
@@ -47,6 +48,7 @@ applyChatTransparency();
 const isDetachedChatWindow = window.location.hash.startsWith("#chat-window?");
 const isQuickChatWindow = window.location.hash === "#quick-chat";
 if (!isDetachedChatWindow && !isQuickChatWindow) offerTour();
+if (!isQuickChatWindow) watchWaitingChats();
 const ownControls = isWindows() && !isQuickChatWindow;
 if (ownControls) {
   document.documentElement.dataset.platform = "windows";

@@ -11,7 +11,7 @@ export function useAutomationNotices(sessions: readonly ChatSession[]): (session
     read: (sessionId) => apiJson<WireItem[]>("backend", "GET", `/chat/sessions/${sessionId}/messages`),
     onRead: publishResultChat,
     isOpen: isChatOpen,
-    onNews: (chat, noticeIds) => alertAutomationNotices(noticeIds, chat.title),
+    onNews: (chat, noticeIds) => alertAutomationNotices(noticeIds, chat.title, chat.id),
   }));
   useEffect(() => { watch.list(sessions); }, [watch, sessions]);
   return watch.touch;

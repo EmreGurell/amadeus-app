@@ -69,6 +69,7 @@ import { apiJson, apiStream, archiveChatSession, updateChatSessionChatProject, w
 import { getStreamingChatSessionIds, markChatResultDelivered, subscribeToChatSessionRuntime } from "@/lib/chat-session-runtime";
 import { isChatOpen } from "@/lib/automation-notices";
 import { watchFinishedChats } from "@/lib/finish-chime";
+import { askForNotifications, onNotificationOpensChat } from "@/lib/notification-access";
 import { clearSessionStorageArtifacts } from "@/lib/chat-session-storage";
 import { type ChatProjectDraft, type ChatProjectDraftAction, chatProjectDraftReducer, chatProjectIdForDraft, projectIdForDraft } from "@/lib/chat-project-draft";
 import { quickChatSubmissionForDraft, runQuickChatHandoff, type QuickChatSubmission } from "@/lib/quick-chat-flow";
@@ -313,6 +314,13 @@ function App() {
       ? { ...nextRoute, draftId: ++nextDraftId.current } : nextRoute;
     return navigateTo(route);
   }, [navigateTo]);
+  // A click on a system notification opens its chat, also one in a window of its own.
+  const openChatRef = useRef(handleNavigate);
+  openChatRef.current = handleNavigate;
+  useEffect(() => {
+    askForNotifications();
+    return onNotificationOpensChat((sessionId) => { void openChatRef.current({ page: "chat", sessionId }); });
+  }, []);
   const openProjectSource = useCallback((projectId: number, sourceId: number) => {
     setProjectSourceRequest({ projectId, sourceId });
     void handleNavigate({ page: "project", projectId });

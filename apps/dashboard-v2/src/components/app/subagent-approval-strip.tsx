@@ -11,8 +11,8 @@ import { t } from "@amadeus/chat-core/i18n";
 
 const ELAPSED_REFRESH_MS = 15_000;
 
-export function SubagentApprovalStrip({ subagents, agents, onView }: {
-  subagents: ChatSubagent[]; agents: Agent[]; onView: (approval: PendingSubagentApproval) => void;
+export function SubagentApprovalStrip({ subagents, agents, chat, onView }: {
+  subagents: ChatSubagent[]; agents: Agent[]; chat?: number; onView: (approval: PendingSubagentApproval) => void;
 }) {
   const pending = useMemo(() => pendingSubagentApprovals(subagents, agents), [subagents, agents]);
   const [now, setNow] = useState(Date.now);
@@ -22,7 +22,7 @@ export function SubagentApprovalStrip({ subagents, agents, onView }: {
     const timer = window.setInterval(() => setNow(Date.now()), ELAPSED_REFRESH_MS);
     return () => window.clearInterval(timer);
   }, [pending.length]);
-  useSubagentApprovalAlerts(pending, now);
+  useSubagentApprovalAlerts(pending, now, chat);
   if (pending.length === 0) return null;
   const oldest = pending[0];
   const overdue = approvalAge(oldest, now) > APPROVAL_ERROR_AFTER_MS;

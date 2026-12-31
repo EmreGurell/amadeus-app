@@ -2,7 +2,7 @@
 export const NOTIFICATION_STORAGE_KEY = "amadeus.v2.notifications";
 
 export interface NotificationPreferences {
-  // System notification when a sub-agent waits for a permission while the window is not in front.
+  // System notification when a chat or a sub-agent waits for the person while the window is not in front.
   subagentApproval: boolean;
   // System notification when the model leaves the person a notice (NotifyUser) while the window is not in front.
   agentNotice: boolean;

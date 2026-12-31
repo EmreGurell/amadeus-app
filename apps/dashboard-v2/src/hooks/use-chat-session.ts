@@ -743,7 +743,7 @@ export function useChatSession({ approvalModeRef, planModeRef, planAvailableRef,
       if (event.type === "user_notice" && row) publishChatNoticeHint(row.id);
       // The chat's name as it is now (it may have been renamed); a first turn has only its reserved row's.
       if (event.type === "user_notice" || event.type === "user_file" || event.type === "user_artifact") alertAgentNotice(event, row
-        ? sessionsRef.current.find((session) => session.id === row.id)?.title ?? row.title : reservation?.title);
+        ? sessionsRef.current.find((session) => session.id === row.id)?.title ?? row.title : reservation?.title, row?.id ?? reservation?.id);
       rememberPendingTurn(turn);
       if (event.type === "done") {
         sawDone = true;

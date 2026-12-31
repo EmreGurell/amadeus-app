@@ -295,7 +295,7 @@ async function recoverTurn(turn: ManagedChatTurn, info: ActiveTurn, pending: Pen
         // A recovered turn (a goal turn the gateway started, H7.1c) brings the chat's goal changes to its goal card.
         publishChatGoalEvent(event);
         // Up to last_seq the turn was already there when it was found: its replay is history, only what follows is live.
-        if (event.seq !== undefined && event.seq > info.last_seq) alertAgentNotice(event, row.title);
+        if (event.seq !== undefined && event.seq > info.last_seq) alertAgentNotice(event, row.title, row.id);
         rememberPendingTurn(turn);
       }, { turnId: info.turn_id, after: cursor.seq, settled: cursor.settled,
         terminalSeen: messages.some((item) => item.kind === "done" && item.id?.startsWith(`turn:${info.turn_id}:`)),

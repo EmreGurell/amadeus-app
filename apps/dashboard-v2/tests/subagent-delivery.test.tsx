@@ -239,7 +239,7 @@ describe("the system notification", () => {
   let response: ChatSubagentsResponse;
   function Chat({ session = "c1", heartbeat = null }: { session?: string | null; heartbeat?: string | null }) {
     const { data, lastSuccessAt } = useSubagents({ agentId: null, agentBrand: null, cliSessionId: session, heartbeatSessionId: heartbeat, turnActive: true });
-    useSubagentNoticeAlerts({ data, lastSuccessAt, agents: [coder], chatTitle: "Paketleme" });
+    useSubagentNoticeAlerts({ data, lastSuccessAt, agents: [coder], chatTitle: "Paketleme", chat: 7 });
     return null;
   }
   const answer = (value: ChatSubagentsResponse) => { response = value; };
@@ -259,7 +259,7 @@ describe("the system notification", () => {
     answer(listOf(subagent({ last_notice: { ...last("n2", "file"), name: "gizli.pdf" } as never })));
     await poll();
     await poll();
-    expect(sent()).toEqual([["n2", "Paketleme", "Coder dosya gönderdi"]]);
+    expect(sent()).toEqual([["n2", "Paketleme", "Coder dosya gönderdi", 7]]);
   });
 
   it("keeps watching when a new chat gets its session id, and starts over in another chat", async () => {

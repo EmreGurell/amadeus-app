@@ -1119,7 +1119,7 @@ export function ChatScreen({ sessionId, draftId, chatProjectId, initialProjectId
   // Its sub-agents may have pages of their own (H9.1f), told by the list above.
   const [subagentCards, setSubagentCards] = useState<HTMLDivElement | null>(null);
   const browserPlace = useBrowserPlace(chatBrowser, `${sessionId ?? `draft:${draftId}`}`, paneFocused, browserParts(subagents.subagents));
-  useSubagentNoticeAlerts({ data: subagents, lastSuccessAt: subagentsStatus.lastSuccessAt, agents, chatTitle: row?.title });
+  useSubagentNoticeAlerts({ data: subagents, lastSuccessAt: subagentsStatus.lastSuccessAt, agents, chatTitle: row?.title, chat: row?.id });
   const agentSources = useAgentSources(panelAgentId);
   const project = remote ? (resultProjectKey && remoteResultProject?.key === resultProjectKey ? remoteResultProject.project : null) : chat.targetLocked ? chat.lockedProject
     : projects.find((option) => option.id === (contextRow ? contextRow.project_id : projectId)) ?? null;
@@ -2184,7 +2184,7 @@ export function ChatScreen({ sessionId, draftId, chatProjectId, initialProjectId
         {chat.persistError && <PersistErrorNotice error={chat.persistError} />}
         <MessageQueue state={queueState} onRemove={removeQueuedMessage}
           onSendNext={sendNextQueuedMessage} sendNextDisabled={chat.sending || chat.loading} />
-        <SubagentApprovalStrip subagents={subagents.subagents} agents={agents}
+        <SubagentApprovalStrip subagents={subagents.subagents} agents={agents} chat={row?.id}
           onView={(approval) => revealSubagentApproval(approval, mainRef.current, onOpenSubagents)} />
         <SubagentNoticeStrip subagents={subagents.subagents} agents={agents} onView={onOpenSubagents} />
         <GoalCard goal={chatGoal} />

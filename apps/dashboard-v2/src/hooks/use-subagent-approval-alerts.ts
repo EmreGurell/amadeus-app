@@ -33,9 +33,9 @@ function rememberNotification(id: string): void {
   }
 }
 
-async function sendNotification(approval: { id: string; agentName: string; toolName: string }): Promise<void> {
+async function sendNotification(approval: { id: string; agentName: string; toolName: string }, chat?: number): Promise<void> {
   try {
-    await notifySubagentApproval(approval.agentName, approval.toolName);
+    await notifySubagentApproval(approval.agentName, approval.toolName, chat);
     rememberNotification(approval.id);
   } catch {
     console.warn("Yardımcı bot izin bildirimi gösterilemedi.");
@@ -44,18 +44,18 @@ async function sendNotification(approval: { id: string; agentName: string; toolN
   }
 }
 
-function notifyDueApprovals(pending: PendingSubagentApproval[], focused: boolean, now: number): void {
+function notifyDueApprovals(pending: PendingSubagentApproval[], focused: boolean, now: number, chat?: number): void {
   for (const approval of approvalNotificationsDue(pending, notifiedApprovals, focused, now)) {
     const attempts = notificationAttempts.get(approval.id);
     // Re-renders in the same poll must not consume the retry budget.
     if (inFlightApprovals.has(approval.id) || (attempts?.count ?? 0) >= MAX_NOTIFICATION_ATTEMPTS || attempts?.poll === now) continue;
     notificationAttempts.set(approval.id, { count: (attempts?.count ?? 0) + 1, poll: now });
     inFlightApprovals.add(approval.id);
-    void sendNotification(approval);
+    void sendNotification(approval, chat);
   }
 }
 
-export function useSubagentApprovalAlerts(pending: PendingSubagentApproval[], now: number): void {
+export function useSubagentApprovalAlerts(pending: PendingSubagentApproval[], now: number, chat?: number): void {
   const { subagentApproval: notify, dockBadge: badge } = useNotificationPreferences();
   const [focused, setFocused] = useState(windowFocused);
   useEffect(() => {
@@ -70,7 +70,7 @@ export function useSubagentApprovalAlerts(pending: PendingSubagentApproval[], no
     };
   }, []);
 
-  useEffect(() => { if (notify) notifyDueApprovals(pending, focused, now); }, [pending, focused, now, notify]);
+  useEffect(() => { if (notify) notifyDueApprovals(pending, focused, now, chat); }, [pending, focused, now, notify, chat]);
 
   useEffect(() => {
     void setSubagentApprovalBadge(badge ? pending.length : 0)

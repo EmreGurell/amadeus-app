@@ -180,8 +180,8 @@ describe("the system notification", () => {
       delivery(7, { ...ARTIFACT, id: "uar_2", version: 2 } as typeof ARTIFACT)];
     await poll();
     await poll();
-    expect(sent()).toEqual([["fil_2", "Paketleme", "Coder dosya gönderdi"], ["ntc_2", "Paketleme", "Coder haber verdi"],
-      ["uar_2", "Paketleme", "Coder sayfa hazırladı"]]);
+    expect(sent()).toEqual([["fil_2", "Paketleme", "Coder dosya gönderdi", undefined], ["ntc_2", "Paketleme", "Coder haber verdi", undefined],
+      ["uar_2", "Paketleme", "Coder sayfa hazırladı", undefined]]);
   });
 
   it("does not take the later pages of a long history for news", async () => {

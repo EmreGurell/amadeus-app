@@ -10,8 +10,8 @@ describe("subagent approval desktop bridge", () => {
 
   it("passes only agent and tool identity to Rust and clears the Dock badge with zero", async () => {
     Object.defineProperty(window, "__TAURI_INTERNALS__", { value: {}, configurable: true });
-    await notifySubagentApproval('Coder"\\', "bash");
-    expect(mocks.invoke).toHaveBeenLastCalledWith("notify_subagent_approval", { agentName: 'Coder"\\', toolName: "bash" });
+    await notifySubagentApproval('Coder"\\', "bash", 7);
+    expect(mocks.invoke).toHaveBeenLastCalledWith("notify_subagent_approval", { message: 'Coder"\\ izin bekliyor: bash', chat: 7 });
     await setSubagentApprovalBadge(3);
     expect(mocks.invoke).toHaveBeenLastCalledWith("set_subagent_approval_badge", { count: 3 });
     await setSubagentApprovalBadge(0);

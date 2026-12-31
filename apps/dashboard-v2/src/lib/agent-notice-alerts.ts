@@ -57,31 +57,31 @@ function messageOf(event: StreamEvent): string {
     ? PAGE_MESSAGE : "";
 }
 
-export function alertAgentNotice(event: StreamEvent, chatTitle?: string | null): void {
+export function alertAgentNotice(event: StreamEvent, chatTitle?: string | null, chat?: number): void {
   if (typeof event.id !== "string" || !event.id) return;
   const message = messageOf(event);
-  if (message) announce(event.id, message, chatTitle);
+  if (message) announce(event.id, message, chatTitle, chat);
 }
 
 // A sub-agent's notice, file or page (H7.3e-1), or a group participant's (H7.3e-2): who sent what, never what it says;
 // that is in the sub-agent's view or the group.
-export function alertSubagentNotice(notice: SubagentNotice, agentName: string, chatTitle?: string | null): void {
-  announce(notice.id, subagentNoticeLine(agentName, notice.kind), chatTitle);
+export function alertSubagentNotice(notice: SubagentNotice, agentName: string, chatTitle?: string | null, chat?: number): void {
+  announce(notice.id, subagentNoticeLine(agentName, notice.kind), chatTitle, chat);
 }
 
 // A running automation's notices (H7.3e-3), found together in one chat: one notification, as its text is the same for all.
-export function alertAutomationNotices(ids: readonly string[], chatTitle?: string | null): void {
+export function alertAutomationNotices(ids: readonly string[], chatTitle?: string | null, chat?: number): void {
   const newest = ids.filter(claimNotice).at(-1);
-  if (newest) show(newest, AUTOMATION_MESSAGE, chatTitle);
+  if (newest) show(newest, AUTOMATION_MESSAGE, chatTitle, chat);
 }
 
-function announce(id: string, message: string, chatTitle?: string | null): void {
+function announce(id: string, message: string, chatTitle?: string | null, chat?: number): void {
   // Claimed even when nothing is sent: a notice the person saw in front, or had switched off, is not announced later.
-  if (claimNotice(id)) show(id, message, chatTitle);
+  if (claimNotice(id)) show(id, message, chatTitle, chat);
 }
 
-function show(id: string, message: string, chatTitle?: string | null): void {
+function show(id: string, message: string, chatTitle?: string | null, chat?: number): void {
   if (windowFocused() || !getNotificationPreferences().agentNotice) return;
-  void notifyAgentNotice(id, oneLine(chatTitle, MAX_TITLE_CHARACTERS) || "Amadeus", message)
+  void notifyAgentNotice(id, oneLine(chatTitle, MAX_TITLE_CHARACTERS) || "Amadeus", message, chat)
     .catch(() => console.warn("Haber bildirimi gösterilemedi."));
 }

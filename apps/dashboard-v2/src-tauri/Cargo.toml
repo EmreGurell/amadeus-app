@@ -45,12 +45,16 @@ sha2 = "0.10"
 [target.'cfg(windows)'.dependencies]
 tauri-plugin-single-instance = "2"
 keyring = { version = "=3.6.3", default-features = false, features = ["windows-native"] }
+# The version Tauri itself uses.
+windows = { version = "0.61", features = ["Data_Xml_Dom", "Foundation", "UI_Notifications", "Win32_Foundation", "Win32_System_Registry"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 keyring = { version = "=3.6.3", default-features = false, features = ["apple-native"] }
 objc2 = "0.6"
 objc2-app-kit = { version = "0.3", default-features = false, features = ["NSWindow", "NSView"] }
-objc2-foundation = { version = "0.3", default-features = false, features = ["NSGeometry", "objc2-core-foundation"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["NSBundle", "NSError", "NSGeometry", "NSString", "objc2-core-foundation"] }
+block2 = "0.6"
+objc2-user-notifications = { version = "0.3", default-features = false, features = ["block2", "UNNotification", "UNNotificationContent", "UNNotificationRequest", "UNNotificationResponse", "UNNotificationSettings", "UNNotificationSound", "UNNotificationTrigger", "UNUserNotificationCenter"] }
 
 [dev-dependencies]
 tauri = { version = "~2.11", features = ["test"] }

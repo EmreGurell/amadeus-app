@@ -86,7 +86,7 @@ describe("subagent approval strip and desktop alerts", () => {
     expect(desktop.notify).not.toHaveBeenCalled();
     vi.mocked(document.hasFocus).mockReturnValue(false);
     await act(async () => { window.dispatchEvent(new Event("blur")); });
-    expect(desktop.notify).toHaveBeenCalledExactlyOnceWith("Coder", "bash");
+    expect(desktop.notify).toHaveBeenCalledExactlyOnceWith("Coder", "bash", undefined);
     act(() => vi.advanceTimersByTime(180_000));
     expect(desktop.notify).toHaveBeenCalledTimes(1);
     await act(async () => { root.render(<SubagentApprovalStrip agents={agents} subagents={[waiting("focus-two", 1)]} onView={vi.fn()} />); });
@@ -106,7 +106,7 @@ describe("subagent approval strip and desktop alerts", () => {
     act(() => root.render(<SubagentApprovalStrip agents={agents} subagents={[waiting("focused-age", 2)]} onView={vi.fn()} />));
     expect(desktop.notify).not.toHaveBeenCalled();
     act(() => vi.advanceTimersByTime(60_000));
-    expect(desktop.notify).toHaveBeenCalledExactlyOnceWith("Coder", "bash");
+    expect(desktop.notify).toHaveBeenCalledExactlyOnceWith("Coder", "bash", undefined);
   });
 
   it("scrolls to the matching approval card and opens the subagent panel if the card is absent", () => {

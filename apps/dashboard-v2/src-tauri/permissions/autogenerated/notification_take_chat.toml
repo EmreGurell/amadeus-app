@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-notification-take-chat"
+description = "Enables the notification_take_chat command without any pre-configured scope."
+commands.allow = ["notification_take_chat"]
+
+[[permission]]
+identifier = "deny-notification-take-chat"
+description = "Denies the notification_take_chat command without any pre-configured scope."
+commands.deny = ["notification_take_chat"]

@@ -183,9 +183,9 @@ describe("what counts as a new notice", () => {
 describe("the system notification", () => {
   it("has a fixed text, never the rule's name or the notice, and comes once for an id", () => {
     vi.spyOn(document, "hasFocus").mockReturnValue(false);
-    alertAutomationNotices(["ntc_a1"], "Otomasyon sonucu #34");
-    alertAutomationNotices(["ntc_a1"], "Otomasyon sonucu #34");
-    expect(mocks.notify.mock.calls).toEqual([["ntc_a1", "Otomasyon sonucu #34", "Bir otomasyon haber verdi"]]);
+    alertAutomationNotices(["ntc_a1"], "Otomasyon sonucu #34", 5);
+    alertAutomationNotices(["ntc_a1"], "Otomasyon sonucu #34", 5);
+    expect(mocks.notify.mock.calls).toEqual([["ntc_a1", "Otomasyon sonucu #34", "Bir otomasyon haber verdi", 5]]);
   });
 
   it("is one for notices read together", () => {
@@ -258,7 +258,7 @@ it("a notice and then the result arrive in the open result chat", async () => {
   rows = [...rows, notice("ntc_d2", "Yarısı bitti", { at: now })];
   act(() => touch(5, { kind: "updated", at: now }));
   await vi.waitFor(() => expect(container.querySelectorAll("[data-user-notice]")).toHaveLength(2));
-  expect(mocks.notify.mock.calls).toEqual([["ntc_d2", "Otomasyon sonucu #34", "Bir otomasyon haber verdi"]]);
+  expect(mocks.notify.mock.calls).toEqual([["ntc_d2", "Otomasyon sonucu #34", "Bir otomasyon haber verdi", 5]]);
 
   rows = [...rows, result];
   act(() => touch(5, { kind: "updated", at: now }));
