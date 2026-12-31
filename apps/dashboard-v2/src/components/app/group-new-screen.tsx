@@ -11,6 +11,7 @@ import { useGatewayAgents } from "@/hooks/use-gateway-agents";
 import { hasActiveRoomBrandAccount, useGroupBrandAccounts } from "@/hooks/use-group-brand-accounts";
 import { useGitStatus } from "@/hooks/use-git-status";
 import { useDictationComposerGuard } from "@/hooks/use-dictation-composer-guard";
+import { useFolders } from "@/lib/add-folder";
 import { apiJson, type Agent, type GroupRoom, type Project } from "@/lib/api";
 import { canDispatchDictation } from "@/lib/dictation-state.mjs";
 import { t } from "@amadeus/chat-core/i18n";
@@ -234,7 +235,8 @@ function FirstMessageComposer({ text, onTextChange, mentionAgents, mentionPartic
   </div>;
 }
 
-export function GroupNewScreen({ projects, onCreated }: Props) {
+export function GroupNewScreen({ projects: listedProjects, onCreated }: Props) {
+  const projects = useFolders(listedProjects);
   const { agents: loadedAgents, loading: agentsLoading, error: agentError, retry } = useGatewayAgents();
   const { accounts: brandAccounts, loading: brandAccountsLoading, error: brandAccountsError, retry: retryBrandAccounts } = useGroupBrandAccounts();
   const [managerID, setManagerID] = useState("");

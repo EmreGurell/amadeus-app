@@ -800,6 +800,7 @@ export function ModelPickerPanel({ agents, catalog, value, requireExplicitModel,
     : tab === "ollama" && !rows.length ? (onOpenSettings ? <button type="button" className="w-full rounded-md px-2 py-2 text-left text-xs text-text-dim hover:text-foreground" onClick={onOpenSettings}>
       {t("Ayarlar > Sağlayıcılar'dan model ekle")}
     </button> : <p className="px-2 py-2 text-xs text-text-dim">{t("Seçilen ortamda model yok.")}</p>)
+    : !rows.length && tab === AGENTS_TAB ? <p className="px-2 py-2 text-xs text-text-dim">{t("Henüz açık bir bot yok.")}</p>
     : !visible.length ? <p role="status" className="px-2 py-6 text-center text-xs text-text-dim">{t("Sonuç yok")}</p> : null;
 
   return <div className="flex flex-col gap-1.5" onKeyDown={(event) => event.stopPropagation()}>

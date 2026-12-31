@@ -20,6 +20,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import { unworkableFolderText } from "@/lib/add-folder";
 import { pickFolder } from "@/lib/folder-picker";
 import { folderName, isWindowsPath, isWorkableFolder, sameFolder } from "@/lib/project-path";
 import { ChatListRow, ChatListRowsProvider } from "@/components/app/chat-list-row";
@@ -235,12 +236,6 @@ export function CreateChatProjectDialog({ open, onOpenChange, onCreated }: {
       <ProjectCreateForm {...form} onCancel={() => onOpenChange(false)} />
     </ProjectDialogContent>
   </Dialog>;
-}
-
-function unworkableFolderText(homeDir: string): string {
-  return isWindowsPath(homeDir)
-    ? t("Bu klasörde çalışılamaz. Başka bir klasör seç; sürücünün tamamı, kullanıcı klasörünün kendisi, gizli klasörler, sistem klasörleri ve ağ paylaşımları olmaz.")
-    : t("Bu klasörde çalışılamaz. Ev klasörünün içinden bir klasör seç; ev klasörünün kendisi, gizli klasörler ve sistem klasörleri olmaz.");
 }
 
 function useChatProjectSettings(project: ChatProject | null, open: boolean, onOpenChange: (open: boolean) => void,

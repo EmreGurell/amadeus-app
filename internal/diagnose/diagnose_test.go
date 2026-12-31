@@ -157,3 +157,22 @@ func TestTheServicesAnswer(t *testing.T) {
 		}
 	}
 }
+
+func TestThePackagedAppsOwnFolders(t *testing.T) {
+	c, _ := fixture(t)
+	c.Packaged = true
+	logs := filepath.Join(c.Home, ".amadeus", "app", "logs")
+	if err := os.MkdirAll(logs, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(logs, "gateway.log"), []byte("2026/12/25 10:00:00 gateway: listen failed\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var b strings.Builder
+	if err := Write(context.Background(), &b, c); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(b.String(), "listen failed") || strings.Contains(b.String(), "açılış günlüğü") {
+		t.Fatal(b.String())
+	}
+}

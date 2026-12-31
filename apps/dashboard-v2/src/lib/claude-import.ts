@@ -1,4 +1,5 @@
 import { ApiError, apiJson, type ChatSession, type Project } from "@/lib/api";
+import { sameFolder } from "@/lib/project-path";
 import type { GatewayMeta } from "@/lib/gateway-compat";
 import type { WireItem } from "@/lib/transcript";
 import { t } from "@amadeus/chat-core/i18n";
@@ -117,8 +118,7 @@ export function claudeImportErrorMessage(error: unknown, fallback: string): stri
 // İlk tur depodaki `repo_path`'i bu eşitlikle gönderir; yalnız tam eşleşen bir
 // depo proje sayılır, yoksa klasör `adhoc_workdir` olur.
 export function matchingProject(projects: readonly Project[], workdir: string): Project | undefined {
-  const clean = (path: string) => path.length > 1 ? path.replace(/\/+$/, "") : path;
-  return projects.find((project) => clean(project.repo_path) === clean(workdir));
+  return projects.find((project) => sameFolder(project.repo_path, workdir, ""));
 }
 
 // Seçilen Claude hesapları: etkin, kendi girişi olan (API anahtarı ya da yerel model değil).

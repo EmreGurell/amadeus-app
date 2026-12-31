@@ -283,12 +283,24 @@ func (s *nativeStream) next(t *testing.T) turnregistry.Event {
 	return ev
 }
 
-// expect reads the next events and checks their types.
+// expect reads the next events and checks their types. A goal's notice and the
+// turn's session come from two goroutines: a "session", "notice" pair may arrive
+// the other way round and is returned in the asked order.
 func (s *nativeStream) expect(t *testing.T, types ...string) []turnregistry.Event {
 	t.Helper()
 	var out []turnregistry.Event
-	for _, want := range types {
-		ev := s.next(t)
+	var early *turnregistry.Event
+	for i, want := range types {
+		var ev turnregistry.Event
+		if early != nil {
+			ev, early = *early, nil
+		} else {
+			ev = s.next(t)
+		}
+		if want == "session" && ev.Type == "notice" && i+1 < len(types) && types[i+1] == "notice" {
+			first := ev
+			ev, early = s.next(t), &first
+		}
 		if ev.Type != want {
 			t.Fatalf("event %d is %s (%+v), want %s; so far %s", len(s.events), ev.Type, ev.StreamEvent, want, turnEventTypes(s.events))
 		}

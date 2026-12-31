@@ -280,6 +280,9 @@ fn sanitize_file_name(file_name: &str) -> Result<String, String> {
         })
         .collect();
 
+    if cfg!(windows) {
+        sanitized = windows_file_name(sanitized);
+    }
     if sanitized.is_empty() {
         sanitized = "download".into();
     }
@@ -290,6 +293,24 @@ fn sanitize_file_name(file_name: &str) -> Result<String, String> {
         sanitized = truncate_file_name(&sanitized);
     }
     Ok(sanitized)
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+fn windows_file_name(name: String) -> String {
+    // Windows takes none of these; "a: b.md" would even write into a hidden part of a file "a".
+    let name = name.replace(['<', '>', ':', '"', '|', '?', '*'], "-");
+    let name = name.trim_end_matches([' ', '.']);
+    // The names of devices, with any extension.
+    let stem = name.split('.').next().unwrap_or_default().trim_end().to_ascii_uppercase();
+    let numbered = |prefix| {
+        stem.strip_prefix(prefix)
+            .is_some_and(|rest: &str| rest.len() == 1 && matches!(rest.as_bytes()[0], b'1'..=b'9'))
+    };
+    if matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL") || numbered("COM") || numbered("LPT") {
+        format!("_{name}")
+    } else {
+        name.to_owned()
+    }
 }
 
 fn truncate_file_name(file_name: &str) -> String {
@@ -413,12 +434,26 @@ pub(crate) fn write_download(
 
 #[cfg(test)]
 mod tests {
-    use super::{percent_decode_utf8, sanitize_file_name, write_download};
+    use super::{percent_decode_utf8, sanitize_file_name, windows_file_name, write_download};
     use std::{
         fs,
         path::PathBuf,
         time::{SystemTime, UNIX_EPOCH},
     };
+
+    #[test]
+    fn a_name_windows_refuses_is_made_one_it_takes() {
+        for (name, wanted) in [
+            ("Plan: ne? <a|b>*.md", "Plan- ne- -a-b--.md"),
+            ("not. ", "not"),
+            ("con.txt", "_con.txt"),
+            ("COM1", "_COM1"),
+            ("COM12.md", "COM12.md"),
+            ("Konu.md", "Konu.md"),
+        ] {
+            assert_eq!(windows_file_name(name.into()), wanted);
+        }
+    }
 
     #[test]
     fn notification_contains_only_agent_and_tool_names_as_data() {

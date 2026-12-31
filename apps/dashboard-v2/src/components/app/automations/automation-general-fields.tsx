@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { addFolderFromComputer, useFolders } from "@/lib/add-folder";
 import { Check, ChevronDown, LoaderCircle, Sparkles, WandSparkles } from "@/components/icons";
 import { AgentField, agentControlClassName } from "@/components/app/customize/agent-dialog-ui";
 import { Switch } from "@/components/ui/switch";
@@ -15,13 +17,25 @@ function EnabledToggle({ value, onChange }: { value: boolean; onChange: (value: 
   return <Switch aria-label={t("Etkin")} checked={value} onCheckedChange={onChange} />;
 }
 
-function ProjectSelect({ projects, value, onChange }: {
+function ProjectSelect({ projects: listedProjects, local, value, onChange }: {
   projects: Project[];
+  // This computer's automations; a server's work in the server's folders.
+  local: boolean;
   value: number | null;
   onChange: (projectId: number) => void;
 }) {
+  const folders = useFolders(listedProjects);
+  const projects = local ? folders : listedProjects;
+  const [error, setError] = useState<string | null>(null);
+  const addFolder = async () => {
+    setError(null);
+    try {
+      const added = await addFolderFromComputer(projects);
+      if (added) onChange(added.id);
+    } catch (reason) { setError(reason instanceof Error ? reason.message : t("Klasör eklenemedi.")); }
+  };
   const selected = projects.find((project) => project.id === value);
-  return <DropdownMenu>
+  return <><DropdownMenu>
     <DropdownMenuTrigger asChild>
       <button aria-label={t("Proje seç")} className={`flex w-full items-center justify-between ${agentControlClassName()}`} type="button">
         <span className="truncate">{selected?.name ?? t("Proje seç")}</span>
@@ -33,13 +47,17 @@ function ProjectSelect({ projects, value, onChange }: {
         <span className="min-w-0 flex-1 truncate">{project.name}</span>
         {value === project.id && <Check aria-label={t("Seçili")} className="size-3.5 text-success" />}
       </DropdownMenuItem>)}
+      {local ? <DropdownMenuItem className="h-9 text-[13px]" onSelect={() => { void addFolder(); }}>{t("Bilgisayardan klasör seç")}</DropdownMenuItem>
+        : projects.length === 0 && <p className="px-2 py-2 text-[12px] text-muted-foreground">{t("Bu sunucuda eklenmiş klasör yok.")}</p>}
     </DropdownMenuContent>
-  </DropdownMenu>;
+  </DropdownMenu>
+  {error && <p className="mt-2 text-[12px] text-error" role="alert">{error}</p>}</>;
 }
 
-export function AutomationGeneralFields({ form, projects, agents, providers, accounts, catalog, openAccountSettings, description, drafting, legacyNoTarget = false, legacySingle = false, onChange, onTargetChange, onDescriptionChange, onDraft }: {
+export function AutomationGeneralFields({ form, projects, localFolders, agents, providers, accounts, catalog, openAccountSettings, description, drafting, legacyNoTarget = false, legacySingle = false, onChange, onTargetChange, onDescriptionChange, onDraft }: {
   form: AutomationForm;
   projects: Project[];
+  localFolders: boolean;
   agents: AdminAgent[];
   providers: Provider[];
   accounts: AccountStatus[];
@@ -70,7 +88,7 @@ export function AutomationGeneralFields({ form, projects, agents, providers, acc
       </div>
       {legacySingle
         ? <p className="m-0 self-center text-[12px] text-[var(--customize-hint)]">{t("Eski rutin — proje ve hedef için bir bot seç")}</p>
-        : <AgentField label={<span className="flex items-center gap-2">{t("Proje")}{" "}<span className="text-[12px] font-normal text-[var(--customize-hint)]">{t("zorunlu")}</span></span>}><ProjectSelect onChange={(projectId) => onChange({ ...form, projectId })} projects={projects} value={form.projectId} /></AgentField>}
+        : <AgentField label={<span className="flex items-center gap-2">{t("Proje")}{" "}<span className="text-[12px] font-normal text-[var(--customize-hint)]">{t("zorunlu")}</span></span>}><ProjectSelect local={localFolders} onChange={(projectId) => onChange({ ...form, projectId })} projects={projects} value={form.projectId} /></AgentField>}
       <div className="flex items-center justify-between rounded-md border border-[var(--customize-border)] glass-surface px-3 py-2"><div><p className="m-0 text-[13px] text-foreground">{t("Etkin")}</p><p className="m-0 mt-0.5 text-[12px] text-[var(--customize-hint)]">{t("Kapalı otomasyon tetiklenmez ve elle de çalıştırılamaz.")}</p></div><EnabledToggle value={form.enabled} onChange={(enabled) => onChange({ ...form, enabled })} /></div>
     </div>
     <AgentField label={<span className="flex items-center gap-2">{t("Görev")}{" "}<span className="text-[12px] font-normal text-[var(--customize-hint)]">{t("her çalışmada bota verilen talimat")}</span></span>}><textarea className={`${agentControlClassName()} min-h-32 resize-none py-2.5 leading-5`} onChange={(event) => onChange({ ...form, prompt: event.target.value })} placeholder={t("Her tetiklendiğinde bot ne yapsın?")} rows={5} value={form.prompt} /></AgentField>

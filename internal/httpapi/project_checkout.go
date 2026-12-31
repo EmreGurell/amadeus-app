@@ -19,6 +19,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -143,11 +144,29 @@ func handleProjectGitStatus(w http.ResponseWriter, req *http.Request, allowedWor
 
 	status, err := projectGitStatus(req.Context(), resolved)
 	if err != nil {
+		if code := gitUnavailable(req.Context(), resolved, err); code != "" {
+			writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": err.Error(), "code": code})
+			return
+		}
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	status.RemoteRefreshError = remoteRefreshError
 	writeJSON(w, http.StatusOK, status)
+}
+
+// gitUnavailable names the two everyday reasons a folder has no git status,
+// which are no failure: git is not installed, or the folder is no repository.
+func gitUnavailable(ctx context.Context, dir string, err error) string {
+	if errors.Is(err, exec.ErrNotFound) {
+		return "git_missing"
+	}
+	cmd := envfilter.CommandContext(ctx, "git", "-C", dir, "rev-parse", "--git-dir")
+	cmd.Env = append(projectGitNonInteractiveEnv(), "LC_ALL=C")
+	if out, err := cmd.CombinedOutput(); err != nil && strings.Contains(string(out), "not a git repository") {
+		return "not_a_repository"
+	}
+	return ""
 }
 
 func projectGitNonInteractiveEnv() []string {

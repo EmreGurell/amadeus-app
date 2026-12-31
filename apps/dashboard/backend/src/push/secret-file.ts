@@ -27,6 +27,16 @@ function lstatOrNull(path: string): ReturnType<typeof lstatSync> | null {
   }
 }
 
+// Windows has no owner/group/other bits: Node reports 0666 for every writable
+// file there, and the user's profile folder is closed to other accounts by its
+// own rules. Checking the bits would refuse every secret.
+export function openToOthers(
+  mode: number,
+  platform: NodeJS.Platform = process.platform,
+): boolean {
+  return platform !== 'win32' && (mode & 0o077) !== 0;
+}
+
 // The secret is born private: the directory must not be open to others, the
 // temp file is created exclusively (O_EXCL), without following a symlink
 // (O_NOFOLLOW) and with mode 0600 at creation, under a name nobody can guess;
@@ -40,7 +50,7 @@ export function writeSecretFile(
     mkdirSync(dir, { recursive: true, mode: 0o700 });
   }
   const dirStat = statSync(dir);
-  if (!dirStat.isDirectory() || (dirStat.mode & 0o077) !== 0) {
+  if (!dirStat.isDirectory() || openToOthers(dirStat.mode)) {
     throw new HttpException(
       'Gizli bilgi dizininin izinleri başkalarına açık; yazma reddedildi. Dizin izinlerini yalnız sahibine aç (700).',
       HttpStatus.INTERNAL_SERVER_ERROR,
@@ -102,7 +112,7 @@ export function readSecretFile(
     if (link.isSymbolicLink()) throw new Error('unsafe');
     fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
     const stat = fstatSync(fd);
-    if (!stat.isFile() || (stat.mode & 0o077) !== 0) {
+    if (!stat.isFile() || openToOthers(stat.mode)) {
       throw new Error('unsafe');
     }
     return readFileSync(fd, 'utf8');

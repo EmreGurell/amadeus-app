@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { RepoGroup } from "@/components/app/app-sidebar";
+import { FOLDERS_CHANGED_EVENT, addedFolderIds, forgetAddedFolders } from "@/lib/add-folder";
 import { apiJson, onBackendReady, onGatewayReady, type ChatSession, type GroupRoom, type Project } from "@/lib/api";
 import { LOCAL_ENV, knownServers, refreshServers, useServers } from "@/lib/connection-client";
 import { listChatSessions } from "@/lib/chat-session-list";
@@ -38,6 +39,7 @@ export function useSidebarData(): {
   const load = useCallback(async (): Promise<ChatSession[] | false | undefined> => {
     const currentRequest = ++requestId.current;
     dispatch({ type: "loadStarted" });
+    const addedBefore = addedFolderIds();
     try {
       // Servers are read alongside this Mac, never instead of it: a server that
       // does not answer in time is one line in the list, not a failed load.
@@ -70,6 +72,7 @@ export function useSidebarData(): {
       // Whether each listed server's gateway owns automatic resume (VPS-2a), learned in the background (cached per
       // server): deleting one of its chats then knows whether to cancel there without waiting on it.
       for (const entry of remote) if (entry.rows) void ensureServerOwnsResume(entry.server.id);
+      forgetAddedFolders(addedBefore);
       dispatch({ type: "loadSucceeded", projects, sessions, listed, serverNames, unreachable, ...(rooms !== null ? { rooms } : {}) });
       return sessions;
     } catch {
@@ -87,6 +90,13 @@ export function useSidebarData(): {
   const reloadSessions = useCallback(async () => {
     const sessions = await load();
     return Array.isArray(sessions) ? sessions : null;
+  }, [load]);
+
+  // A folder added from a menu (a chat's, an automation's) belongs in every list.
+  useEffect(() => {
+    const onFoldersChanged = () => { void load(); };
+    window.addEventListener(FOLDERS_CHANGED_EVENT, onFoldersChanged);
+    return () => window.removeEventListener(FOLDERS_CHANGED_EVENT, onFoldersChanged);
   }, [load]);
 
   // Signing in to, adding or removing a server changes whose chats are listed.

@@ -66,7 +66,7 @@ function loadableSkills(agent: AdminAgent | undefined, skills: DashboardSkill[])
   return skills.filter((skill) => skill.type === "mcp" && skill.active && permittedIds.has(skill.id));
 }
 
-export function AutomationEditor({ ruleId, rule, ruleError, ruleLoadState, seed, projects, agents, providers, accounts, catalog, openAccountSettings, skills, runSummary, historyRefreshKey, onLeave, onSaved, onRun, onDirtyChange, onOpenTask, onOpenResult, sidebarCollapsed = false }: {
+export function AutomationEditor({ ruleId, rule, ruleError, ruleLoadState, seed, projects, localFolders = true, agents, providers, accounts, catalog, openAccountSettings, skills, runSummary, historyRefreshKey, onLeave, onSaved, onRun, onDirtyChange, onOpenTask, onOpenResult, sidebarCollapsed = false }: {
   ruleId: number | "new";
   sidebarCollapsed?: boolean;
   rule?: Rule;
@@ -76,6 +76,7 @@ export function AutomationEditor({ ruleId, rule, ruleError, ruleLoadState, seed,
   ruleLoadState: AutomationRuleLoadState;
   seed?: AutomationEditorSeed;
   projects: Project[];
+  localFolders?: boolean;
   agents: AdminAgent[];
   providers: Provider[];
   accounts: AccountStatus[];
@@ -369,7 +370,7 @@ export function AutomationEditor({ ruleId, rule, ruleError, ruleLoadState, seed,
         <nav aria-label={t("Otomasyon bölümleri")} className="mb-5 flex flex-wrap gap-1.5" role="tablist">{tabs.map(({ id, label }) => <ToggleTab active={activeTab === id} id={id} key={id} label={label} onClick={() => selectIfChanged(activeTab, id, () => setActiveTab(id))} />)}</nav>
         <form className="min-w-0" id="automation-editor-form" noValidate onSubmit={(event) => void save(event)}>
           <div aria-labelledby={`automation-tab-${activeTab}`} className="min-w-0" id={`automation-panel-${activeTab}`} role="tabpanel">
-            {activeTab === "general" && <AutomationGeneralFields accounts={accounts} agents={agents} catalog={catalog} openAccountSettings={openAccountSettings} description={draftDescription} drafting={drafting} form={form} legacyNoTarget={Boolean(rule && rule.mode === "single" && !rule.requested_agent_id && !rule.target_agent_id && !rule.target_brand)} legacySingle={editorMode === "single"} onChange={changeForm} onDescriptionChange={setDraftDescription} onDraft={() => void prepareDraft()} onTargetChange={changeTarget} providers={providers} projects={projects} />}
+            {activeTab === "general" && <AutomationGeneralFields accounts={accounts} agents={agents} catalog={catalog} openAccountSettings={openAccountSettings} description={draftDescription} drafting={drafting} form={form} legacyNoTarget={Boolean(rule && rule.mode === "single" && !rule.requested_agent_id && !rule.target_agent_id && !rule.target_brand)} legacySingle={editorMode === "single"} onChange={changeForm} onDescriptionChange={setDraftDescription} onDraft={() => void prepareDraft()} onTargetChange={changeTarget} providers={providers} projects={projects} localFolders={localFolders} />}
             {activeTab === "trigger" && <AutomationTriggerFields gmailStatus={gmailStatus} history={triggerHistory.current} onChange={(trigger) => { rememberAutomationTrigger(triggerHistory.current, trigger); setTriggerSourceUnavailable(false); changeForm({ ...form, trigger }); }} savedTimezone={rule?.timezone} savedTrigger={rule?.trigger_config} skills={permittedSkills} sourceUnavailable={triggerSourceUnavailable} targetKind={form.target?.kind ?? null} trigger={form.trigger} />}
             {activeTab === "resources" && <AutomationResources agent={targetAgent} allowedSkillIds={targetPermissionSkillIds} discordStatus={discordStatus} form={form} knownSkills={skills} onChange={changeForm} showDeliveryErrors={showDeliveryErrors} skills={permittedSkills} />}
             {activeTab === "runs" && rule && <AutomationRuns onOpenResult={onOpenResult} onOpenTask={onOpenTask} error={historyError} hasMore={Boolean(historyCursor)} items={historyItems} loading={historyLoading} onLoadMore={() => { if (historyCursor) void loadHistoryPage(rule.id, historyCursor, true); }} />}

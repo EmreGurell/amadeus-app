@@ -8,7 +8,19 @@ const GIT_STATUS_REMOTE_REFRESH_TIMEOUT_MS = 20_000;
 interface GitStatusState {
   status: ProjectGitStatus | null;
   error: string | null;
+  // Why there is nothing to show, when that is no failure: a folder outside git, or no git on the computer.
+  unavailable?: string | null;
   loading: boolean;
+}
+
+function unavailableText(error: unknown): string | null {
+  if (!(error instanceof ApiError) || error.status !== 422) return null;
+  try {
+    const { code } = JSON.parse(error.body) as { code?: string };
+    if (code === "not_a_repository") return t("Bu klasör git ile izlenmiyor.");
+    if (code === "git_missing") return t("Git kurulu değil. Değişiklikleri burada görmek için git-scm.com adresinden kur.");
+  } catch { /* Not the gateway's answer. */ }
+  return null;
 }
 
 function errorMessage(error: unknown): string {
@@ -66,7 +78,9 @@ export function useGitStatus(workdir: string | null, sending: boolean) {
       };
       if (sequence === requestSequence.current) setState({ status, error: null, loading: false });
     } catch (error) {
-      if (sequence === requestSequence.current) setState({ status: null, error: errorMessage(error), loading: false });
+      if (sequence !== requestSequence.current) return;
+      const unavailable = unavailableText(error);
+      setState({ status: null, error: unavailable ? null : errorMessage(error), unavailable, loading: false });
     }
   }, [workdir]);
 

@@ -62,6 +62,10 @@ impl Runtime {
             .join(format!("{name}{}", std::env::consts::EXE_SUFFIX))
     }
 
+    pub(crate) fn gateway_program(&self) -> PathBuf {
+        self.program(GATEWAY)
+    }
+
     pub(crate) fn log_file(&self, name: &str) -> PathBuf {
         self.data().join("logs").join(format!("{name}.log"))
     }

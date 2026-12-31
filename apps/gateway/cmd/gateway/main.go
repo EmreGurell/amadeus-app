@@ -30,6 +30,7 @@ import (
 	"amadeus/internal/centersync"
 	"amadeus/internal/cliexec"
 	"amadeus/internal/clipath"
+	"amadeus/internal/diagnose"
 	"amadeus/internal/envfilter"
 	"amadeus/internal/environment"
 	"amadeus/internal/harness"
@@ -114,6 +115,16 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == bridgeauth.HeadersCommand {
 		if err := bridgeauth.RunHeaders(os.Args[2:], os.Stdout); err != nil {
 			fmt.Fprintln(os.Stderr, "gateway: MCP headers helper failed:", err)
+			os.Exit(1)
+		}
+		return
+	}
+
+	// The packaged app's "Tanı paketi": it carries no amadeus command, only this
+	// program. It has no secrets and must work with every service down.
+	if len(os.Args) > 1 && os.Args[1] == "diagnose" {
+		if err := diagnose.Command(context.Background(), gatewayVersion(), os.Args[2:], os.Stdout, os.Stderr); err != nil {
+			fmt.Fprintln(os.Stderr, "gateway: diagnose failed:", err)
 			os.Exit(1)
 		}
 		return

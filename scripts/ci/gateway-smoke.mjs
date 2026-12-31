@@ -116,6 +116,11 @@ try {
     const reply = await chat("lmstudio", "çalış", dir, `smoke-outside-${i}`);
     check(`a bot works in ${dir}`, reply.body.includes("bitti") && existsSync(join(dir, "not.txt")), `${reply.status} ${reply.body.slice(0, 1500)}`);
   }
+  // The app's "Tanı paketi" runs the gateway's own program with an environment like this one.
+  const kept = Object.fromEntries(["PATH", "PATHEXT", "SystemRoot", "SystemDrive", "ComSpec", "USERPROFILE", "USERNAME", "LOCALAPPDATA", "APPDATA", "TEMP", "TMP"].flatMap((name) => process.env[name] ? [[name, process.env[name]]] : []));
+  let report = "";
+  try { report = execFileSync(resolve(binary), ["diagnose", "-packaged", "-app-version", "1.2.3", "-gateway", base, "-backend", "http://127.0.0.1:1"], { env: { ...kept, HOME: home }, encoding: "utf8", timeout: 60_000, windowsHide: true }); } catch (error) { report = String(error); }
+  check("the diagnostics file", report.includes("uygulama: 1.2.3") && (process.platform === "linux" || /sistem: \w+ \d+\./.test(report)) && /boş alan: [\d.]+ GB/.test(report) && report.includes("backend: cevap vermiyor"), report);
   if (flags.includes("--clis")) {
     for (const brand of ["claude", "codex", "antigravity"]) {
       const start = await call("POST", "/v1/accounts/login", { account_id: `${brand}-1`, brand });

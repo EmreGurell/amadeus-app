@@ -15,6 +15,7 @@ import { apiJson, type Agent, type Project, type ProjectGitStatus } from "@/lib/
 import { t } from "@amadeus/chat-core/i18n";
 
 interface GitStatusView {
+  unavailable?: string | null;
   status: ProjectGitStatus | null;
   error: string | null;
   loading: boolean;
@@ -169,6 +170,7 @@ function EnvironmentRows({ workdir, project, git }: Pick<ChatRightPanelProps, "w
   const [commitOpen, setCommitOpen] = useState(false);
   const status = git.status;
   if (!workdir) return <p className="text-[12px] text-muted-foreground">{t("Proje seçince git durumu burada görünür.")}</p>;
+  if (git.unavailable && !status) return <p className="text-[12px] text-muted-foreground">{git.unavailable}</p>;
   if (git.error && !status) return <p role="alert" className="text-[12px] text-warning">{git.error}</p>;
   if (!status) return <p className="text-[12px] text-muted-foreground">{t("Git durumu yükleniyor…")}</p>;
   const url = compareUrl(project, status.branch);

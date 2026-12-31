@@ -1,6 +1,7 @@
-//! "Tanı paketi" (H9.4): runs `amadeus diagnose`, writes what it prints into
-//! ~/Downloads and shows the file in the Finder. The command works with the
+//! "Tanı paketi" (H9.4): runs `amadeus diagnose` (in the released app its own
+//! gateway, which knows the same word), writes what it prints into ~/Downloads and shows the file in the Finder. The command works with the
 //! gateway and the backend down, and sends nothing anywhere.
+use crate::api::{DEFAULT_BACKEND_URL, DEFAULT_GATEWAY_URL};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -13,14 +14,55 @@ fn command_path(home: &Path) -> PathBuf {
     home.join(".local/bin/amadeus")
 }
 
+/// The program and what tells it where to look.
+fn command(app: &tauri::AppHandle, home: &Path) -> Result<(PathBuf, Vec<String>), String> {
+    if !cfg!(feature = "standalone") {
+        return Ok((command_path(home), Vec::new()));
+    }
+    let resources = tauri::Manager::path(app)
+        .resource_dir()
+        .map_err(|_| "Tanı komutu başlatılamadı".to_owned())?;
+    let program = crate::bundled::Runtime::new(&resources, home).gateway_program();
+    let args = ["-packaged", "-gateway", DEFAULT_GATEWAY_URL, "-backend", DEFAULT_BACKEND_URL];
+    Ok((program, args.map(str::to_owned).to_vec()))
+}
+
+/// The environment is not handed on, it may hold keys; these are where things are.
+fn places(child: &mut Command, home: &Path) {
+    child.env_clear().env("HOME", home);
+    if cfg!(windows) {
+        for name in [
+            "PATH", "PATHEXT", "SystemRoot", "SystemDrive", "ComSpec", "USERPROFILE", "USERNAME", "APPDATA",
+            "LOCALAPPDATA", "ProgramFiles", "TEMP", "TMP",
+        ] {
+            if let Some(value) = std::env::var_os(name) {
+                child.env(name, value);
+            }
+        }
+    } else {
+        child.env("PATH", "/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin");
+    }
+}
+
 /// Runs the command and answers its output. Blocking; a command over the time
 /// or the size limit is killed.
-fn collect(home: &Path, app_version: &str, timeout: Duration) -> Result<Vec<u8>, String> {
-    let mut child = Command::new(command_path(home))
+fn collect(
+    program: &Path,
+    more: &[String],
+    home: &Path,
+    app_version: &str,
+    timeout: Duration,
+) -> Result<Vec<u8>, String> {
+    let mut child = Command::new(program);
+    places(&mut child, home);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        child.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    let mut child = child
         .args(["diagnose", "-app-version", app_version])
-        .env_clear()
-        .env("HOME", home)
-        .env("PATH", "/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin")
+        .args(more)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -80,7 +122,8 @@ pub async fn diagnostics_export(
         .ok_or_else(|| "HOME ortam değişkeni bulunamadı".to_owned())?;
     let version = app.package_info().version.to_string();
     let source = home.clone();
-    let bytes = tokio::task::spawn_blocking(move || collect(&source, &version, TIMEOUT))
+    let (program, more) = command(&app, &home)?;
+    let bytes = tokio::task::spawn_blocking(move || collect(&program, &more, &source, &version, TIMEOUT))
         .await
         .map_err(|_| "Tanı komutu tamamlanamadı".to_owned())??;
 
@@ -101,6 +144,8 @@ pub async fn diagnostics_export(
     }
     #[cfg(target_os = "macos")]
     let _ = Command::new("/usr/bin/open").arg("-R").arg(&path).spawn();
+    #[cfg(windows)]
+    let _ = Command::new("explorer.exe").arg("/select,").arg(&path).spawn();
     Ok(path
         .file_name()
         .map(|name| name.to_string_lossy().into_owned())
@@ -129,7 +174,7 @@ mod tests {
         let home = home_with("ok", Some("#!/bin/sh\necho \"$1|$2|$3|$SECRET\"\n"));
         std::env::set_var("SECRET", "gizli");
         assert_eq!(
-            collect(&home, "0.1.0; ls", TIMEOUT).unwrap(),
+            collect(&command_path(&home), &[], &home, "0.1.0; ls", TIMEOUT).unwrap(),
             b"diagnose|-app-version|0.1.0; ls|\n"
         );
         let _ = std::fs::remove_dir_all(home);
@@ -145,7 +190,7 @@ mod tests {
             let home = home_with(name, Some(script));
             let start = Instant::now();
             assert!(
-                collect(&home, "1", Duration::from_millis(limit)).is_err(),
+                collect(&command_path(&home), &[], &home, "1", Duration::from_millis(limit)).is_err(),
                 "{name}"
             );
             assert!(start.elapsed() < Duration::from_secs(15), "{name}");
@@ -161,7 +206,7 @@ mod tests {
             ("silent", Some("#!/bin/sh\nexit 0\n")),
         ] {
             let home = home_with(name, script);
-            assert!(collect(&home, "1", TIMEOUT).is_err(), "{name}");
+            assert!(collect(&command_path(&home), &[], &home, "1", TIMEOUT).is_err(), "{name}");
             let _ = std::fs::remove_dir_all(home);
         }
     }

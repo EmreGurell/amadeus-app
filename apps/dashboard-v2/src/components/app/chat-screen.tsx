@@ -111,6 +111,7 @@ import { backfillAgentAvatars } from "@/lib/avatar-backfill";
 import { useChatSlashMenu } from "@/hooks/use-chat-slash-menu";
 import { chatProjectIdForChat } from "@/lib/chat-project-draft";
 import { folderName } from "@/lib/project-path";
+import { addFolderFromComputer, useFolders } from "@/lib/add-folder";
 import { locale, t, tServer } from "@amadeus/chat-core/i18n";
 
 interface Props {
@@ -386,14 +387,28 @@ export function ContextBar({ project, projects, adhocWorkdir, branch, locked, mi
   const choices = environment?.servers ?? [];
   const projectName = missingProject ? t("Proje silinmiş") : project?.name ?? (locked && adhocWorkdir
     ? folderName(adhocWorkdir) : null);
-  return <div className="composer-context-glass relative z-0 mx-5 -mb-3 flex h-11 items-start gap-4 rounded-t-xl bg-surface-raised px-4 pt-2.5 text-xs">
+  const [folderError, setFolderError] = useState<string | null>(null);
+  const choose = (option: Project | null) => { setFolderError(null); onProject(option); };
+  const addFolder = async () => {
+    setFolderError(null);
+    try {
+      const added = await addFolderFromComputer(projects);
+      if (added) onProject(added);
+    } catch (reason) { setFolderError(reason instanceof Error ? reason.message : t("Klasör eklenemedi.")); }
+  };
+  return <>
+  {folderError && <p role="alert" className="mx-5 mb-2 text-xs text-error">{folderError}</p>}
+  <div className="composer-context-glass relative z-0 mx-5 -mb-3 flex h-11 items-start gap-4 rounded-t-xl bg-surface-raised px-4 pt-2.5 text-xs">
     <DropdownMenu>
       <DropdownMenuTrigger disabled={locked} className={`flex items-center gap-2 ${projectName && !missingProject ? "text-foreground" : "text-text-dim"}`}>
         <ContextProjectIcon />{projectName ?? t("Klasör seç")}{!locked && <ChevronDownIcon size={12} />}
       </DropdownMenuTrigger>
       <DropdownMenuContent>
-        <DropdownMenuItem onSelect={() => onProject(null)}>{t("Klasörsüz")}</DropdownMenuItem>
-        {projects.map((option) => <DropdownMenuItem key={option.id} onSelect={() => onProject(option)}>{option.name}</DropdownMenuItem>)}
+        <DropdownMenuItem onSelect={() => choose(null)}>{t("Klasörsüz")}</DropdownMenuItem>
+        {projects.map((option) => <DropdownMenuItem key={option.id} onSelect={() => choose(option)}>{option.name}</DropdownMenuItem>)}
+        {/* A server's chats work in the server's folders. */}
+        {(!environment || environment.value === LOCAL_ENV)
+          && <DropdownMenuItem onSelect={() => { void addFolder(); }}>{t("Bilgisayardan klasör seç")}</DropdownMenuItem>}
       </DropdownMenuContent>
     </DropdownMenu>
     {environment && (choices.length > 0 || environment.value !== LOCAL_ENV)
@@ -413,7 +428,16 @@ export function ContextBar({ project, projects, adhocWorkdir, branch, locked, mi
       : <span className="flex items-center gap-2 text-muted-foreground"><ContextLocalIcon />{t("Yerel")}</span>}
     {branch && <span className="flex min-w-0 items-center gap-2 text-muted-foreground"><ContextBranchIcon />
       <span className="truncate">{branch}</span></span>}
-  </div>;
+  </div>
+  </>;
+}
+
+// What stops a new chat for want of an account, or null. Quiet until the accounts are known.
+export function composerAccountHint(target: ChatTarget | null, catalog: Pick<ReturnType<typeof useModelPickerCatalog>, "providers" | "accounts" | "loaded" | "accountsLoaded">, remote = false): string | null {
+  if (!catalog.loaded || !catalog.accountsLoaded) return null;
+  if (!catalog.accounts.some((account) => account.active)) return remote ? t("Bu sunucuda bağlı bir hesap yok.") : t("Botların yanıt verebilmesi için bir hesap bağla.");
+  if (target?.kind === "brand" && !isTargetAvailable(target, catalog.providers, catalog.accounts)) return t("Seçili modelin hesabı bağlı değil. Başka bir model seç ya da hesabını bağla.");
+  return null;
 }
 
 function Composer({ env, permissionPreset, onPermissionPreset, permissionPresetError, planAvailable, text, onTextChange, sending, stopping, saving, canSend, canQueue, target, agents, catalog, locked, scopeKey,
@@ -463,6 +487,7 @@ function Composer({ env, permissionPreset, onPermissionPreset, permissionPresetE
   const [draggingFiles, setDraggingFiles] = useState(false);
   const [approvalPickerRequest, setApprovalPickerRequest] = useState(0);
   const messageCanSend = canSend && attachmentsReady;
+  const accountHint = locked ? null : composerAccountHint(target, catalog, env !== LOCAL_ENV);
   const messageCanQueue = canQueue && attachmentsReady;
   const canSendRef = useRef(canSend);
   canSendRef.current = messageCanSend;
@@ -661,6 +686,10 @@ function Composer({ env, permissionPreset, onPermissionPreset, permissionPresetE
   </div>
   </ComposerEffects>
   </div>
+  {/* Without this the send button is only grey, and a new person has nothing to go by. */}
+  {accountHint && <p role="status" data-account-hint="" className="mx-4 mt-2 text-xs text-text-dim">{accountHint}
+    {/* The settings are this computer's; a server's accounts are connected there. */}
+    {env === LOCAL_ENV && <>{" "}<button type="button" className="text-foreground underline underline-offset-2" onClick={() => openSettings("accounts")}>{t("Hesap bağla")}</button></>}</p>}
   <ChatSkillRemovalNotice message={skillRemovalNotice} />
   {/* Always in the DOM: screen readers announce a live region's change, not a region that appears with its text. */}
   <p role="status" data-compact-notice="" className={`mx-4 text-xs text-text-dim${compactNotice ? " mt-2" : ""}`}>{compactNotice}</p>
@@ -729,10 +758,11 @@ function pauseQueue(key: string, message?: QueuedMessage): void {
 const CHAT_CENTER_GUTTER = "max(0px, calc((100% - 1000px) / 2))";
 
 export function ChatScreen({ sessionId, draftId, chatProjectId, initialProjectId, projectComposerOnly = false, composerPlaceholder,
-  onProjectChatStart, fork, sessions, projects, onSessionCreated, onTranscriptAttachmentIdsChanged, onSessionsChanged,
+  onProjectChatStart, fork, sessions, projects: listedProjects, onSessionCreated, onTranscriptAttachmentIdsChanged, onSessionsChanged,
   onForkEdit, onForkBranch, onResultContinue, onOpenReview, onForkAutoSendStarted, openSettings, rightPanelOpen, onOpenRightPanel, onOpenCustomize,
   onChatProjectChange, onNewChat, onWorkdirChange, chatProjects, paneFocused = true, transferFrozen = false, voiceControlsEnabled = true,
   quickChatSubmission, onQuickChatSubmissionConsumed, onOpenProjectSource }: Props) {
+  const projects = useFolders(listedProjects);
   const [agents, setAgents] = useState<Agent[]>([]);
   const [agentsLoading, setAgentsLoading] = useState(true);
   const [modelPickerRequest, setModelPickerRequest] = useState(0);
@@ -1112,7 +1142,9 @@ export function ChatScreen({ sessionId, draftId, chatProjectId, initialProjectId
   sendRef.current = chat.send;
   targetRef.current = target;
   projectRef.current = project;
-  const missingProject = (contextRow?.project_id != null && !project) || contextRow?.project_missing === true;
+  // The folder chosen for a new chat is gone (removed since): sent now, the chat would run without it, unasked.
+  const chosenFolderGone = !remote && sessionId === null && !contextRow && !chat.targetLocked && projectId !== null && !project;
+  const missingProject = (contextRow?.project_id != null && !project) || contextRow?.project_missing === true || chosenFolderGone;
   const historyLoadFailed = sessionId !== null && chat.loadFinished && !chat.historyLoaded;
 
   useEffect(() => {
@@ -1289,7 +1321,7 @@ export function ChatScreen({ sessionId, draftId, chatProjectId, initialProjectId
     : target?.kind === "brand" && target.accountId ? targetReady : Boolean(row?.brand);
   const forkContextReady = !fork || Boolean(forkParent && !missingProject && (!resultProjectKey || remoteResultProject?.key === resultProjectKey));
   const canSend = !resultReadOnly && (sessionId !== null ? Boolean(row && !missingProject && sessionTargetReady)
-    : targetReady)
+    : targetReady && !chosenFolderGone)
     && !transferFrozen && forkContextReady && (sessionId === null || chat.historyLoaded) && !chat.sending && !chat.loading;
   const canSendRef = useRef(canSend);
   canSendRef.current = canSend;
@@ -2094,7 +2126,7 @@ export function ChatScreen({ sessionId, draftId, chatProjectId, initialProjectId
   if (projectComposerOnly) return <div className="w-full">
     <div className="mx-auto w-full max-w-[1000px] px-4">
       <ContextBar project={project} projects={projects} adhocWorkdir={null} branch={git.status?.branch ?? null}
-        locked={initialProjectId != null} missingProject={false} onProject={(selection) => setProjectId(selection?.id ?? null)} />
+        locked={initialProjectId != null} missingProject={chosenFolderGone} onProject={(selection) => setProjectId(selection?.id ?? null)} />
     </div>
     {composer}
   </div>;

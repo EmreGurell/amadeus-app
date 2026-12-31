@@ -30,6 +30,8 @@ type Config struct {
 	Home       string
 	AppVersion string
 	Version    string // of this command
+	// Packaged: the released app, which keeps its data and logs in a folder of its own.
+	Packaged   bool
 	GatewayURL string
 	BackendURL string
 	// Names are the person's and the machine's names, masked everywhere.
@@ -52,9 +54,9 @@ bağlayıcı ve başka adlar görünebilir; paylaşmadan önce bir göz at.
 	c.services(ctx, &b)
 	c.files(ctx, &b)
 	m := newMasker(c.Names)
-	logs := filepath.Join(c.Home, "Library", "Application Support", "@amadeus")
-	writeLog(&b, "gateway", filepath.Join(logs, "gateway", "stderr.log"), c.Now, m)
-	writeLog(&b, "backend", filepath.Join(logs, "backend", "stderr.log"), c.Now, m)
+	places := c.places()
+	writeLog(&b, "gateway", filepath.Join(c.Home, places.gatewayLog), c.Now, m)
+	writeLog(&b, "backend", filepath.Join(c.Home, places.backendLog), c.Now, m)
 	_, err := io.WriteString(w, b.String())
 	return err
 }
@@ -82,14 +84,38 @@ func (c Config) versions(ctx context.Context, b *strings.Builder) {
 		app = "bilinmiyor"
 	}
 	fmt.Fprintf(b, "uygulama: %s\namadeus: %s\n", app, c.Version)
-	fmt.Fprintf(b, "sistem: %s %s (%s)\n", runtime.GOOS, c.version(ctx, "/usr/bin/sw_vers", "-productVersion"), runtime.GOARCH)
+	fmt.Fprintf(b, "sistem: %s %s (%s)\n", runtime.GOOS, c.systemVersion(ctx), runtime.GOARCH)
 	for _, tool := range []string{"claude", "codex", "agy", "node"} {
 		fmt.Fprintf(b, "%s: %s\n", tool, c.version(ctx, c.find(tool), "--version"))
 	}
 }
 
+func (c Config) systemVersion(ctx context.Context) string {
+	if runtime.GOOS == "windows" {
+		return c.version(ctx, "cmd", "/c", "ver")
+	}
+	return c.version(ctx, "/usr/bin/sw_vers", "-productVersion")
+}
+
+// places are the files looked at, under the home folder.
+type places struct{ database, gatewayLog, backendLog, backendStart string }
+
+func (c Config) places() places {
+	if c.Packaged { // apps/dashboard-v2/src-tauri/src/bundled.rs
+		app := filepath.Join(".amadeus", "app")
+		return places{filepath.Join(app, "dashboard.db"), filepath.Join(app, "logs", "gateway.log"), filepath.Join(app, "logs", "backend.log"), ""}
+	}
+	logs := filepath.Join("Library", "Application Support", "@amadeus")
+	return places{filepath.Join(".amadeus", "dashboard", "dashboard.db"), filepath.Join(logs, "gateway", "stderr.log"),
+		filepath.Join(logs, "backend", "stderr.log"), filepath.Join(logs, "backend", "stdout.log")}
+}
+
 // find is where a tool stands: an app started from the Finder has a bare PATH.
+// On Windows clipath has put the installers' folders on it.
 func (c Config) find(tool string) string {
+	if runtime.GOOS == "windows" {
+		return tool
+	}
 	for _, dir := range []string{filepath.Join(c.Home, ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin"} {
 		p := filepath.Join(dir, tool)
 		if info, err := os.Stat(p); err == nil && info.Mode().IsRegular() {
@@ -147,7 +173,9 @@ func (c Config) files(ctx context.Context, b *strings.Builder) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	free := "öğrenilemedi"
-	if out, err := c.Run(ctx, "/bin/df", "-k", c.Home); err == nil {
+	if n, ok := freeBytes(c.Home); ok {
+		free = fmt.Sprintf("%.1f GB", float64(n)/(1<<30))
+	} else if out, err := c.Run(ctx, "/bin/df", "-k", c.Home); err == nil {
 		lines := strings.Split(strings.TrimSpace(out), "\n")
 		if f := strings.Fields(lines[len(lines)-1]); len(f) > 3 {
 			var kb int64
@@ -157,19 +185,25 @@ func (c Config) files(ctx context.Context, b *strings.Builder) {
 		}
 	}
 	fmt.Fprintf(b, "boş alan: %s\n", free)
-	logs := filepath.Join("Library", "Application Support", "@amadeus")
+	places := c.places()
 	for _, f := range []struct{ name, path string }{
-		{"veritabanı", filepath.Join(".amadeus", "dashboard", "dashboard.db")},
-		{"gateway günlüğü", filepath.Join(logs, "gateway", "stderr.log")},
-		{"backend günlüğü", filepath.Join(logs, "backend", "stderr.log")},
-		{"backend açılış günlüğü", filepath.Join(logs, "backend", "stdout.log")},
+		{"veritabanı", places.database},
+		{"gateway günlüğü", places.gatewayLog},
+		{"backend günlüğü", places.backendLog},
+		{"backend açılış günlüğü", places.backendStart},
 	} {
+		if f.path == "" {
+			continue
+		}
 		info, err := os.Stat(filepath.Join(c.Home, f.path))
 		if err != nil {
 			fmt.Fprintf(b, "%s: %s\n", f.name, errKind(err))
 			continue
 		}
 		fmt.Fprintf(b, "%s: %.1f MB, son yazma %s\n", f.name, float64(info.Size())/(1<<20), info.ModTime().In(c.Now.Location()).Format("2006-01-02 15:04"))
+	}
+	if runtime.GOOS != "darwin" {
+		return
 	}
 	// The app crashes into the system's own reports: how many and when.
 	reports, _ := os.ReadDir(filepath.Join(c.Home, "Library", "Logs", "DiagnosticReports"))
