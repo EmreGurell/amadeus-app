@@ -19,6 +19,7 @@ import (
 	"amadeus/internal/harness/room"
 	"amadeus/internal/harness/sessionlog"
 	"amadeus/internal/router"
+	"amadeus/internal/turnregistry"
 )
 
 func TestChatSubagentsResolveChatAndHeartbeatSessions(t *testing.T) {
@@ -509,8 +510,12 @@ func chatStreamWithRooms(t *testing.T, exec *fakeStreamExecutor) (http.Handler, 
 	}
 	t.Cleanup(func() { _ = roomStore.Close() })
 	rooms := &RoomsDeps{Store: roomStore}
+	// A turn outlives a lost client and still writes the session store: its
+	// end is waited for before the stores close and TempDir is removed.
+	registry := turnregistry.New()
+	t.Cleanup(registry.Shutdown)
 	handler := NewHandler(testRouter(t, exec), testVaultStore(t), "", testMemDeps(t), nil, rooms, testSkillsDeps(t),
-		testAccountsTable(t), testAccountAuthDeps(t), f.deps, WithChatStreamSessions(sessions))
+		testAccountsTable(t), testAccountAuthDeps(t), f.deps, WithChatStreamSessions(sessions), WithTurnRegistry(registry))
 	return handler, rooms, sessions
 }
 

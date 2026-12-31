@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -79,8 +80,13 @@ func text(t *testing.T, c Config) string {
 func TestTheFileIsWrittenWithEverythingDown(t *testing.T) {
 	c, _ := fixture(t)
 	out := text(t, c)
-	for _, want := range []string{"uygulama: 0.1.0", "claude: 2.1.358\n", "codex: yok", "gateway: cevap vermiyor", "backend: cevap vermiyor",
-		"boş alan: 50.0 GB", "veritabanı: dosya yok", "çökme raporu: yok", "okunamadı (dosya yok)"} {
+	wants := []string{"uygulama: 0.1.0", "claude: 2.1.358\n", "codex: yok", "gateway: cevap vermiyor", "backend: cevap vermiyor",
+		"boş alan: 50.0 GB", "veritabanı: dosya yok", "okunamadı (dosya yok)"}
+	// Only macOS keeps the app's crash reports where they can be counted.
+	if runtime.GOOS == "darwin" {
+		wants = append(wants, "çökme raporu: yok")
+	}
+	for _, want := range wants {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in\n%s", want, out)
 		}
