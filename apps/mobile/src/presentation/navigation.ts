@@ -1,6 +1,6 @@
 // Drawer destinations, in the order the sidebar shows them. `href` is the
-// expo-router path; the screen file lives under app/(app)/. `icon` is a lucide
-// export name (components/Icon.tsx) (kept a plain string so this file runs under node --test).
+// expo-router path; the screen file lives under app/(app)/. `icon` is a name
+// in icon-glyphs.ts (kept a plain string so this file runs under node --test).
 // New chat is the sidebar's floating button and the start screen, not a row.
 export const drawerItems = [
   { name: 'ajanlar', title: 'Ajanlar', href: '/ajanlar', icon: 'Users' },
@@ -26,6 +26,7 @@ export const icons = {
   expanded: 'ChevronDown',
   collapsed: 'ChevronRight',
   device: 'Smartphone',
+  computer: 'Laptop',
   send: 'ArrowUp',
   stop: 'Square',
   back: 'ArrowLeft',

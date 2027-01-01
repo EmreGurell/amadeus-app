@@ -1,62 +1,77 @@
-// Kaynak: apps/dashboard-v2/src/index.css :root, Klasik tema üstüne (html[data-theme-preset="classic"], :226-235);
-// parity testi theme.test.ts
-export const colorScheme = 'dark' as const;
+import { dynamicColor } from './dynamic-color.ts';
+
+// The phone's own look (Penpot "Amadeus Mobil" and "Amadeus Mobil · Siyah", chosen 2027-01-01): no accent colour, and
+// red is kept for what failed. Each token is [black theme, light theme].
+const tokens = {
+  background: ['#000000', '#ffffff'],
+  foreground: ['#f5f5f5', '#161616'],
+  card: ['#141414', '#ffffff'],
+  popover: ['#141414', '#ffffff'],
+  primary: ['#f5f5f5', '#161616'],
+  primaryForeground: ['#000000', '#ffffff'],
+  secondary: ['#1c1c1c', '#f4f4f4'],
+  secondaryForeground: ['#f5f5f5', '#161616'],
+  muted: ['#1c1c1c', '#f4f4f4'],
+  mutedForeground: ['#9a9a9a', '#6b6b6b'],
+  accent: ['#1c1c1c', '#f4f4f4'],
+  destructive: ['#ff6b6b', '#c62828'],
+  border: ['#262626', '#e8e8e8'],
+  input: ['#3a3a3a', '#d6d6d6'],
+  ring: ['#9a9a9a', '#6b6b6b'],
+  surface: ['#1c1c1c', '#f4f4f4'],
+  surfaceRaised: ['#141414', '#ffffff'],
+  composerSurface: ['#141414', '#ffffff'],
+  pickerBorder: ['#262626', '#e8e8e8'],
+  pickerInput: ['#141414', '#f4f4f4'],
+  pickerSelected: ['#2c2c2c', '#e8e8e8'],
+  pickerChip: ['#2c2c2c', '#e8e8e8'],
+  panelBorder: ['#262626', '#e8e8e8'],
+  textDim: ['#8c8c8c', '#6f6f6f'],
+  success: ['#f5f5f5', '#161616'],
+  error: ['#ff6b6b', '#c62828'],
+  // No amber: what waits or runs is told by its words and its dot, in the text colour.
+  warning: ['#f5f5f5', '#161616'],
+  errorSoft: ['#ff8a8a', '#b3261e'],
+  avatar: ['#2c2c2c', '#e8e8e8'],
+  // The provider's own mark keeps its colour.
+  brandOpenrouter: ['#94a3b8', '#64748b'],
+  composerInk: ['#000000', '#ffffff'],
+  sidebar: ['#000000', '#ffffff'],
+  sidebarHeading: ['#9a9a9a', '#6b6b6b'],
+  sidebarBorder: ['#262626', '#e8e8e8'],
+  sidebarThreadRest: ['#f5f5f5', '#161616'],
+  sidebarNavRest: ['#f5f5f5', '#161616'],
+  sidebarActive: ['#2c2c2c', '#e8e8e8'],
+  unread: ['#f5f5f5', '#161616'],
+} as const satisfies Record<string, readonly [string, string]>;
+
+export type ColorToken = keyof typeof tokens;
+export type ColorScheme = 'dark' | 'light';
+
+/** A token's "#rrggbb" in one theme. */
+export function tokenHex(token: ColorToken, scheme: ColorScheme): string {
+  return tokens[token][scheme === 'dark' ? 0 : 1];
+}
+
+// "#rrggbb" + alpha 0..1 -> rgba().
+export function withAlpha(hex: string, alpha: number): string {
+  const value = hex.replace('#', '');
+  const channel = (start: number) => parseInt(value.slice(start, start + 2), 16);
+  return `rgba(${channel(0)},${channel(2)},${channel(4)},${alpha})`;
+}
+
+/** A token seen through, in both themes. Never append an alpha to `colors.x`: on iOS it is not a string. */
+export function faded(token: ColorToken, alpha: number): string {
+  return dynamicColor(withAlpha(tokens[token][0], alpha), withAlpha(tokens[token][1], alpha));
+}
 
 const palette = {
-  // Classic override: index.css:231 --workspace-background (:root:77 Ventura değeri #060606).
-  background: '#131314',
-  foreground: '#f0f0f1',
-  card: '#161617',
-  // Classic override: index.css:232 --popover (:root'ta yarı saydam oklch cam).
-  popover: '#1a1a1b',
-  primary: '#f0f0f1',
-  primaryForeground: '#0e0f11',
-  secondary: '#1f1f20',
-  // index.css:86 --secondary-foreground (:root; Classic does not override it).
-  secondaryForeground: '#f0f0f1',
-  muted: '#1f1f20',
-  mutedForeground: '#a5a5a8',
-  accent: '#1f1f20',
-  destructive: '#ff5c5c',
-  border: '#2e2e30',
-  input: '#3a3a3c',
-  ring: '#9b9ba0',
-  surface: '#1f1f20',
-  surfaceRaised: '#161617',
-  composerSurface: '#242425',
-  pickerBorder: '#2b2b2c',
-  pickerInput: '#111112',
-  pickerSelected: '#29292a',
-  pickerChip: '#2c2c2d',
-  panelBorder: '#2a2a2b',
-  textDim: '#8c8c90',
-  success: '#f0f0f1',
-  error: '#ff5c5c',
-  warning: '#c9973f',
-  errorSoft: '#ff8585',
-  avatar: '#7c5cff',
-  // index.css:137 --brand-openrouter (Classic).
-  brandOpenrouter: '#94A3B8',
-  composerInk: '#0e0f11',
-  // Classic index.css:233 --sidebar is rgb(20 20 21 / 0.7) on desktop (translucent over the window); opaque here.
-  sidebar: '#141415',
-  // index.css:181 --overlay-scrim; drawer/bottom sheet backdrop.
-  scrim: 'rgba(0,0,0,0.52)',
-  // index.css:304 .sidebar-scroll-content --muted-foreground (section headings).
-  sidebarHeading: '#d6d6da',
-  sidebarBorder: '#262627',
-  // index.css:305 --sidebar-thread-rest; app-sidebar.tsx:389,481 chat/group rows.
-  sidebarThreadRest: '#a9aab1',
-  // index.css:274 --sidebar-nav-rest; app-sidebar.tsx:301 project rows.
-  sidebarNavRest: '#a5a5a8',
-  // unread: hard-coded in app-sidebar.tsx (bg-[#60a5fa]), not a :root variable.
-  unread: '#60a5fa',
-} as const;
+  ...(Object.fromEntries(Object.entries(tokens).map(([name, [dark, light]]) => [name, dynamicColor(dark, light)])) as Record<ColorToken, string>),
+  scrim: dynamicColor('rgba(0,0,0,0.6)', 'rgba(0,0,0,0.32)'),
+};
 
 export const colors = {
   ...palette,
-  // Desktop nav uses data-[active=true]:bg-surface (app-sidebar.tsx); --surface = #1f1f20 (index.css).
-  sidebarActive: palette.surface,
   textPrimary: palette.foreground,
   textSecondary: palette.mutedForeground,
   textMuted: palette.mutedForeground,

@@ -74,7 +74,7 @@ function ReviewForm({ task, onReview, busy, error }: {
     <Text style={styles.help}>Bu çıktı ajanın beyanıdır. Değişikliği ve test sonucunu ayrıca kontrol edin.</Text>
     <Text style={styles.output}>{task.output || 'Çıktı yok'}</Text>
     <Text style={styles.label}>Kontrol kanıtı veya ret gerekçesi</Text>
-    <TextInput
+    <TextInput selectionColor={colors.foreground}
       style={styles.input}
       value={evidence}
       onChangeText={setEvidence}

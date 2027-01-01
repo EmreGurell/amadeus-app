@@ -1,95 +1,66 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { URL } from 'node:url';
-import { colors, colorScheme, radius, spacing, typography } from './theme.ts';
+import { dynamicColor, resolveColor } from './dynamic-color.ts';
+import { colors, faded, radius, spacing, tokenHex, typography, withAlpha, type ColorScheme, type ColorToken } from './theme.ts';
 
-const desktopTokens = {
-  background: 'workspace-background',
-  foreground: 'foreground',
-  card: 'card',
-  // :root popover is translucent oklch glass; Classic overrides it with opaque hex (index.css:232).
-  popover: 'popover',
-  primary: 'primary',
-  primaryForeground: 'primary-foreground',
-  secondary: 'secondary',
-  secondaryForeground: 'secondary-foreground',
-  muted: 'muted',
-  mutedForeground: 'muted-foreground',
-  accent: 'accent',
-  destructive: 'destructive',
-  border: 'border',
-  input: 'input',
-  ring: 'ring',
-  surface: 'surface',
-  surfaceRaised: 'surface-raised',
-  composerSurface: 'composer-surface',
-  pickerBorder: 'picker-border',
-  pickerInput: 'picker-input',
-  pickerSelected: 'picker-selected',
-  pickerChip: 'picker-chip',
-  panelBorder: 'panel-border',
-  textDim: 'text-dim',
-  success: 'success',
-  error: 'error',
-  warning: 'warning',
-  errorSoft: 'error-soft',
-  avatar: 'avatar',
-  brandOpenrouter: 'brand-openrouter',
-  composerInk: 'composer-ink',
-  sidebarBorder: 'sidebar-border',
-} as const satisfies Partial<Record<keyof typeof colors, string>>;
-
-const desktopCssPath = '../../../dashboard-v2/src/index.css';
-
-// First `selector { ... }` block body; fails loudly when the block is missing.
-function cssBlock(css: string, selector: string): string {
-  const start = css.indexOf(`${selector} {`);
-  assert.ok(start >= 0, `desktop CSS block not found: ${selector}`);
-  const end = css.indexOf('}', start);
-  assert.ok(end > start, `desktop CSS block is not closed: ${selector}`);
-  return css.slice(start, end);
+const TOKENS = Object.keys(colors).filter((name) => { try { return Boolean(tokenHex(name as ColorToken, 'dark')); } catch { return false; } }) as ColorToken[];
+const SCHEMES: ColorScheme[] = ['dark', 'light'];
+const channels = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255);
+function contrast(a: string, b: string): number {
+  const light = (hex: string) => channels(hex).map((c) => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+    .reduce((sum, c, at) => sum + c * [0.2126, 0.7152, 0.0722][at]!, 0);
+  const [high, low] = [light(a), light(b)].sort((x, y) => y - x) as [number, number];
+  return (high + 0.05) / (low + 0.05);
 }
 
-function cssVars(block: string, valuePattern: string): Map<string, string> {
-  return new Map(Array.from(block.matchAll(new RegExp(`--([\\w-]+):\\s*(${valuePattern})\\s*;`, 'gi')),
-    (match): [string, string] => [match[1]!, match[2]!]));
-}
+test('every token is a six-digit colour in both themes; the page is pure black and white', () => {
+  assert.ok(TOKENS.length > 30);
+  for (const token of TOKENS) for (const scheme of SCHEMES) assert.match(tokenHex(token, scheme), /^#[0-9a-f]{6}$/, `${token} ${scheme}`);
+  assert.equal(tokenHex('background', 'dark'), '#000000');
+  assert.equal(tokenHex('background', 'light'), '#ffffff');
+});
 
-const classicSelector = 'html[data-theme-preset="classic"]';
+test('no accent colour: only errors and a provider mark are not grey', () => {
+  const coloured = TOKENS.filter((token) => SCHEMES.some((scheme) => new Set(channels(tokenHex(token, scheme))).size > 1));
+  assert.deepEqual(coloured.sort(), ['brandOpenrouter', 'destructive', 'error', 'errorSoft']);
+});
 
-test('mobile colors match desktop Classic theme over dark :root hex tokens', () => {
-  const css = readFileSync(new URL(desktopCssPath, import.meta.url), 'utf8');
-  const root = cssVars(cssBlock(css, ':root'), '#[\\da-f]{6}');
-  const classic = cssVars(cssBlock(css, classicSelector), '#[\\da-f]{6}');
-  // Classic's own hex overrides must exist, otherwise the "Classic wins" rule below silently degrades to :root.
-  for (const variable of ['workspace-background', 'popover']) {
-    assert.ok(classic.has(variable), `${classicSelector} --${variable} must be a six-digit hex color`);
-  }
-
-  for (const key of Object.keys(desktopTokens) as (keyof typeof desktopTokens)[]) {
-    const variable = desktopTokens[key];
-    const expected = classic.get(variable) ?? root.get(variable);
-    assert.ok(expected, `--${variable} must be a six-digit hex color in ${classicSelector} or :root`);
-    assert.equal(colors[key], expected, `${key} must match --${variable}`);
+test('text is readable on every surface it is put on, in both themes', () => {
+  const pairs: [ColorToken, ColorToken][] = [
+    ['foreground', 'background'], ['foreground', 'card'], ['foreground', 'surface'], ['foreground', 'pickerSelected'], ['foreground', 'avatar'],
+    ['mutedForeground', 'background'], ['mutedForeground', 'card'], ['mutedForeground', 'surface'],
+    ['textDim', 'background'], ['error', 'background'], ['error', 'card'], ['primaryForeground', 'primary'], ['composerInk', 'primary'],
+  ];
+  for (const [ink, paper] of pairs) for (const scheme of SCHEMES) {
+    const ratio = contrast(tokenHex(ink, scheme), tokenHex(paper, scheme));
+    assert.ok(ratio >= 4.5, `${ink} on ${paper}, ${scheme}: ${ratio.toFixed(2)}`);
   }
 });
 
-test('scrim and sidebar heading match desktop tokens', () => {
-  const css = readFileSync(new URL(desktopCssPath, import.meta.url), 'utf8');
-  const strip = (value: string) => value.replace(/\s+/g, '');
-  const scrim = cssVars(cssBlock(css, ':root'), 'rgba?\\([^)]*\\)').get('overlay-scrim');
-  assert.ok(scrim, ':root --overlay-scrim must be an rgba() color');
-  assert.equal(strip(colors.scrim), strip(scrim), 'scrim must match --overlay-scrim');
-  const heading = cssVars(cssBlock(css, '.sidebar-scroll-content'), '#[\\da-f]{6}').get('muted-foreground');
-  assert.ok(heading, '.sidebar-scroll-content --muted-foreground must be a six-digit hex color');
-  assert.equal(colors.sidebarHeading, heading, 'sidebarHeading must match .sidebar-scroll-content --muted-foreground');
+test('faded gives a see-through token; outside iOS a colour is its black-theme string', () => {
+  assert.equal(withAlpha('#ff5c5c', 0.2), 'rgba(255,92,92,0.2)');
+  assert.equal(faded('input', 0.3), withAlpha(tokenHex('input', 'dark'), 0.3));
+  assert.equal(dynamicColor('#000000', '#ffffff'), '#000000');
+  assert.equal(colors.background, '#000000');
 });
 
-test('css block helper fails loudly on missing blocks and variables', () => {
-  assert.throws(() => cssBlock('a { }', ':root'), /block not found/);
-  assert.throws(() => cssBlock(':root { --a: #fff', ':root'), /not closed/);
-  assert.equal(cssVars(':root { --a: #AABBCC; --b: rgb(1 2 3); }', '#[\\da-f]{6}').get('b'), undefined);
+test('resolveColor takes the side of the theme from an iOS colour and leaves a string alone', () => {
+  const ios = { dynamic: { dark: '#000000', light: '#ffffff' } } as unknown as string;
+  assert.equal(resolveColor(ios, 'light'), '#ffffff');
+  assert.equal(resolveColor(ios, 'dark'), '#000000');
+  assert.equal(resolveColor('#123456', 'light'), '#123456');
+});
+
+// On iOS a token is an object, so gluing an alpha to it ("#rrggbb" + "99") would give "[object Object]99".
+test('no screen glues text to a colour token', () => {
+  for (const folder of ['./', './components/', './components/sidebar/', '../../app/(app)/', '../../app/']) {
+    const at = new URL(folder, import.meta.url);
+    for (const file of readdirSync(at).filter((name) => /\.tsx?$/.test(name) && !name.endsWith('.test.ts'))) {
+      assert.doesNotMatch(readFileSync(new URL(file, at), 'utf8'), /\$\{colors\.|colors\.\w+ ?\+ ?['"`]/, folder + file);
+    }
+  }
 });
 
 test('legacy color keys keep their semantic palette aliases', () => {
@@ -102,14 +73,10 @@ test('legacy color keys keep their semantic palette aliases', () => {
     statusOffline: 'error', statusOnline: 'success', statusRunning: 'warning',
     statusDone: 'success', statusError: 'error', statusPaused: 'mutedForeground', statusPending: 'textDim',
   } as const satisfies Partial<Record<keyof typeof colors, keyof typeof colors>>;
-
-  for (const key of Object.keys(aliases) as (keyof typeof aliases)[]) {
-    assert.equal(colors[key], colors[aliases[key]], key);
-  }
+  for (const key of Object.keys(aliases) as (keyof typeof aliases)[]) assert.equal(colors[key], colors[aliases[key]], key);
 });
 
-test('dark mobile theme exposes the agreed radius, spacing and typography scales', () => {
-  assert.equal(colorScheme, 'dark');
+test('the radius, spacing and typography scales', () => {
   assert.deepEqual(radius, { sm: 6, md: 8, lg: 10, xl: 14, '2xl': 18 });
   assert.deepEqual(Object.values(spacing), [4, 8, 12, 16, 20, 24, 32]);
   assert.deepEqual(typography.fontSize, { xs: 11, sm: 12, base: 14, md: 15, lg: 17, xl: 20 });
@@ -117,66 +84,4 @@ test('dark mobile theme exposes the agreed radius, spacing and typography scales
   for (const key of Object.keys(typography.fontSize) as (keyof typeof typography.fontSize)[]) {
     assert.ok(typography.lineHeight[key] >= typography.fontSize[key], `${key} line height`);
   }
-});
-
-const sidebarSourcePath = '../../../dashboard-v2/src/components/app/app-sidebar.tsx';
-const sidebarCssPath = '../../../dashboard-v2/src/index.css';
-
-// Resolve source declarations, including variables outside :root; this is not a CSS cascade evaluator.
-function sidebarClassHex(source: string, css: string, pattern: RegExp): string {
-  const context = `${sidebarSourcePath} pattern ${pattern}; CSS ${sidebarCssPath}`;
-  const className = source.match(pattern)?.[1];
-  assert.ok(className, `Sidebar class not found: ${context}`);
-  const parsed = /^(?:bg|text)-(?:\[var\((--[\w-]+)\)\]|\[(#[\da-f]{6})\]|([\w-]+))$/i.exec(className);
-  assert.ok(parsed, `Unsupported sidebar color class "${className}": ${context}`);
-  if (parsed[2]) return parsed[2].toLowerCase();
-
-  let token = parsed[1] ?? `--color-${parsed[3]}`;
-  const visited = new Set<string>();
-  for (let depth = 0; depth < 8; depth += 1) {
-    assert.ok(!visited.has(token), `CSS variable cycle at ${token} for ${className}: ${context}`);
-    visited.add(token);
-    const value = css.match(new RegExp(`(?:^|[;{\\s])${token}\\s*:\\s*([^;{}]+);`))?.[1]?.trim();
-    assert.ok(value, `CSS token ${token} not found for ${className}: ${context}`);
-    if (/^#[\da-f]{6}$/i.test(value)) return value.toLowerCase();
-    const next = /^var\((--[\w-]+)\)$/.exec(value)?.[1];
-    assert.ok(next, `Cannot resolve ${token} value "${value}" to #rrggbb for ${className}: ${context}`);
-    token = next;
-  }
-  assert.fail(`CSS variable depth limit (8) exceeded at ${token} for ${className}: ${context}`);
-}
-
-test('sidebar tokens match desktop classes and CSS variables', () => {
-  const source = readFileSync(new URL(sidebarSourcePath, import.meta.url), 'utf8');
-  const css = readFileSync(new URL(sidebarCssPath, import.meta.url), 'utf8');
-  assert.equal(colors.sidebarActive, sidebarClassHex(source, css, /data-\[active=true\]:(bg-(?:\[[^\s"]+\]|[\w-]+))/),
-    'sidebarActive must match the desktop active navigation row color');
-  assert.equal(colors.unread, sidebarClassHex(source, css, /aria-label=\{t\("Okunmamış yanıt"\)\}[^>]*\s(bg-\[var\(--[\w-]+\)\])/),
-    'unread must match the desktop unread marker color');
-  assert.equal(colors.sidebarThreadRest, sidebarClassHex(source, css, /(text-\[var\(--sidebar-thread-rest\)\])/),
-    'sidebarThreadRest must match the desktop resting chat/group title color');
-  assert.equal(colors.sidebarNavRest, sidebarClassHex(source, css, /(text-\[var\(--sidebar-nav-rest\)\])/),
-    'sidebarNavRest must match the desktop resting project title color');
-  assert.ok(css.includes('--sidebar: rgb(20 20 21 / var(--sidebar-alpha))') && colors.sidebar === '#141415',
-    'sidebar must retain the desktop Classic opaque base color (#141415)');
-});
-
-test('sidebar color resolver supports literal hex and variable chains', () => {
-  assert.equal(sidebarClassHex('bg-[#A9AAB1]', '', /(bg-\[#[\da-f]{6}\])/i), '#a9aab1');
-  assert.equal(sidebarClassHex('text-[var(--first)]', '--first: var(--second); --second: #96969a;',
-    /(text-\[var\(--first\)\])/), '#96969a');
-});
-
-test('sidebar color resolver throws on missing classes, tokens and unresolved hex', () => {
-  assert.throws(() => sidebarClassHex('', '', /(bg-missing)/),
-    /Sidebar class not found: .*app-sidebar\.tsx pattern .*bg-missing.*index\.css/);
-  assert.throws(() => sidebarClassHex('bg-missing', '', /(bg-missing)/),
-    /CSS token --color-missing not found.*index\.css/);
-  assert.throws(() => sidebarClassHex('bg-surface', '--color-surface: rgb(1 2 3);', /(bg-surface)/),
-    /Cannot resolve --color-surface.*to #rrggbb/);
-  assert.throws(() => sidebarClassHex('bg-surface', '--color-surface: var(--loop); --loop: var(--color-surface);', /(bg-surface)/),
-    /CSS variable cycle/);
-  const deep = Array.from({ length: 9 }, (_, i) => `--step-${i}: var(--step-${i + 1});`).join(' ');
-  assert.throws(() => sidebarClassHex('bg-[var(--step-0)]', deep, /(bg-\[var\(--step-0\)\])/),
-    /CSS variable depth limit/);
 });

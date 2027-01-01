@@ -1,3 +1,4 @@
+import { appFetch } from './app-fetch.ts';
 import { parseBoardTasks, parseSubagentNotice } from '@amadeus/chat-core';
 import type { MobileConnectionConfig } from '../domain/entities.ts';
 import type { Subagent, SubagentEvent, SubagentsRepository, SubagentsSnapshot, SubagentState } from '../domain/subagents.ts';
@@ -55,7 +56,7 @@ export function mapSubagent(dto: SubagentDto): Subagent {
   };
 }
 
-export function createHttpSubagentsRepository(fetcher: typeof fetch = fetch, basePath = '/gateway/v1'): SubagentsRepository {
+export function createHttpSubagentsRepository(fetcher: typeof fetch = appFetch, basePath = '/gateway/v1'): SubagentsRepository {
   return {
     async list(config: MobileConnectionConfig, cliSessionId: string, signal?: AbortSignal): Promise<SubagentsSnapshot> {
       const dto = await authorizedGet<SubagentsDto>(config, `${basePath}/chat/subagents?cli_session_id=${encodeURIComponent(cliSessionId)}`, fetcher, signal);

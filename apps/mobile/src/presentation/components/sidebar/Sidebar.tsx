@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ChatSearchHit, VaultSearchResult } from '../../../domain/entities.ts';
+import type { Place } from '../../../domain/places.ts';
 import type { AgentAvatarModel } from '../../agent-avatar-model.ts';
 import { font, sans } from '../../font.ts';
 import type { SidebarStatus } from '../../hooks/use-sidebar-data.ts';
@@ -14,6 +15,7 @@ import { useChatSearch } from '../../hooks/use-chat-search.ts';
 import { useVaultSearch } from '../../hooks/use-vault-search.ts';
 import { ConversationsHeading, ConversationsSection, ProjectsHeading, ProjectsSection, SearchResultsSection, VaultResultsSection } from './SidebarSections.tsx';
 import { Icon } from '../Icon.tsx';
+import { Segments } from '../Segments.tsx';
 
 const TOP_ROW_HEIGHT = 40;
 const NAV_ROW_HEIGHT = 44;
@@ -34,13 +36,15 @@ export interface SidebarProps {
   // Vault notes, when the server can search them; the result is null when it cannot.
   onVaultSearch: (query: string, signal: AbortSignal) => Promise<VaultSearchResult | null>;
   // The chat agent's avatar for chat rows; rows keep the provider logo when absent or when the agent has none.
-  avatarOf?: (agentId: string) => AgentAvatarModel;
+  avatarOf?: (agentId: string, chatId: number) => AgentAvatarModel;
+  // Only with a paired computer: where new chats start and whose bots, projects and notes are shown.
+  places?: { active: Place; computerName: string; computerAway: boolean; onChange: (place: Place) => void };
 }
 
 // Mobile drawer after ChatGPT's iOS sidebar: search and avatar on top, plain
 // icon rows, short sections, a floating "new chat" pill. Colors/tokens stay
 // the desktop v2 ones. The avatar opens settings.
-export function Sidebar({ pathname, groups, status, onClose, onNavigate, onRetry, onCreateProject, onSearch, onVaultSearch, avatarOf }: SidebarProps) {
+export function Sidebar({ pathname, groups, status, onClose, onNavigate, onRetry, onCreateProject, onSearch, onVaultSearch, avatarOf, places }: SidebarProps) {
   const [query, setQuery] = useState('');
   // Desktop keeps this in localStorage; here AsyncStorage (open until read).
   const { expanded: conversationsExpanded, toggle: toggleConversations } = useConversationsCollapse();
@@ -55,7 +59,7 @@ export function Sidebar({ pathname, groups, status, onClose, onNavigate, onRetry
       <IconButton icon={icons.closeSidebar} label="Kenar çubuğunu kapat" variant="plain" onPress={onClose} />
       <View style={styles.search}>
         <Icon name={icons.search} size={16} color={colors.mutedForeground} />
-        <TextInput
+        <TextInput selectionColor={colors.foreground}
           value={query} onChangeText={setQuery} placeholder="Ara" placeholderTextColor={colors.placeholder}
           accessibilityLabel="Ara" style={styles.searchInput} autoCorrect={false}
         />
@@ -65,6 +69,14 @@ export function Sidebar({ pathname, groups, status, onClose, onNavigate, onRetry
       </View>
       <IconButton icon={icons.device} label={settingsItem.title} variant="avatar" shape="circle" onPress={() => onNavigate(settingsItem.href)} />
     </View>
+    {places && <View style={styles.places}>
+      <Segments label="Yer" value={places.active} onChange={places.onChange}
+        options={[{ id: 'server', label: 'Sunucu' }, { id: 'mac', label: places.computerName }]} />
+      {places.computerAway && <TouchableOpacity accessibilityRole="button" onPress={onRetry} style={styles.away}>
+        <Icon name="CloudOff" size={14} color={colors.mutedForeground} />
+        <Text style={styles.awayText}>Bilgisayarına ulaşılamıyor. Açık ve internete bağlı olmalı.</Text>
+      </TouchableOpacity>}
+    </View>}
     <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
       stickyHeaderIndices={searching ? [] : [2, 5]}>
       {searching ? [
@@ -108,6 +120,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.secondary, borderRadius: TOP_ROW_HEIGHT / 2, paddingHorizontal: spacing.lg,
   },
   searchInput: { flex: 1, color: colors.foreground, fontFamily: font.sans, fontSize: typography.fontSize.base, paddingVertical: 0 },
+  places: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm, gap: spacing.sm },
+  away: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 32 },
+  awayText: { flex: 1, color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm },
   scroll: { flex: 1 },
   scrollContent: { paddingBottom: SCROLL_CLEARANCE },
   sectionGap: { height: spacing['2xl'] },

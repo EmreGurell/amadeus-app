@@ -1,4 +1,4 @@
-import { colors, radius, spacing, typography } from './theme.ts';
+import { colors, faded, radius, spacing, typography } from './theme.ts';
 
 // Pure style tables for components/Button.tsx and components/IconButton.tsx, kept free of React Native so
 // node --test can check them (button-style.test.ts).
@@ -9,26 +9,19 @@ export type ButtonVariant = 'default' | 'outline' | 'secondary' | 'ghost' | 'des
 
 export const MIN_TOUCH = 40;
 
-// "#rrggbb" + alpha 0..1 -> rgba(), the same as tailwind's `bg-token/NN`.
-export function withAlpha(hex: string, alpha: number): string {
-  const value = hex.replace('#', '');
-  const channel = (start: number) => parseInt(value.slice(start, start + 2), 16);
-  return `rgba(${channel(0)},${channel(2)},${channel(4)},${alpha})`;
-}
-
 export interface VariantLook { backgroundColor: string; borderColor: string; color: string }
 
 export const variantLooks: Record<ButtonVariant, VariantLook> = {
   // :11 bg-primary text-primary-foreground
   default: { backgroundColor: colors.primary, borderColor: 'transparent', color: colors.primaryForeground },
   // :13 border-border bg-background; dark:border-input dark:bg-input/30
-  outline: { backgroundColor: withAlpha(colors.input, 0.3), borderColor: colors.input, color: colors.foreground },
+  outline: { backgroundColor: faded('input', 0.3), borderColor: colors.input, color: colors.foreground },
   // :15 bg-secondary text-secondary-foreground
   secondary: { backgroundColor: colors.secondary, borderColor: 'transparent', color: colors.secondaryForeground },
   // :17 resting is transparent (only hover paints bg-muted)
   ghost: { backgroundColor: 'transparent', borderColor: 'transparent', color: colors.foreground },
   // :19 bg-destructive/10 text-destructive; dark:bg-destructive/20
-  destructive: { backgroundColor: withAlpha(colors.destructive, 0.2), borderColor: 'transparent', color: colors.destructive },
+  destructive: { backgroundColor: faded('destructive', 0.2), borderColor: 'transparent', color: colors.destructive },
 };
 
 // button.tsx:7 `text-sm font-medium` (14px, 500), `rounded-lg` (--radius 0.625rem = 10 = radius.lg), border 1

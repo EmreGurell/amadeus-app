@@ -58,7 +58,7 @@ export function PlanApprovalCard({ card, onDecide, onReveal }: {
       : <Text style={[styles.plan, styles.missing]}>Plan metni alınamadı</Text>}
     {!card.outcome && <View style={styles.actions}>
       {!hasPlan && <Text style={styles.hint}>Plan görünmeden onaylanamaz. Reddedip modelden planı yeniden sunmasını isteyebilirsin.</Text>}
-      {rejecting && <TextInput accessibilityLabel="Ret notu" autoFocus multiline numberOfLines={2} editable={!busy}
+      {rejecting && <TextInput selectionColor={colors.foreground} accessibilityLabel="Ret notu" autoFocus multiline numberOfLines={2} editable={!busy}
         maxLength={PLAN_NOTE_LIMIT} value={note} onChangeText={setNote} placeholder="Neyi değiştirsin? (isteğe bağlı)"
         placeholderTextColor={colors.placeholder} style={styles.note}
         onFocus={() => { if (onReveal) setTimeout(onReveal, REVEAL_DELAY_MS); }} />}

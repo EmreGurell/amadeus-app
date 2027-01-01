@@ -14,6 +14,7 @@ import { GithubAuthModule } from './github-auth/github-auth.module';
 import { HarnessModule } from './harness/harness.module';
 import { MemoryModule } from './memory/memory.module';
 import { ClaudeSettingsModule } from './claude-settings/claude-settings.module';
+import { PhoneLinkModule } from './phone-link/phone-link.module';
 import { PluginsModule } from './plugins/plugins.module';
 import { ProjectsModule } from './projects/projects.module';
 import { PushModule } from './push/push.module';
@@ -39,6 +40,7 @@ import { VoiceSettingsModule } from './voice/voice-settings.module';
     GithubAuthModule,
     HarnessModule,
     MemoryModule,
+    PhoneLinkModule,
     PluginsModule,
     ClaudeSettingsModule,
     ProjectsModule,

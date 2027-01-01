@@ -1,3 +1,4 @@
+import { appFetch } from './app-fetch.ts';
 import type { MobileConnectionConfig } from '../domain/entities.ts';
 import type { RoomMessage, RoomsRepository, RoomSummary } from '../domain/subagents.ts';
 import { authorizedGet } from './http-client.ts';
@@ -47,7 +48,7 @@ export function mapRoomMessage(dto: RoomMessageDto): RoomMessage {
   };
 }
 
-export function createHttpRoomsRepository(fetcher: typeof fetch = fetch, basePath = '/gateway/v1'): RoomsRepository {
+export function createHttpRoomsRepository(fetcher: typeof fetch = appFetch, basePath = '/gateway/v1'): RoomsRepository {
   return {
     source: 'live',
     async list(config: MobileConnectionConfig, signal?: AbortSignal): Promise<RoomSummary[]> {

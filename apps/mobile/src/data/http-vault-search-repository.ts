@@ -1,3 +1,4 @@
+import { appFetch } from './app-fetch.ts';
 import type { MobileConnectionConfig, VaultSearchHit, VaultSearchResult } from '../domain/entities.ts';
 import type { VaultSearchRepository } from '../domain/repositories.ts';
 
@@ -17,7 +18,7 @@ function toHit(row: ResultDto): VaultSearchHit | null {
 
 // POST /gateway/v1/vault/search (see d7-vault-search-contract). Servers without it, or that do not let a paired
 // phone call it, answer 403/404/405: that is remembered for the run so typing does not keep asking.
-export function createHttpVaultSearchRepository(fetcher: typeof fetch = fetch, basePath = '/gateway/v1'): VaultSearchRepository {
+export function createHttpVaultSearchRepository(fetcher: typeof fetch = appFetch, basePath = '/gateway/v1'): VaultSearchRepository {
   const unsupported = new Set<string>();
   return {
     async search(config: MobileConnectionConfig, query: string, signal?: AbortSignal): Promise<VaultSearchResult | null> {

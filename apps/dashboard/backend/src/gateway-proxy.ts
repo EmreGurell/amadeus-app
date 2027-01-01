@@ -703,12 +703,14 @@ export function gatewayProxyMiddleware(
   auth: SessionAuthenticator,
   env: NodeJS.ProcessEnv = process.env,
   chats?: ChatConversations,
+  // The phone link opens the door for as long as it is on (src/phone-link).
+  linkOn: () => boolean = () => false,
 ): RequestHandler {
   const enabled =
     env.AMADEUS_GATEWAY_PROXY?.toLowerCase() === 'on' ||
     phoneHost(env.AMADEUS_PHONE_HOST) !== null;
   return (req, res, next) => {
-    const rest = enabled ? pathAfterPrefix(req.url) : null;
+    const rest = enabled || linkOn() ? pathAfterPrefix(req.url) : null;
     if (rest === null) {
       next();
       return;

@@ -4,7 +4,7 @@
     "slug": "amadeus-mobile",
     "version": "0.1.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
     "scheme": "amadeus",
     "icon": "./assets/icon.png",
     "ios": {
@@ -25,7 +25,9 @@
       "expo-secure-store",
       "expo-router",
       "expo-notifications",
-      "expo-font"
+      "expo-font",
+      "./plugins/with-scene.cjs",
+      "./plugins/with-theme-borders.cjs"
     ]
   }
 }

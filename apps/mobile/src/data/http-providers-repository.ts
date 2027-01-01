@@ -1,3 +1,4 @@
+import { appFetch } from './app-fetch.ts';
 import type { MobileConnectionConfig } from '../domain/entities.ts';
 import type { ProvidersRepository } from '../domain/repositories.ts';
 import { authorizedGet } from './http-client.ts';
@@ -30,7 +31,7 @@ export function parseApiBrands(raw: unknown): string[] {
   return ids;
 }
 
-export function createHttpProvidersRepository(fetcher: typeof fetch = fetch): ProvidersRepository {
+export function createHttpProvidersRepository(fetcher: typeof fetch = appFetch): ProvidersRepository {
   return {
     async apiBrands(config: MobileConnectionConfig): Promise<string[]> {
       return parseApiBrands(await authorizedGet<unknown>(config, '/accounts/providers', fetcher));

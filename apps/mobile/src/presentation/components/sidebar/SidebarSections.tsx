@@ -3,6 +3,7 @@ import { ChatStatusIndicator, ProjectActivityBadge } from './ChatActivity.tsx';
 import { useState, useSyncExternalStore } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import type { ChatSearchHit, ChatSessionSummary } from '../../../domain/entities.ts';
+import { placeOfChat } from '../../../domain/places.ts';
 import { font, sans } from '../../font.ts';
 import type { SidebarStatus } from '../../hooks/use-sidebar-data.ts';
 import { icons } from '../../navigation.ts';
@@ -18,7 +19,14 @@ import { Icon } from '../Icon.tsx';
 
 const ROW_HEIGHT = 40;
 
-type AvatarOf = (agentId: string) => AgentAvatarModel;
+// The chat says in which place its agent lives.
+type AvatarOf = (agentId: string, chatId: number) => AgentAvatarModel;
+
+// Marks a chat that lives on the computer.
+function PlaceMark({ chatId }: { chatId: number }) {
+  return placeOfChat(chatId) === 'mac' ? <Icon name={icons.computer} size={14} color={colors.mutedForeground} /> : null;
+}
+const placeLabel = (chatId: number) => (placeOfChat(chatId) === 'mac' ? 'Bilgisayarda' : null);
 
 export function SectionHeading({ children }: { children: string }) {
   return <View style={styles.headingSurface}><Text style={styles.heading}>{children}</Text></View>;
@@ -36,13 +44,14 @@ export function SessionRow({ session, indented, active, onOpen, avatarOf }: {
 }) {
   const activity = useSyncExternalStore(chatActivity.subscribe, chatActivity.getSnapshot);
   const status = activity.get(session.id) ?? 'idle';
-  const avatar = chatRowAvatar(session.agentId, avatarOf);
+  const avatar = chatRowAvatar(session.agentId, avatarOf && ((agentId) => avatarOf(agentId, session.id)));
   const logo = <ProviderLogo brand={session.brand} />;
-  return <TouchableOpacity accessibilityRole="button" accessibilityLabel={[session.title, status === 'running' ? 'Çalışıyor' : status === 'awaiting' ? 'Onay bekliyor' : null].filter(Boolean).join(', ')} accessibilityState={{ selected: active }}
+  return <TouchableOpacity accessibilityRole="button" accessibilityLabel={[session.title, placeLabel(session.id), status === 'running' ? 'Çalışıyor' : status === 'awaiting' ? 'Onay bekliyor' : null].filter(Boolean).join(', ')} accessibilityState={{ selected: active }}
     style={[styles.row, styles.sessionRow, indented && styles.indented]} onPress={() => onOpen(chatHref(session))}>
     <View testID="chat-status-slot" style={styles.statusSlot}><ChatStatusIndicator status={status} decorative /></View>
     {avatar ? <AgentAvatar avatar={avatar} size={16} shape="circle" fallback={logo} /> : logo}
     <Text numberOfLines={1} style={[styles.rowTitle, styles.threadTitle, { color: active ? colors.foreground : colors.sidebarThreadRest }]}>{session.title}</Text>
+    <PlaceMark chatId={session.id} />
   </TouchableOpacity>;
 }
 
@@ -147,7 +156,10 @@ function HitRow({ hit, active, onOpen }: { hit: ChatSearchHit; active: boolean; 
   const parts = hit.match.kind === 'message' ? snippetParts(hit.match.snippet, hit.match.matchStart, hit.match.matchLength) : null;
   return <TouchableOpacity accessibilityRole="button" accessibilityState={{ selected: active }}
     style={styles.hitRow} onPress={() => onOpen(chatHref({ id: hit.id, title: hit.title, createdAt: hit.createdAt, chatProjectId: null, parentSessionId: null }))}>
-    <Text numberOfLines={1} style={[styles.rowTitle, styles.threadTitle, { color: active ? colors.foreground : colors.sidebarThreadRest }]}>{hit.title}</Text>
+    <View style={styles.hitTitle}>
+      <Text numberOfLines={1} style={[styles.rowTitle, styles.threadTitle, { color: active ? colors.foreground : colors.sidebarThreadRest }]}>{hit.title}</Text>
+      <PlaceMark chatId={hit.id} />
+    </View>
     {parts && <Text numberOfLines={2} style={styles.snippet}>
       {parts.before}<Text style={styles.snippetMatch}>{parts.match}</Text>{parts.after}
     </Text>}
@@ -155,6 +167,7 @@ function HitRow({ hit, active, onOpen }: { hit: ChatSearchHit; active: boolean; 
 }
 
 const styles = StyleSheet.create({
+  hitTitle: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   hitRow: { minHeight: ROW_HEIGHT, gap: 2, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radius.lg },
   snippet: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm },
   snippetMatch: { color: colors.foreground, ...sans(typography.fontWeight.semibold) },

@@ -1,3 +1,4 @@
+import { appFetch } from './app-fetch.ts';
 import type { MobileConnectionConfig, ProjectSource, ProjectSourceDetail, ProjectSourceKind, ProjectSourceStatus } from '../domain/entities.ts';
 import type { ProjectSourcesRepository } from '../domain/repositories.ts';
 import { authorizedDelete, authorizedGet, authorizedPost } from './http-client.ts';
@@ -28,7 +29,7 @@ function toSource(dto: SourceDto): ProjectSource {
 
 const toDetail = (dto: SourceDto): ProjectSourceDetail => ({ ...toSource(dto), content: dto.content ?? '' });
 
-export function createHttpProjectSourcesRepository(fetcher: typeof fetch = fetch): ProjectSourcesRepository {
+export function createHttpProjectSourcesRepository(fetcher: typeof fetch = appFetch): ProjectSourcesRepository {
   const base = (projectId: number) => `/chat-projects/${projectId}/sources`;
   return {
     async list(config: MobileConnectionConfig, projectId: number) {

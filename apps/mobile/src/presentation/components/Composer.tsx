@@ -30,7 +30,7 @@ export function Composer({ value, onChangeText, onSubmit, onStop, onAttach, plan
     {onAttach && <IconButton icon="Plus" label="Dosya ekle" variant="plain" size={SEND_SIZE} disabled={disabled} onPress={onAttach} />}
     {onPlanMode && <IconButton icon="ListChecks" strokeWidth={2} label="Plan modu" variant="plain" size={SEND_SIZE} active={planMode} disabled={disabled}
       onPress={() => onPlanMode(!planMode)} />}
-    <TextInput
+    <TextInput selectionColor={colors.foreground}
       multiline editable={!disabled} value={value} onChangeText={onChangeText} placeholder={placeholder}
       placeholderTextColor={colors.placeholder} style={styles.input} accessibilityLabel={placeholder}
     />
@@ -43,7 +43,7 @@ export function Composer({ value, onChangeText, onSubmit, onStop, onAttach, plan
 
 const styles = StyleSheet.create({
   pill: {
-    flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm, backgroundColor: colors.composerSurface,
+    flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm, backgroundColor: colors.composerSurface, borderWidth: 1, borderColor: colors.border,
     borderRadius: radius['2xl'] + spacing.sm, paddingLeft: spacing.sm, paddingRight: spacing.sm, paddingVertical: spacing.sm,
   },
   input: {

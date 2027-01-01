@@ -1,3 +1,4 @@
+import { appFetch } from './app-fetch.ts';
 import { parseGatewayMeta, type GatewayMeta } from '@amadeus/chat-core';
 import type { MobileConnectionConfig } from '../domain/entities.ts';
 import { authorizedGet, HttpStatusError } from './http-client.ts';
@@ -7,7 +8,7 @@ import { authorizedGet, HttpStatusError } from './http-client.ts';
 // an unreadable body - and throws only when it cannot be reached at all.
 export async function fetchGatewayMeta(
   config: MobileConnectionConfig,
-  fetcher: typeof fetch = fetch,
+  fetcher: typeof fetch = appFetch,
   signal?: AbortSignal,
 ): Promise<GatewayMeta | null> {
   try {

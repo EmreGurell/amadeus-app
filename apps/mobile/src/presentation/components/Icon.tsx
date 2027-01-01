@@ -1,28 +1,20 @@
-import {
-  AlignLeft, AppWindow, ArrowLeft, ArrowUp, Bell, Brain, Check, ChevronDown, ChevronRight, ChevronUp, Circle, CircleAlert, CircleCheck, CircleX, CloudOff,
-  FileSearch, FileText, Folder, Globe2, Image, Lightbulb, ListChecks, ListTodo, LoaderCircle, LogOut, MessageSquare, MoreHorizontal, NotebookText, Paperclip,
-  PanelLeft, Pencil, Plug, Plus, RefreshCw, Search, Settings, ShieldCheck, Smartphone, Square, SquarePen, SquareTerminal,
-  Trash2, Users, UsersRound, Wrench, X, Zap,
-} from 'lucide-react-native';
+import { useColorScheme } from 'react-native';
+import { parse, SvgAst, type JsxAST } from 'react-native-svg';
+import { resolveColor } from '../dynamic-color.ts';
+import { iconGlyphs } from '../icon-glyphs.ts';
 
-// Same icon set as the desktop (lucide). Names are the lucide export names, kept as plain strings so
-// navigation.ts can name them under node --test without loading React Native.
-export const iconSet = {
-  AlignLeft, AppWindow, ArrowLeft, ArrowUp, Bell, Brain, Check, ChevronDown, ChevronRight, ChevronUp, Circle, CircleAlert, CircleCheck, CircleX, CloudOff,
-  FileSearch, FileText, Folder, Globe2, Image, Lightbulb, ListChecks, ListTodo, LoaderCircle, LogOut, MessageSquare, MoreHorizontal, NotebookText, Paperclip,
-  PanelLeft, Pencil, Plug, Plus, RefreshCw, Search, Settings, ShieldCheck, Smartphone, Square, SquarePen, SquareTerminal,
-  Trash2, Users, UsersRound, Wrench, X, Zap,
-};
+// The desktop's icon set (apps/dashboard-v2/src/components/icons) under the names it uses there, copied by
+// scripts/desktop-assets.mjs. Names are plain strings so navigation.ts can name them under node --test.
+export type IconName = keyof typeof iconGlyphs;
 
-export type IconName = keyof typeof iconSet;
+const parsed = new Map<IconName, JsxAST | null>();
+function drawing(name: IconName): JsxAST | null {
+  if (!parsed.has(name)) parsed.set(name, parse(iconGlyphs[name]));
+  return parsed.get(name)!;
+}
 
-// Desktop draws its lucide icons at strokeWidth 1.5 in most places (chat-right-panel, App.tsx, dictation-footer);
-// callers pass the desktop value where a component differs (activity icons 1.75, pickers and cards lucide's own 2).
-export const DEFAULT_STROKE_WIDTH = 1.5;
-
-export function Icon({ name, size, color, strokeWidth = DEFAULT_STROKE_WIDTH }: {
-  name: IconName; size: number; color: string; strokeWidth?: number;
-}) {
-  const Glyph = iconSet[name];
-  return <Glyph size={size} color={color} strokeWidth={strokeWidth} />;
+// `strokeWidth` is left from the line icons this set replaced: these are filled outlines, it has nothing to act on.
+export function Icon({ name, size, color }: { name: IconName; size: number; color: string; strokeWidth?: number }) {
+  const scheme = useColorScheme() === 'light' ? 'light' : 'dark';
+  return <SvgAst ast={drawing(name)} override={{ width: size, height: size, color: resolveColor(color, scheme) }} />;
 }

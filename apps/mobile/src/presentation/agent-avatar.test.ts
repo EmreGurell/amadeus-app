@@ -7,6 +7,7 @@ import ts from 'typescript';
 import * as activity from '../application/chat-activity.ts';
 import * as providerBrand from '../application/provider-brand.ts';
 import type { Agent } from '../domain/entities.ts';
+import * as places from '../domain/places.ts';
 import * as avatarModel from './agent-avatar-model.ts';
 import * as chatListModel from './chat-list-row-model.ts';
 import { sans } from './font-family.ts';
@@ -37,9 +38,12 @@ const react = {
   useState: (initial: unknown) => [slot === undefined ? initial : slot, (next: unknown) => { slot = next; }],
   useSyncExternalStore: (_subscribe: unknown, snapshot: () => unknown) => snapshot(),
 };
+// On the computer's address the picture is read by the app (use-image-uri.ts); this stands for what it has read.
+let read: string | null = null;
 const { AgentAvatar } = renderModule('./components/AgentAvatar.tsx', {
   react, 'react-native': native, '../font.ts': { sans }, '../subagent-model.ts': subagentModel, '../theme.ts': theme,
   './ProviderLogo.tsx': { ProviderLogo: 'ProviderLogo' }, './Icon.tsx': { Icon: 'Icon' },
+  '../hooks/use-image-uri.ts': { useImageUri: (uri: string | null) => (uri?.startsWith(places.MAC_ORIGIN) ? read : uri) },
 });
 
 const config = { baseUrl: 'https://amadeus.example.com', deviceToken: 'amd_device_secret' };
@@ -78,6 +82,14 @@ test('image avatar draws an Image with the authorized, cache-pinned source and f
   slot = undefined;
 });
 
+test("a picture on the computer shows as its initial until read, and its device key never goes to the image loader", () => {
+  slot = undefined;
+  const avatar = avatarModel.avatarFor({ agents, config: { ...config, baseUrl: places.MAC_ORIGIN }, agentId: 'coder' });
+  assert.equal(AgentAvatar({ avatar }).type, 'View');
+  read = 'data:image/png;base64,AA==';
+  assert.deepEqual(plain(AgentAvatar({ avatar }).props.source), { uri: read });
+});
+
 test('initial and logo avatars keep the size; circle shape rounds fully', () => {
   slot = undefined;
   const initial = AgentAvatar({ avatar: avatarOf('qa'), size: 24 });
@@ -103,7 +115,7 @@ test('the search worker avatar is a labelled box with the search icon', () => {
 
 const sections = renderModule('./components/sidebar/SidebarSections.tsx', {
   react, 'react-native': native, '../Icon.tsx': { Icon: 'Icon' },
-  '../../../application/chat-activity.ts': activity,
+  '../../../application/chat-activity.ts': activity, '../../../domain/places.ts': places,
   '../../font.ts': { font: {}, sans }, '../../theme.ts': theme, '../../navigation.ts': { icons: {} },
   '../../sidebar-model.ts': { snippetParts: () => null }, '../IconButton.tsx': { IconButton: 'IconButton' },
   '../../agent-avatar-model.ts': avatarModel, '../AgentAvatar.tsx': { AgentAvatar: 'AgentAvatar' },
@@ -162,7 +174,7 @@ test('a fallback replaces the initial after a load error and when there is no pi
 
 const sectionsWithAvatar = renderModule('./components/sidebar/SidebarSections.tsx', {
   react, 'react-native': native, '../Icon.tsx': { Icon: 'Icon' },
-  '../../../application/chat-activity.ts': activity,
+  '../../../application/chat-activity.ts': activity, '../../../domain/places.ts': places,
   '../../font.ts': { font: {}, sans }, '../../theme.ts': theme, '../../navigation.ts': { icons: {} },
   '../../sidebar-model.ts': { snippetParts: () => null }, '../IconButton.tsx': { IconButton: 'IconButton' },
   '../../agent-avatar-model.ts': avatarModel, '../AgentAvatar.tsx': { AgentAvatar },

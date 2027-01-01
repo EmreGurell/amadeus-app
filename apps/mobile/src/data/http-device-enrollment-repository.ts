@@ -1,3 +1,4 @@
+import { appFetch } from './app-fetch.ts';
 import { assertSecureServerUrl } from '../domain/validation.ts';
 import type { DeviceEnrollmentInput, MobileConnectionConfig } from '../domain/entities.ts';
 import type { DeviceEnrollmentRepository } from '../domain/repositories.ts';
@@ -11,7 +12,7 @@ interface EnrollmentResponseDto {
   message?: string;
 }
 
-export function createHttpDeviceEnrollmentRepository(fetcher: typeof fetch = fetch): DeviceEnrollmentRepository {
+export function createHttpDeviceEnrollmentRepository(fetcher: typeof fetch = appFetch): DeviceEnrollmentRepository {
   return {
     async enroll(input: DeviceEnrollmentInput): Promise<MobileConnectionConfig> {
       const baseUrl = assertSecureServerUrl(input.baseUrl);

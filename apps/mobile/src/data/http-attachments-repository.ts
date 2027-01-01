@@ -1,3 +1,4 @@
+import { appFetch } from './app-fetch.ts';
 import type { AttachmentMetadata } from '@amadeus/chat-core';
 import type { AttachmentCapabilities, AttachmentTarget, MobileConnectionConfig, PickedFile } from '../domain/entities.ts';
 import type { AttachmentsRepository } from '../domain/repositories.ts';
@@ -29,7 +30,7 @@ async function failure(response: Response): Promise<HttpStatusError> {
 
 // Gateway attachment routes through the backend proxy, with the device token (see gateway-proxy.ts DEVICE_ALLOWLIST).
 export function createHttpAttachmentsRepository(
-  fetcher: typeof fetch = fetch, readFile: ReadFileBody = defaultReadFile, basePath = '/gateway/v1',
+  fetcher: typeof fetch = appFetch, readFile: ReadFileBody = defaultReadFile, basePath = '/gateway/v1',
 ): AttachmentsRepository {
   const url = (config: MobileConnectionConfig, path: string) => `${config.baseUrl.replace(/\/+$/, '')}${basePath}${path}`;
   const auth = (config: MobileConnectionConfig) => ({ Authorization: `Bearer ${config.deviceToken}` });

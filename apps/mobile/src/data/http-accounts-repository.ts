@@ -1,3 +1,4 @@
+import { appFetch } from './app-fetch.ts';
 import type { AccountSummary, MobileConnectionConfig } from '../domain/entities.ts';
 import type { AccountsRepository } from '../domain/repositories.ts';
 import { authorizedGet } from './http-client.ts';
@@ -41,7 +42,7 @@ export function parseAccountSummaries(raw: unknown): AccountSummary[] {
   });
 }
 
-export function createHttpAccountsRepository(fetcher: typeof fetch = fetch): AccountsRepository {
+export function createHttpAccountsRepository(fetcher: typeof fetch = appFetch): AccountsRepository {
   return {
     async list(config: MobileConnectionConfig): Promise<AccountSummary[]> {
       return parseAccountSummaries(await authorizedGet<unknown>(config, '/accounts', fetcher));

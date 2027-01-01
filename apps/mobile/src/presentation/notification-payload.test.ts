@@ -4,7 +4,9 @@ import test from 'node:test';
 import { URL } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
+import { chatHrefFromData } from '../application/notification-payload.ts';
 import * as policy from '../application/notification-policy.ts';
+import * as places from '../domain/places.ts';
 
 // H7.3a-2 fix 1: what a notification hands the system, its data included, names the chat by its id only; the screen a
 // tap opens reads the chat's title from its record.
@@ -23,7 +25,7 @@ function load(file: string, mocks: Record<string, unknown>): Record<string, any>
 }
 
 // The real hook and the real notification module, up to what the system is given.
-async function scheduledFor(event: object, record: object | null): Promise<any[]> {
+async function scheduledFor(event: object, record: object | null, config: object = {}): Promise<any[]> {
   const scheduled: any[] = [];
   const notifications = load('./notifications.ts', {
     'react-native': { AppState: { currentState: 'background' }, Platform: { OS: 'ios' } },
@@ -39,9 +41,9 @@ async function scheduledFor(event: object, record: object | null): Promise<any[]
     '../container.ts': { container: {}, serverResumeCapability: {} },
     '../../application/chat-session.ts': { createChatSession: (options: any) => { onEvent = options.onEvent; return {}; } },
     '../../application/notification-policy.ts': policy,
-    '../notifications.ts': notifications,
+    '../notifications.ts': notifications, '../../domain/places.ts': places,
   });
-  useChatConversation({ config: {}, record, workdir: null, history: [], target: null, planScope: 'x', brand: 'claude' });
+  useChatConversation({ config, record, workdir: null, history: [], target: null, planScope: 'x', brand: 'claude' });
   onEvent(event);
   await new Promise((resolve) => setImmediate(resolve));
   return scheduled;
@@ -100,4 +102,12 @@ test('a chat opened without a title in its route takes it from its record, else 
   assert.equal(headingOf(undefined, { ...ready, record: { ...record, title: ' ' } }), 'Sohbet');
   assert.equal(headingOf(undefined, { status: 'loading', record: null }), 'Sohbet');
   assert.equal(headingOf(undefined, { status: 'missing', record: null }), 'Sohbet');
+});
+
+test("a chat on the computer opens as the computer's, not as the server's chat with the same number", async () => {
+  const [scheduled] = await scheduledFor({ type: 'done', text: '' }, { id: 7, title: 't', agentId: null, brand: 'claude' }, { baseUrl: places.MAC_ORIGIN });
+  const { href } = scheduled.content.data;
+  assert.equal(chatHrefFromData({ href }), href);
+  const appId = Number(href.split('/').at(-1));
+  assert.deepEqual([places.placeOfChat(appId), places.ownChatId(appId)], ['mac', 7]);
 });

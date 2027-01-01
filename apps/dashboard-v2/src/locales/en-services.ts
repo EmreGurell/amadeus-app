@@ -958,5 +958,12 @@ const en: Catalog = {
   "Zamanlanmış uyandırma iptal edildi": "Scheduled wake-up canceled",
   "Yardımcı bot sonucu için uyandırma iptal edildi": "Wake-up for the helper bot result canceled",
   "Zamanlanmış uyandırma kaçtı: {error}": "Scheduled wake-up missed: {error}",
+  "Sunucu adresi geçersiz": "Invalid server address",
+  "Sunucu adresi HTTPS olmalı": "The server address must use HTTPS",
+  "Sunucuya ulaşılamadı": "Couldn't reach the server",
+  "Eşleştirme kodu gerekli": "A pairing code is required",
+  "Telefon bağlantısı zaten açık": "The phone link is already on",
+  "Sunucu bu bilgisayarı kabul etmedi": "The server didn't accept this computer",
+  "Önce telefon bağlantısını aç": "Turn on the phone link first",
 };
 export default en;

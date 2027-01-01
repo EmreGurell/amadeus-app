@@ -1,10 +1,11 @@
+import { appFetch } from './app-fetch.ts';
 import { parseServerResume, type ServerResume, type ServerResumeAnswer } from '@amadeus/chat-core';
 import type { MobileConnectionConfig } from '../domain/entities.ts';
 import type { ListedTurn, ServerResumesRepository } from '../domain/repositories.ts';
 
 // GET/PUT/DELETE /gateway/v1/chat/resumes and GET /gateway/v1/chat/turns through the backend proxy. A refusal's body
 // ({error, code, resume?}) is read here, so the card can show the code in plain words and the intent as it is now.
-export function createHttpServerResumesRepository({ fetcher = fetch, basePath = '/gateway/v1' }: {
+export function createHttpServerResumesRepository({ fetcher = appFetch, basePath = '/gateway/v1' }: {
   fetcher?: typeof fetch; basePath?: string;
 } = {}): ServerResumesRepository {
   const url = (config: MobileConnectionConfig, path: string) => `${config.baseUrl.replace(/\/+$/, '')}${basePath}${path}`;

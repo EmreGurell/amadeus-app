@@ -10,12 +10,14 @@ import { LoadFailed } from './LoadState.tsx';
 import { ProviderLogo } from './ProviderLogo.tsx';
 
 // The paired server's accounts, read only: no add, edit or remove here (accounts are managed on the desktop).
-export function AccountsSection({ state, rows, onRefresh }: {
+export function AccountsSection({ place, state, rows, onRefresh }: {
+  // Said only when the phone has two places.
+  place?: string;
   state: AccountListState; rows: AccountRowView[]; onRefresh: () => void;
 }) {
   return <View style={styles.container}>
     <View style={styles.header}>
-      <Text style={styles.section}>Hesaplar</Text>
+      <Text style={styles.section}>{place ? `Hesaplar · ${place}` : 'Hesaplar'}</Text>
       <IconButton icon={icons.refresh} label="Hesapları yenile" variant="plain" size={36}
         disabled={state.status === 'loading' || (state.status === 'ready' && state.refreshing)} onPress={onRefresh} />
     </View>

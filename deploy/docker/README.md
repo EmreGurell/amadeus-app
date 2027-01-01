@@ -69,6 +69,14 @@ macOS'a göre eksikleri:
 - Dosya yollu yerel soketler Landlock 9'dan önce kapanmaz. Pakette böyle bir soket yoktur;
   gateway'e dışarıdan soket (ör. `docker.sock`) bağlama.
 
+## Telefondan kendi bilgisayarına ulaşma
+
+Sunucu, telefonla evdeki ya da işteki bilgisayarın arasında aktarıcı olabilir. Ek ayar gerekmez: `AMADEUS_GATEWAY_PROXY=on` iken backend `/link/host` ve `/link/phone/...` yollarında WebSocket bağlantısı kabul eder; önündeki vekil WebSocket'i geçirmelidir (Caddy ve Traefik kendiliğinden geçirir).
+
+- Bilgisayar sunucuya kendisi bağlanır; bilgisayarda açık kapı olmaz. Masaüstünde Ayarlar > Cihazlar > "Bu bilgisayara telefondan ulaş" ile açılır, varsayılan kapalıdır.
+- İçerik telefonla bilgisayar arasında şifrelidir. Anahtar karekodla elden geçer, sunucuya hiç gönderilmez. Sunucu yalnız kimin ne zaman bağlı olduğunu ve ne kadar veri geçtiğini görür.
+- Bilgisayarın sunucudaki cihaz kaydı iptal edilirse bağlantı kesilir.
+
 ## Bildirimler
 
 Telefona "onay bekliyor" ve "haber var" bildirimi için bir gönderici gerekir: Telegram botu ya

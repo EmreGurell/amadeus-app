@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import { describeSessionActivity, type SessionActivity, type SessionActivityCounts } from '../../../application/chat-activity.ts';
 import { sans } from '../../font.ts';
-import { colors } from '../../theme.ts';
+import { colors, faded } from '../../theme.ts';
 
 export function useActivityMotion(status: SessionActivity) {
   // Stay still until the platform preference is known.
@@ -73,5 +73,5 @@ const styles = StyleSheet.create({
   badge: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 },
   working: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   count: { ...sans('500'), fontSize: 11, lineHeight: 14, fontVariant: ['tabular-nums'] },
-  awaiting: { minWidth: 16, borderRadius: 999, paddingHorizontal: 4, textAlign: 'center', color: colors.warning, backgroundColor: `${colors.warning}26` },
+  awaiting: { minWidth: 16, borderRadius: 999, paddingHorizontal: 4, textAlign: 'center', color: colors.warning, backgroundColor: faded('warning', 0.15) },
 });

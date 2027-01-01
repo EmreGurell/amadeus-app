@@ -1,4 +1,6 @@
 import { fetch as expoFetch } from 'expo/fetch';
+import { Appearance } from 'react-native';
+import { routeFetch } from '../data/app-fetch.ts';
 import { createHttpChatTransport } from '../data/http-chat-transport.ts';
 // Composition root: the one place that wires concrete data-layer
 // implementations to application-layer use cases. Presentation hooks import
@@ -24,6 +26,9 @@ import { createFixtureRoomsRepository } from '../data/fixture-rooms-repository.t
 import { createHttpTasksRepository } from '../data/http-tasks-repository.ts';
 import { createAsyncKeyValueStore } from '../data/async-key-value-store.ts';
 import { createSecureConnectionStore } from '../data/secure-connection-store.ts';
+import { createSecureMacLinkStore } from '../data/secure-mac-link-store.ts';
+import { createConnections } from '../application/connections.ts';
+import { bindMacTunnel } from './mac-tunnel.ts';
 import { createLoadChatHistoryUseCase } from '../application/load-chat-history.ts';
 import { createLoadControlListUseCase } from '../application/load-control-list.ts';
 import { createHttpServerResumesRepository } from '../data/http-server-resumes-repository.ts';
@@ -31,6 +36,7 @@ import { fetchGatewayMeta } from '../data/http-gateway-meta-repository.ts';
 import { createServerResumeCapability } from '../application/server-resume-capability.ts';
 import { createPairDeviceUseCase } from '../application/pair-device.ts';
 import { bindPlanModeStorage } from '../application/chat-plan-mode.ts';
+import { createThemeChoice } from '../application/theme-choice.ts';
 import { bindSubagentNoticeStorage } from '../application/subagent-notices-seen.ts';
 
 const chatMessages = createHttpChatMessagesRepository();
@@ -42,7 +48,17 @@ const preferences = createAsyncKeyValueStore();
 bindPlanModeStorage(preferences);
 void bindSubagentNoticeStorage(preferences);
 
-export const chatTransport = createHttpChatTransport({ fetcher: expoFetch });
+// What the phone is paired with: the server, and the owner's computer through it.
+export const connections = createConnections(connectionStore, createSecureMacLinkStore());
+bindMacTunnel(connections);
+void connections.load();
+
+export const themeChoice = createThemeChoice({
+  storage: preferences,
+  apply: (choice) => Appearance.setColorScheme(choice === 'system' ? 'unspecified' : choice),
+});
+
+export const chatTransport = createHttpChatTransport({ fetcher: routeFetch(expoFetch as unknown as typeof fetch) });
 
 // Whether the paired server's gateway owns automatic resume (chat.resume in its meta); fed by the compatibility check.
 export const serverResumeCapability = createServerResumeCapability({ fetchMeta: (config) => fetchGatewayMeta(config) });

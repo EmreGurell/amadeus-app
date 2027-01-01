@@ -6,6 +6,7 @@ import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { sans } from './font-family.ts';
 import * as activity from '../application/chat-activity.ts';
+import * as places from '../domain/places.ts';
 import * as theme from './theme.ts';
 import * as sidebarModel from './sidebar-model.ts';
 import * as providerBrand from '../application/provider-brand.ts';
@@ -36,7 +37,7 @@ let activitySubscriptions = 0;
 const sections = renderModule('./components/sidebar/SidebarSections.tsx', {
   react: { useState: () => [{}, () => {}], useSyncExternalStore: (_subscribe: unknown, snapshot: () => unknown) => { activitySubscriptions++; return snapshot(); } },
   'react-native': native, '../Icon.tsx': { Icon: 'Icon' },
-  '../../../application/chat-activity.ts': activity,
+  '../../../application/chat-activity.ts': activity, '../../../domain/places.ts': places,
   '../../font.ts': { font: {}, sans }, '../../theme.ts': theme, '../../navigation.ts': { icons: { expanded: 'ChevronDown', collapsed: 'ChevronRight' } },
   '../../sidebar-model.ts': { snippetParts: () => null }, '../IconButton.tsx': { IconButton: 'IconButton' },
   '../ProviderLogo.tsx': { ProviderLogo: 'ProviderLogo' },
@@ -66,6 +67,15 @@ test('SessionRow always reserves the same 12px slot and 4px gap, with accessible
     assert.equal(href, '/sohbet/7?title=Sohbet');
   }
   activity.chatActivity.set(7, 'idle');
+});
+
+test('a chat on the computer is marked and says so; one on the server is not', () => {
+  const row = (id: number) => sections.SessionRow({ session: { id, title: 'Sohbet' }, active: false, onOpen() {} });
+  const marks = (root: any) => nodes(root).filter((node) => typeof node.type === 'function').map((node) => node.type(node.props)?.type);
+  const far = row(places.appChatId('mac', 7));
+  assert.equal(far.props.accessibilityLabel, 'Sohbet, Bilgisayarda');
+  assert.ok(marks(far).includes('Icon'));
+  assert.ok(!marks(row(7)).includes('Icon'));
 });
 
 test('collapsed project counts all its chats once and includes the activity in its button label', () => {
@@ -244,7 +254,7 @@ function sidebarHarness() {
     } },
     '../../hooks/use-chat-search.ts': { useChatSearch: () => ({ status: 'ready', hits: [] }) },
     '../../hooks/use-vault-search.ts': { useVaultSearch: () => ({ status: 'unavailable' }) },
-    './SidebarSections.tsx': sections,
+    './SidebarSections.tsx': sections, '../Segments.tsx': { Segments: 'Segments' },
   });
   const props = { pathname: '/', groups: { projects: [{ project: { id: 4, name: 'Proje' }, sessions: [] }], loose: [] }, status: 'ready', onClose() {}, onNavigate() {}, onRetry() {}, onCreateProject() {}, onSearch: async () => [], onVaultSearch: async () => null };
   const render = () => { cursor = 0; return Sidebar(props); };
@@ -280,6 +290,19 @@ test('only section headings pin as direct scroll children; project creation stay
   }
   const projectBody = children[3].type(children[3].props);
   assert.ok(nodes(projectBody).some((node) => node.props.accessibilityLabel === 'Proje'));
+});
+
+test('the place switch is there only with a paired computer; one that is away is said, and a tap tries again', () => {
+  const h = sidebarHarness();
+  assert.ok(!nodes(h.render()).some((node) => node.type === 'Segments'));
+  let tried = 0;
+  Object.assign(h.props, { onRetry: () => { tried++; }, places: { active: 'mac', computerName: 'Mac', computerAway: true, onChange() {} } });
+  const all = nodes(h.render());
+  const places = all.find((node) => node.type === 'Segments')!;
+  assert.equal(places.props.value, 'mac');
+  assert.equal(places.props.options[1].label, 'Mac');
+  all.find((node) => nodes(node.props.children).some((child) => child.props?.name === 'CloudOff') && node.type === 'TouchableOpacity')!.props.onPress();
+  assert.equal(tried, 1);
 });
 
 test('top row starts with a 40px close button (desktop "Kenar çubuğunu kapat") before the search, and it calls onClose', () => {
@@ -357,7 +380,7 @@ test('conversations heading only toggles, without activity counts or subscriptio
       assert.equal(titleStyle.lineHeight, 16);
       assert.equal(titleStyle.fontFamily, 'Inter_500Medium');
       assert.equal(titleStyle.fontWeight, undefined);
-      assert.equal(titleStyle.color, '#d6d6da');
+      assert.equal(titleStyle.color, theme.colors.sidebarHeading);
       const chevron = nodes(tree).find((node) => node.type === 'Icon')!;
       assert.equal(chevron.props.name, expanded ? 'ChevronDown' : 'ChevronRight');
       assert.equal(chevron.props.size, 12);
@@ -491,10 +514,11 @@ test('project chat list uses shared rows with server previews and preserves chat
   for (const name of ['BottomSheet', 'Button', 'EmptyState', 'IconButton', 'ProjectSourcesSection', 'ProjectFormSheet', 'Screen', 'ScreenHeader', 'SheetRow', 'ChatListRow']) {
     mocks[`./${name}.tsx`] = { [name]: name };
   }
+  mocks['../../domain/places.ts'] = places;
   const { ProjectView } = renderModule('./components/ProjectView.tsx', mocks);
   const tree = ProjectView({ config: {}, projectId: 4, title: 'Proje' });
   const row = nodes(tree).find((node) => node.type === 'ChatListRow')!;
-  assert.equal(row.props.session, session);
+  assert.deepEqual({ ...row.props.session }, { ...session });
   assert.equal(row.props.preview, session.lastMessagePreview);
   assert.equal(row.props.agents, agents);
   assert.equal(flatten(nodes(tree).find((node) => node.props.children?.includes?.(row))!.props.style).gap, 4);

@@ -1,9 +1,9 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { contextUsageLabel, formatContextTokens, type ContextUsage } from '../context-usage.ts';
 import { font } from '../font.ts';
-import { colors } from '../theme.ts';
+import { colors, faded } from '../theme.ts';
 
-const fill = { ok: `${colors.mutedForeground}99`, warn: colors.warning, high: colors.error };
+const fill = { ok: faded('mutedForeground', 0.6), warn: colors.warning, high: colors.error };
 const ink = { ok: colors.textDim, warn: colors.warning, high: colors.error };
 
 // Desktop context-gauge.tsx:3,11-18: 40×5 meter, 6px gap, 12px label, Classic tokens.

@@ -1,3 +1,4 @@
+import { appFetch } from './app-fetch.ts';
 import type { HarnessEvent, MobileConnectionConfig, ReplayPage } from '../domain/entities.ts';
 import type { HarnessEventsRepository } from '../domain/repositories.ts';
 import { authorizedGet } from './http-client.ts';
@@ -15,7 +16,7 @@ interface ReplayPageDto {
   has_more: boolean;
 }
 
-export function createHttpHarnessEventsRepository(fetcher: typeof fetch = fetch): HarnessEventsRepository {
+export function createHttpHarnessEventsRepository(fetcher: typeof fetch = appFetch): HarnessEventsRepository {
   return {
     async replay(config: MobileConnectionConfig, afterSeq: number, limit: number, signal?: AbortSignal): Promise<ReplayPage> {
       const query = new URLSearchParams({

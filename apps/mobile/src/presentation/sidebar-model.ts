@@ -1,4 +1,5 @@
 import type { ChatProjectSummary, ChatSessionSummary } from '../domain/entities.ts';
+import { appChatId, type Place } from '../domain/places.ts';
 import { activityOf } from './chat-list-row-model.ts';
 
 export interface SidebarProjectGroup {
@@ -25,6 +26,14 @@ export function groupSidebar(sessions: ChatSessionSummary[], projects: ChatProje
     projects: projects.map((project) => ({ project, sessions: sorted.filter((session) => session.chatProjectId === project.id) })),
     loose: sorted.filter((session) => session.chatProjectId === null || !known.has(session.chatProjectId)),
   };
+}
+
+// The chats of both places in one list. Projects are the active place's; the other place's numbers mean other projects,
+// so its chats stand loose.
+export function chatsOfPlaces(active: Place, chats: Record<Place, ChatSessionSummary[]>): ChatSessionSummary[] {
+  return (['server', 'mac'] as const).flatMap((place) => chats[place].map((chat) => ({
+    ...chat, id: appChatId(place, chat.id), chatProjectId: place === active ? chat.chatProjectId : null,
+  })));
 }
 
 // The drawer's search: chats whose title contains the query (Turkish-aware,

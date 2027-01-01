@@ -11,7 +11,7 @@ export function Field(props: React.ComponentProps<typeof TextInput> & { label: s
   const [focused, setFocused] = useState(false);
   return <View style={styles.field}>
     <Text style={styles.label}>{label}</Text>
-    <TextInput {...input} placeholderTextColor={colors.placeholder}
+    <TextInput selectionColor={colors.foreground} {...input} placeholderTextColor={colors.placeholder}
       onFocus={(event) => { setFocused(true); onFocus?.(event); }}
       onBlur={(event) => { setFocused(false); onBlur?.(event); }}
       style={[styles.input, { borderColor: fieldBorderColor(focused) }, style]} />

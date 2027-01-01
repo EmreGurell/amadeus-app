@@ -120,7 +120,17 @@ function enrollmentCode(): string {
 export class DevicesService {
   private readonly pushListeners = new Set<() => void>();
 
+  private readonly revokeListeners = new Set<(id: string) => void>();
+
   constructor(@Inject(DB) private readonly db: DrizzleDb) {}
+
+  // A revoked phone also loses what it has open right now (the phone link).
+  onRevoke(listener: (id: string) => void): () => void {
+    this.revokeListeners.add(listener);
+    return () => {
+      this.revokeListeners.delete(listener);
+    };
+  }
 
   // The set of push targets may have changed (a token registered, cleared,
   // dropped, or a device revoked). Lets the notifier start or end its timer
@@ -168,6 +178,13 @@ export class DevicesService {
       .get();
     if (!row) throw new NotFoundException(`Cihaz bulunamadı: ${id}`);
     this.emitPushTargetsChange();
+    for (const listener of this.revokeListeners) {
+      try {
+        listener(id);
+      } catch {
+        // A listener must not break the write that triggered it.
+      }
+    }
     return row;
   }
 

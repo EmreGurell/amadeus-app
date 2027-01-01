@@ -9,6 +9,7 @@ import { persistTargetFor, requestForTarget, type ChatTarget } from '../../appli
 import { notificationFor, notificationHref } from '../../application/notification-policy.ts';
 import { conversationIdFor } from '../../application/recover-server-resume.ts';
 import { createChatSession, type ChatSession } from '../../application/chat-session.ts';
+import { appChatIdFor } from '../../domain/places.ts';
 import type { ChatSessionRecord, MobileConnectionConfig } from '../../domain/entities.ts';
 import { container, serverResumeCapability } from '../container.ts';
 import { isExitPlanMode } from '../plan-approval-model.ts';
@@ -49,6 +50,8 @@ export function useChatConversation({ config, record, workdir, history, target, 
       },
     );
     persisterRef.current = persister;
+    // The chat's id in this app: one on the computer may have the same number as one on the server.
+    const appId = () => (persister.sessionId === null ? null : appChatIdFor(getConfig(), persister.sessionId));
     ref.current = createChatSession({
       transport: container.chatTransport, getConfig,
       // The gateway journals the turn under the chat's stored number (desktop journalConversationId), once it has one.
@@ -58,16 +61,17 @@ export function useChatConversation({ config, record, workdir, history, target, 
       autoResume: () => (serverResumeCapability.owns(configRef.current) ? true : undefined),
       planMode: () => planModeForTurn(planScope, brand, agentChat),
       onDecisionSent: ({ tool, decision }) => {
-        if (isExitPlanMode(tool) && decision === 'once') closePlanModeAfterApproval(planScope, persister.sessionId);
+        if (isExitPlanMode(tool) && decision === 'once') closePlanModeAfterApproval(planScope, appId());
       },
       request: record ? requestForRecord(record, workdir, agentCheck) : target ? chatProject ? withChatProject(requestForTarget(target), chatProject) : requestForTarget(target) : undefined,
       initialItems: history, cliSessionId: record?.cliSessionId,
-      onStateChange: (state) => chatActivity.set(persister.sessionId, activityForChat(state)),
+      onStateChange: (state) => chatActivity.set(appId(), activityForChat(state)),
       persist: (settled) => persister.save(settled).finally(() => {
-        if (!record && persister.sessionId !== null) movePlanModeToSession(planScope, persister.sessionId);
+        const saved = appId();
+        if (!record && saved !== null) movePlanModeToSession(planScope, saved);
         // A new chat acquires its stored id after the first turn. A queued turn
         // may already be streaming by the time the save finishes.
-        if (ref.current) chatActivity.set(persister.sessionId, activityForChat(ref.current.getState()));
+        if (ref.current) chatActivity.set(saved, activityForChat(ref.current.getState()));
       }),
       // Desktop use-chat-session.ts:~580: the first accepted event of a turn counts as project activity (fire and forget).
       onTurnAccepted: () => {
@@ -81,7 +85,7 @@ export function useChatConversation({ config, record, workdir, history, target, 
         if (!notification) return;
         // A stored chat opens on a tap (it is the screen already showing, so its running turn is left alone). A new
         // chat has no link: opening another route would end its turn, so the tap just brings the app back.
-        void notifyInBackground(notification, record ? notificationHref(record.id) : undefined).catch(() => {});
+        void notifyInBackground(notification, record ? notificationHref(appChatIdFor(getConfig(), record.id)) : undefined).catch(() => {});
       },
       discardAttachments: (files) => {
         const current = getConfig();

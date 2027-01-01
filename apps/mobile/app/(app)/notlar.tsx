@@ -46,7 +46,7 @@ function Body({ config, folder }: { config: Config; folder: string }) {
       : <IconButton icon={icons.refresh} label="Yenile" variant="plain" size={36} onPress={retry} />} />
     <View style={styles.search}>
       <Icon name={icons.search} size={16} color={colors.mutedForeground} />
-      <TextInput value={typed} onChangeText={setTyped} placeholder="Notlarda ara" placeholderTextColor={colors.placeholder}
+      <TextInput selectionColor={colors.foreground} value={typed} onChangeText={setTyped} placeholder="Notlarda ara" placeholderTextColor={colors.placeholder}
         accessibilityLabel="Notlarda ara" autoCorrect={false} clearButtonMode="while-editing" style={styles.input} />
     </View>
     {state.status === 'error' ? <LoadFailed title={readFailure(state.error, 'notlar')} onRetry={retry} />

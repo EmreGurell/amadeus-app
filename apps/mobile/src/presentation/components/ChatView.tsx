@@ -2,10 +2,12 @@ import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { findActiveUsageLimit, SERVER_RESUME_PROMPT, type TranscriptItem } from '@amadeus/chat-core';
+import { appChatIdFor, placeOfConfig } from '../../domain/places.ts';
 import type { Agent, ChatSessionRecord, MobileConnectionConfig, PickedFile, PromptSkill } from '../../domain/entities.ts';
 import { avatarFor } from '../agent-avatar-model.ts';
 import { toChatRows } from '../chat-view-model.ts';
 import { font } from '../font.ts';
+import { useDrawer } from '../drawer-context.ts';
 import { useAgents } from '../hooks/use-agents.ts';
 import { useAppActive, useScreenFocused, useServerOwnsResume } from '../hooks/use-server-resume-card.ts';
 import { UsageLimitSection } from './UsageLimitSection.tsx';
@@ -35,6 +37,7 @@ import { AttachmentChips } from './AttachmentChips.tsx';
 import { BottomSheet } from './BottomSheet.tsx';
 import { Composer } from './Composer.tsx';
 import { EmptyState } from './EmptyState.tsx';
+import { HomeGreeting } from './HomeGreeting.tsx';
 import { IconButton } from './IconButton.tsx';
 import { KeyboardAware } from './KeyboardAware.tsx';
 import { MessageList, type ScrollTarget } from './MessageList.tsx';
@@ -106,7 +109,7 @@ function Conversation({ config, record, workdir = null, history, target, title, 
   const [attachOpen, setAttachOpen] = useState(false);
   // Ollama chats need history replay and a locally minted session id (the desktop does both); not on the phone yet.
   const brand = record?.brand ?? (target?.kind === 'agent' ? target.agent.brand : target?.brand) ?? '';
-  const planScope = record ? sessionScope(record.id) : draftScope;
+  const planScope = record ? sessionScope(appChatIdFor(config, record.id)) : draftScope;
   // A native brand's plan mode needs an agent (H3.6g): a stored chat's own, or a new chat's pick.
   const agentChat = record ? Boolean(record.agentId) : target?.kind === 'agent';
   // A remounted new-chat conversation (target changed) must not keep writing into the previous one's saved chat.
@@ -123,6 +126,7 @@ function Conversation({ config, record, workdir = null, history, target, title, 
   useEffect(() => { if (!appActive) session.detachWatched(); }, [appActive, session]);
   const resumeOwner = useServerOwnsResume(config, appActive);
   const screenFocused = useScreenFocused();
+  const { isOpen: drawerOpen } = useDrawer();
   const [historyIds] = useState(() => new Set(history.map((item) => item.id)));
   const seenAt = useRef(new Map<string, Date>());
   const limit = useMemo(() => (state.streaming ? null : findActiveUsageLimit(state.transcript.items)),
@@ -218,7 +222,8 @@ function Conversation({ config, record, workdir = null, history, target, title, 
     <KeyboardAware>
       <ScreenHeader title={title} subtitle={subtitle ?? (canPick ? 'Model seç' : undefined)} right={headerRight}
         onSubtitlePress={canPick ? () => setPickerOpen(true) : undefined} />
-      {rows.length === 0 ? <View style={styles.fill} /> : <MessageList rows={rows} scrollTo={scrollTo} onDecide={(id, decision, answer) => session.decide(id, decision, answer)}
+      {rows.length === 0 ? record ? <View style={styles.fill} />
+        : <HomeGreeting moving={appActive && screenFocused && !drawerOpen} avatar={agentTarget ? avatarFor({ agents, config, agentId: agentTarget.agent.id }) : null} /> : <MessageList rows={rows} scrollTo={scrollTo} onDecide={(id, decision, answer) => session.decide(id, decision, answer)}
         onAnswer={(id, body) => session.answer(id, body)} />}
       {limit && <UsageLimitSection key={limit.id} config={config} limit={limit} brand={brand || undefined}
         live={!historyIds.has(limit.id)} observedAt={seenAt.current.get(limit.id)!} owns={resumeOwner.owns} active={appActive && screenFocused}
@@ -229,7 +234,7 @@ function Conversation({ config, record, workdir = null, history, target, title, 
           else if (limit.user?.text) session.send(limit.user.text, [], [], { input: { auto_resume: 'resend' } });
         }} />}
       <PendingApprovalStrip count={pending.length} onView={() => setScrollTo({ key: pending[0]!.key, nonce: Date.now() })} />
-      {state.cliSessionId && <SubagentNotices config={config} agents={agents} cliSessionId={state.cliSessionId} chatId={record?.id ?? null} />}
+      {state.cliSessionId && <SubagentNotices config={config} agents={agents} cliSessionId={state.cliSessionId} chatId={record ? appChatIdFor(config, record.id) : null} />}
       {state.persistError && <Text style={styles.error}>Kaydedilemedi: {state.persistError}</Text>}
       {state.queue.length > 0 && <Text style={styles.note}>{state.queue.length} mesaj sırada</Text>}
       <SlashPanel groups={slashGroups} />
@@ -277,7 +282,7 @@ function SubagentNotices({ config, agents, cliSessionId, chatId }: { config: Mob
   const router = useRouter();
   const waiting = useSubagentNotices(config, cliSessionId, chatId);
   return <SubagentNoticeStrip waiting={waiting} nameOf={(agentId) => avatarFor({ agents, config, agentId }).name}
-    onOpen={({ sessionId, agentId }) => router.push({ pathname: '/alt-ajan', params: { sessionId, agentId, cli: cliSessionId } })} />;
+    onOpen={({ sessionId, agentId }) => router.push({ pathname: '/alt-ajan', params: { sessionId, agentId, cli: cliSessionId, yer: placeOfConfig(config) } })} />;
 }
 
 function Loading({ title }: { title: string }) {
@@ -286,7 +291,7 @@ function Loading({ title }: { title: string }) {
 
 // Start screen. The first agent is the default target; the "Model" sheet switches to another agent or a brand.
 // Started from a project (`project`), the chat belongs to it and the title says so.
-export function NewChatView({ config, headerRight, project }: { config: MobileConnectionConfig; headerRight?: ReactNode; project?: { id: number; name: string; repoPath: string | null } }) {
+export function NewChatView({ config, title = 'Amadeus', headerRight, project }: { config: MobileConnectionConfig; title?: string; headerRight?: ReactNode; project?: { id: number; name: string; repoPath: string | null } }) {
   const { agents, status, retry } = useAgents(config);
   const [picked, setPicked] = useState<ChatTarget | null>(null);
   const catalogs = useModelCatalogs(config);
@@ -310,10 +315,10 @@ export function NewChatView({ config, headerRight, project }: { config: MobileCo
     const next = pickAgent(agent, picked, nativeAgentEfforts(agent, catalogs.accounts, catalogs.agentCatalogs));
     return next.agent === picked.agent && next.effort === picked.effort ? picked : next;
   }, [picked, agents, catalogs.accounts, catalogs.agentCatalogs]);
-  if (status === 'loading') return <Loading title="Amadeus" />;
+  if (status === 'loading') return <Loading title={title} />;
   if (status === 'error') {
     return <Screen>
-      <ScreenHeader title="Amadeus" />
+      <ScreenHeader title={title} />
       <View style={styles.center}>
         <EmptyState icon="CloudOff" title="Ajanlar yüklenemedi" />
         <IconButton icon={icons.refresh} label="Tekrar dene" onPress={retry} />
@@ -326,7 +331,7 @@ export function NewChatView({ config, headerRight, project }: { config: MobileCo
   const brandCatalog = pickedBrand ? catalogs.catalogs[pickedBrand] ?? null : null;
   // A changed target is a new conversation object (it is baked into the session), so the draft lives out here.
   return <Conversation key={targetKey(target)} config={config} record={null} history={[]} target={target}
-    title={project?.name ?? 'Amadeus'} subtitle={target ? targetLabel(target, brandCatalog) : undefined} headerRight={headerRight}
+    title={project?.name ?? title} subtitle={target ? targetLabel(target, brandCatalog) : undefined} headerRight={headerRight}
     agents={agents} onPickTarget={setPicked} catalogs={catalogs} composer={composer} draftScope={draftScope} chatProject={project ? { id: project.id, repoPath: project.repoPath } : undefined} />;
 }
 
@@ -336,7 +341,7 @@ function targetKey(target: ChatTarget | null): string {
 }
 
 // `routeTitle` is the name the opening row already showed; a notification's link has none, the chat's record then names it.
-export function StoredChatView({ config, sessionId, title: routeTitle }: { config: MobileConnectionConfig; sessionId: number; title?: string }) {
+export function StoredChatView({ config, sessionId, title: routeTitle, placeName }: { config: MobileConnectionConfig; sessionId: number; title?: string; placeName?: string }) {
   const router = useRouter();
   const stored = useStoredChat(config, sessionId);
   const title = routeTitle || stored.record?.title?.trim() || 'Sohbet';
@@ -360,10 +365,10 @@ export function StoredChatView({ config, sessionId, title: routeTitle }: { confi
   const subtitle = agent?.name ?? targetLabel({ kind: 'brand', brand: record.brand, ...(record.model ? { model: record.model } : {}),
     ...(record.effort ? { effort: record.effort } : {}) }, null);
   return <Conversation key={sessionId} config={config} record={record} workdir={stored.workdir} history={stored.items} target={null}
-    agents={agents} agentsReady={agentsStatus !== 'loading'} agentsFailed={agentsStatus === 'error'} agentCheck={agentCheck ?? undefined} title={title} subtitle={subtitle} composer={composer}
+    agents={agents} agentsReady={agentsStatus !== 'loading'} agentsFailed={agentsStatus === 'error'} agentCheck={agentCheck ?? undefined} title={title} subtitle={placeName ? `${subtitle} · ${placeName}` : subtitle} composer={composer}
     // Sub-agents belong to the CLI session; a chat that has not run yet has none to show.
     headerRight={record.cliSessionId ? <IconButton icon="Users" strokeWidth={1.6} label="Yardımcı botlar" variant="plain" size={36}
-      onPress={() => router.push({ pathname: '/alt-ajanlar', params: { cli: record.cliSessionId ?? '', title } })} /> : undefined} />;
+      onPress={() => router.push({ pathname: '/alt-ajanlar', params: { cli: record.cliSessionId ?? '', title, yer: placeOfConfig(config) } })} /> : undefined} />;
 }
 
 const styles = StyleSheet.create({

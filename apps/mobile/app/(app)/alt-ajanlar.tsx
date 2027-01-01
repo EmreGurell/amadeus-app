@@ -12,6 +12,7 @@ import { font } from '../../src/presentation/font.ts';
 import { avatarFor } from '../../src/presentation/agent-avatar-model.ts';
 import { useAgents } from '../../src/presentation/hooks/use-agents.ts';
 import { useConnectionConfig } from '../../src/presentation/hooks/use-connection-config.ts';
+import { placeOfConfig, type Place } from '../../src/domain/places.ts';
 import { useNow } from '../../src/presentation/hooks/use-now.ts';
 import { useSubagents } from '../../src/presentation/hooks/use-subagents.ts';
 import { icons } from '../../src/presentation/navigation.ts';
@@ -19,8 +20,8 @@ import { colors, typography } from '../../src/presentation/theme.ts';
 
 // A chat's sub-agents (read-only). `cli` is the chat's CLI session id, `title` the chat's title for the header.
 export default function SubagentsScreen() {
-  const { cli, title } = useLocalSearchParams<{ cli?: string; title?: string }>();
-  const { config } = useConnectionConfig();
+  const { cli, title, yer } = useLocalSearchParams<{ cli?: string; title?: string; yer?: Place }>();
+  const { config } = useConnectionConfig(yer);
   if (config === null) return <Redirect href="/pairing" />;
   if (!config) return null;
   return <Body config={config} cli={cli || null} chatTitle={title || ''} />;
@@ -41,7 +42,7 @@ function Body({ config, cli, chatTitle }: { config: NonNullable<ReturnType<typeo
         : <View style={styles.fill}>
           <Text style={styles.hint}>Salt okunur</Text>
           <SubagentsList board={<BoardTasksList tasks={tasks} nameOf={nameOf} />} subagents={subagents} nameOf={nameOf} avatarFor={avatarOf} now={now}
-            onOpen={(subagent) => router.push({ pathname: '/alt-ajan', params: { sessionId: subagent.sessionId, agentId: subagent.agentId, cli: cli ?? '' } })} />
+            onOpen={(subagent) => router.push({ pathname: '/alt-ajan', params: { sessionId: subagent.sessionId, agentId: subagent.agentId, cli: cli ?? '', yer: placeOfConfig(config) } })} />
         </View>}
   </Screen>;
 }

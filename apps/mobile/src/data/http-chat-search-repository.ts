@@ -1,3 +1,4 @@
+import { appFetch } from './app-fetch.ts';
 import type { ChatSearchHit, MobileConnectionConfig } from '../domain/entities.ts';
 import type { ChatSearchRepository } from '../domain/repositories.ts';
 import { authorizedGet } from './http-client.ts';
@@ -15,7 +16,7 @@ interface HitDto {
 const SEARCH_LIMIT = 30;
 
 // Backend GET chat/sessions/search: titles and message text, newest matches first.
-export function createHttpChatSearchRepository(fetcher: typeof fetch = fetch): ChatSearchRepository {
+export function createHttpChatSearchRepository(fetcher: typeof fetch = appFetch): ChatSearchRepository {
   return {
     async search(config: MobileConnectionConfig, query: string, signal?: AbortSignal): Promise<ChatSearchHit[]> {
       const dtos = await authorizedGet<HitDto[]>(

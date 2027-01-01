@@ -17,14 +17,15 @@ import { useSubagentEvents } from '../../src/presentation/hooks/use-subagent-eve
 import { useSubagents } from '../../src/presentation/hooks/use-subagents.ts';
 import { container } from '../../src/presentation/container.ts';
 import { canStop, displayTask, subagentStatus, subagentTime } from '../../src/presentation/subagent-model.ts';
+import type { Place } from '../../src/domain/places.ts';
 import { colors, spacing, typography } from '../../src/presentation/theme.ts';
 
 type Config = NonNullable<ReturnType<typeof useConnectionConfig>['config']>;
 
 // One sub-agent's transcript (read-only). The status comes from the same polled list as the previous screen.
 export default function SubagentScreen() {
-  const { sessionId, agentId, cli } = useLocalSearchParams<{ sessionId?: string; agentId?: string; cli?: string }>();
-  const { config } = useConnectionConfig();
+  const { sessionId, agentId, cli, yer } = useLocalSearchParams<{ sessionId?: string; agentId?: string; cli?: string; yer?: Place }>();
+  const { config } = useConnectionConfig(yer);
   if (config === null) return <Redirect href="/pairing" />;
   if (!config) return null;
   if (!sessionId) return <Screen><ScreenHeader title="Yardımcı bot" /><EmptyState icon="Users" title="Yardımcı bot bulunamadı" /></Screen>;

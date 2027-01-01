@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { BackHandler, useWindowDimensions } from 'react-native';
+import { BackHandler, Keyboard, useWindowDimensions } from 'react-native';
 import DrawerLayout from 'react-native-gesture-handler/DrawerLayout';
 import { DrawerContext } from '../drawer-context.ts';
 import { colors } from '../theme.ts';
@@ -20,9 +20,9 @@ export function AppDrawer({ children, renderSidebar, onOpened }: {
   const drawer = useRef<DrawerLayout>(null);
   const [isOpen, setIsOpen] = useState(false);
   const { width } = useWindowDimensions();
-  const open = useCallback(() => drawer.current?.openDrawer(), []);
+  const open = useCallback(() => { Keyboard.dismiss(); drawer.current?.openDrawer(); }, []);
   const close = useCallback(() => drawer.current?.closeDrawer(), []);
-  const controls = useMemo(() => ({ open, close }), [open, close]);
+  const controls = useMemo(() => ({ open, close, isOpen }), [open, close, isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -37,6 +37,7 @@ export function AppDrawer({ children, renderSidebar, onOpened }: {
       drawerType="front"
       drawerPosition="left"
       edgeWidth={EDGE_SWIPE_WIDTH}
+      keyboardDismissMode="on-drag"
       // DrawerLayout draws the overlay as backgroundColor=overlayColor at opacity=openValue (0..1)
       // (gesture-handler DrawerLayout.tsx:598-608), so fully open it shows exactly the scrim alpha.
       overlayColor={colors.scrim}

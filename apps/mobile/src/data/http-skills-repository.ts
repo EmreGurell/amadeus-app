@@ -1,3 +1,4 @@
+import { appFetch } from './app-fetch.ts';
 import type { MobileConnectionConfig, PromptSkill } from '../domain/entities.ts';
 import type { SkillsRepository } from '../domain/repositories.ts';
 import { authorizedGet } from './http-client.ts';
@@ -8,7 +9,7 @@ interface SkillDto {
 }
 
 // Backend GET /skills; only prompt skills can be attached to a chat message (the desktop menu does the same).
-export function createHttpSkillsRepository(fetcher: typeof fetch = fetch): SkillsRepository {
+export function createHttpSkillsRepository(fetcher: typeof fetch = appFetch): SkillsRepository {
   return {
     async promptSkills(config: MobileConnectionConfig): Promise<PromptSkill[]> {
       const dtos = await authorizedGet<SkillDto[]>(config, '/skills', fetcher);

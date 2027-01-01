@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { SettingSelect, SettingNote, SettingsPage, SettingsSection } from "@/components/app/settings-controls";
 import { ConfirmDialog } from "@/components/app/confirm-dialog";
+import { SettingsPhoneLink } from "@/components/app/settings-phone-link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LOCAL_ENV, serverHost, useServers } from "@/lib/connection-client";
@@ -183,6 +184,7 @@ export function SettingsDevices() {
         {devices.map((device) => <DeviceRow device={device} key={device.id} onRename={rename} onRevoke={(item) => { setRevokeError(null); setRevoking(item); }} />)}
       </ul>}
     </SettingsSection>
+    {target === LOCAL_ENV && <SettingsPhoneLink onDevicesChanged={load} servers={signedIn} />}
     <EnrollmentCode key={target} onPairingWindow={load} server={server} target={target} />
     <ConfirmDialog busy={revokeBusy} confirmLabel={t("İptal et")} description={revoking ? t("\"{revokingName}\" artık Amadeus'a erişemez. Bu işlem hemen geçerli olur; cihazı yeniden kullanmak için yeniden eşleştirmen gerekir.", { revokingName: revoking.name }) : ""}
       error={revokeError} onConfirm={() => { void revoke(); }} onOpenChange={(open) => { if (!open) setRevoking(null); }} open={revoking !== null} title={t("Cihaz eşleşmesi iptal edilsin mi?")} />

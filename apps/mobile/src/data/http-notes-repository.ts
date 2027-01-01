@@ -1,3 +1,4 @@
+import { appFetch } from './app-fetch.ts';
 import { noteTitle } from '@amadeus/chat-core/notes';
 import type { MemoryFile, MobileConnectionConfig, NoteEntry, NoteLink, NoteText, VaultSearchHit } from '../domain/entities.ts';
 import type { MemoryRepository, NotesRepository } from '../domain/repositories.ts';
@@ -15,7 +16,7 @@ function get(fetcher: typeof fetch, config: MobileConnectionConfig, route: strin
   return authorizedGet<Row>({ ...config, baseUrl: config.baseUrl.replace(/\/+$/, '') }, `/gateway/v1/${route}${query && `?${query}`}`, fetcher, signal);
 }
 
-export function createHttpNotesRepository(fetcher: typeof fetch = fetch): NotesRepository {
+export function createHttpNotesRepository(fetcher: typeof fetch = appFetch): NotesRepository {
   return {
     async browse(config, folder, signal): Promise<NoteEntry[]> {
       const body = await get(fetcher, config, 'vault/browse', folder ? { path: folder } : {}, signal);
@@ -43,7 +44,7 @@ export function createHttpNotesRepository(fetcher: typeof fetch = fetch): NotesR
 
 const LAYERS = new Set(['shared', 'project', 'agent']);
 
-export function createHttpMemoryRepository(fetcher: typeof fetch = fetch): MemoryRepository {
+export function createHttpMemoryRepository(fetcher: typeof fetch = appFetch): MemoryRepository {
   return {
     async list(config, signal): Promise<MemoryFile[]> {
       const body = await get(fetcher, config, 'harness/memory', {}, signal);

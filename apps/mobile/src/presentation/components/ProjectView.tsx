@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { MobileConnectionConfig } from '../../domain/entities.ts';
+import { appChatIdFor } from '../../domain/places.ts';
 import { font, sans } from '../font.ts';
 import { useProjectDetail } from '../hooks/use-project-detail.ts';
 import { useAgents } from '../hooks/use-agents.ts';
@@ -70,7 +71,7 @@ export function ProjectView({ config, projectId, title }: { config: MobileConnec
         onPress={() => router.push(`/?project=${projectId}&name=${encodeURIComponent(project.name)}${project.repoPath ? `&repo=${encodeURIComponent(project.repoPath)}` : ''}` as never)} />
       {detail.sessions.length === 0 && <Text style={styles.muted}>Henüz sohbet yok</Text>}
       <View style={styles.chats}>
-        {detail.sessions.map((session) => <ChatListRow key={session.id} session={session} now={now} agents={agents}
+        {detail.sessions.map((row) => ({ ...row, id: appChatIdFor(config, row.id) })).map((session) => <ChatListRow key={session.id} session={session} now={now} agents={agents}
           avatarOf={(agentId) => avatarFor({ agents, config, agentId })}
           preview={session.lastMessagePreview}
           onOpen={() => router.push(`/sohbet/${session.id}?title=${encodeURIComponent(session.title)}` as never)} />)}

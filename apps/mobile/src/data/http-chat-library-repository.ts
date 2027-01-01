@@ -1,3 +1,4 @@
+import { appFetch } from './app-fetch.ts';
 import type { ChatProjectSummary, ChatSessionRecord, MobileConnectionConfig, NewChatSessionInput } from '../domain/entities.ts';
 import type { ChatLibraryRepository } from '../domain/repositories.ts';
 import { toRecord, type SessionDto } from './chat-session-dto.ts';
@@ -14,7 +15,7 @@ interface ProjectDto {
   name: string;
 }
 
-export function createHttpChatLibraryRepository(fetcher: typeof fetch = fetch): ChatLibraryRepository {
+export function createHttpChatLibraryRepository(fetcher: typeof fetch = appFetch): ChatLibraryRepository {
   return {
     async sessions(config: MobileConnectionConfig): Promise<ChatSessionRecord[]> {
       const dtos = await authorizedGet<SessionDto[]>(config, '/chat/sessions', fetcher);

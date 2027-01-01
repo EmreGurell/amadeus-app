@@ -1,3 +1,4 @@
+import { appFetch } from './app-fetch.ts';
 import type { BrandAccount, CatalogModel, MobileConnectionConfig, ModelCatalog } from '../domain/entities.ts';
 import type { ModelCatalogRepository } from '../domain/repositories.ts';
 import { authorizedGet } from './http-client.ts';
@@ -75,7 +76,7 @@ export function parseAccounts(raw: unknown): BrandAccount[] {
 
 // Accounts come from the backend (GET /accounts); the catalog of one account from
 // the gateway through the device allowlist (GET /gateway/v1/models).
-export function createHttpModelCatalogRepository(fetcher: typeof fetch = fetch, gatewayPrefix = '/gateway/v1'): ModelCatalogRepository {
+export function createHttpModelCatalogRepository(fetcher: typeof fetch = appFetch, gatewayPrefix = '/gateway/v1'): ModelCatalogRepository {
   return {
     async accounts(config: MobileConnectionConfig): Promise<BrandAccount[]> {
       return parseAccounts(await authorizedGet<unknown>(config, '/accounts', fetcher));

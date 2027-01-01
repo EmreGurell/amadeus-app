@@ -1,24 +1,19 @@
-import { useEffect, useState } from 'react';
-import type { MobileConnectionConfig } from '../../domain/entities.ts';
-import { container } from '../container.ts';
+import { useSyncExternalStore } from 'react';
+import type { Place } from '../../domain/places.ts';
+import { connections } from '../container.ts';
 import { unregisterPush } from '../push.ts';
 
-// `undefined` = still reading the Keychain, `null` = read and unpaired,
-// a config = paired. Screens under app/ branch on this three-state shape
-// to decide whether to render a loading line, the pairing flow, or control.
-export function useConnectionConfig() {
-  const [config, setConfig] = useState<MobileConnectionConfig | null>();
-
-  useEffect(() => {
-    void container.connectionStore.load().then(setConfig);
-  }, []);
+// `config`: undefined = still reading the keychain, null = unpaired, otherwise the connection of the asked place (by
+// default the one the drawer is set to). A computer that is no longer paired reads as undefined: it has no screen.
+export function useConnectionConfig(place?: Place) {
+  const { server, mac, macConfig, active } = useSyncExternalStore(connections.subscribe, connections.get);
+  const config = server && (place ?? active) === 'mac' ? macConfig ?? undefined : server;
 
   async function forget(): Promise<void> {
     // While the token still authorizes the request: the server stops waking a phone that left.
-    if (config) await unregisterPush(config);
-    await container.connectionStore.clear();
-    setConfig(null);
+    if (server) await unregisterPush(server);
+    await connections.forgetServer();
   }
 
-  return { config, setConfig, forget };
+  return { config, server, mac, macConfig, active, forget };
 }

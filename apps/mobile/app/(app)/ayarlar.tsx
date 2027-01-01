@@ -6,6 +6,8 @@ import { AccountsSection } from '../../src/presentation/components/AccountsSecti
 import { ConnectedPanel } from '../../src/presentation/components/ConnectedPanel.tsx';
 import { Header } from '../../src/presentation/components/Header.tsx';
 import { Screen } from '../../src/presentation/components/Screen.tsx';
+import { MacSection } from '../../src/presentation/components/MacSection.tsx';
+import { ThemeSection } from '../../src/presentation/components/ThemeSection.tsx';
 import { ScreenHeader } from '../../src/presentation/components/ScreenHeader.tsx';
 import { useAccountList } from '../../src/presentation/hooks/use-account-list.ts';
 import { useConnectionConfig } from '../../src/presentation/hooks/use-connection-config.ts';
@@ -13,7 +15,7 @@ import { useNativeBrands } from '../../src/presentation/hooks/use-native-brands.
 
 export default function Settings() {
   const router = useRouter();
-  const { config, forget } = useConnectionConfig();
+  const { config, server, mac, active, forget } = useConnectionConfig();
 
   async function onForget(): Promise<void> {
     await forget();
@@ -22,21 +24,23 @@ export default function Settings() {
 
   return <Screen>
     <ScreenHeader title="Ayarlar" />
-    {config
+    {config && server
       ? <>
-        <ConnectedPanel config={config} onForget={() => void onForget()} />
-        <Accounts config={config} />
+        <ConnectedPanel config={server} onForget={() => void onForget()} />
+        <MacSection />
+        <ThemeSection />
+        <Accounts key={active} config={config} place={mac ? (active === 'mac' ? mac.name : 'Sunucu') : undefined} />
       </>
       : <Header />}
   </Screen>;
 }
 
-function Accounts({ config }: { config: MobileConnectionConfig }) {
+function Accounts({ config, place }: { config: MobileConnectionConfig; place?: string }) {
   const { state, refresh } = useAccountList(config);
   const native = useNativeBrands(config);
   const rows = useMemo(
     () => state.status === 'ready' ? accountRowsView(state.accounts, (brand) => native.includes(brand)) : [],
     [state, native],
   );
-  return <AccountsSection state={state} rows={rows} onRefresh={refresh} />;
+  return <AccountsSection place={place} state={state} rows={rows} onRefresh={refresh} />;
 }

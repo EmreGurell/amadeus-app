@@ -5,7 +5,7 @@ import type { Agent, BrandAccount, ModelCatalog } from '../../domain/entities.ts
 import { font, sans } from '../font.ts';
 import type { CatalogStatus } from '../hooks/use-model-catalogs.ts';
 import { AGENTS_TAB, filterPickerRows, initialPickerTab, PICKER_BRANDS } from '../model-picker.ts';
-import { colors, radius, spacing, typography } from '../theme.ts';
+import { colors, faded, radius, spacing, typography } from '../theme.ts';
 import { BottomSheet } from './BottomSheet.tsx';
 import { ProviderLogo } from './ProviderLogo.tsx';
 import { SheetRow } from './SheetRow.tsx';
@@ -86,7 +86,7 @@ export function TargetSheet({ visible, onClose, agents, accounts, accountsFailed
     </ScrollView>
     <View style={styles.search}>
       <Icon name="Search" size={14} color={colors.textDim} strokeWidth={2} />
-      <TextInput accessibilityLabel="Ajan veya model ara" placeholder="Ajan veya model ara…" placeholderTextColor={colors.textDim}
+      <TextInput selectionColor={colors.foreground} accessibilityLabel="Ajan veya model ara" placeholder="Ajan veya model ara…" placeholderTextColor={colors.textDim}
         value={query} onChangeText={setQuery} autoCorrect={false} autoCapitalize="none" style={styles.input} />
     </View>
   </View>;
@@ -110,7 +110,7 @@ const styles = StyleSheet.create({
   tabs: { flexGrow: 0, flexShrink: 0 },
   tabContent: { gap: 2 },
   tab: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.sm, borderRadius: radius.sm },
-  selectedTab: { backgroundColor: colors.pickerChip + '99' },
+  selectedTab: { backgroundColor: faded('pickerChip', 0.6) },
   disabledTab: { opacity: 0.45 },
   tabLabel: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: 13 },
   selectedLabel: { color: colors.foreground, ...sans(typography.fontWeight.medium) },

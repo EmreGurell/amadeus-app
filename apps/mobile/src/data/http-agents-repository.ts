@@ -1,3 +1,4 @@
+import { appFetch } from './app-fetch.ts';
 import type { Agent, MobileConnectionConfig } from '../domain/entities.ts';
 import type { AgentsRepository } from '../domain/repositories.ts';
 import { authorizedGet } from './http-client.ts';
@@ -17,7 +18,7 @@ interface AgentDto {
   account_id?: string | null;
 }
 
-export function createHttpAgentsRepository(fetcher: typeof fetch = fetch): AgentsRepository {
+export function createHttpAgentsRepository(fetcher: typeof fetch = appFetch): AgentsRepository {
   return {
     async list(config: MobileConnectionConfig): Promise<Agent[]> {
       const dtos = await authorizedGet<AgentDto[]>(config, '/agents', fetcher);

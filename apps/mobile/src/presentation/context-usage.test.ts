@@ -75,7 +75,7 @@ test('only the newest turn report appears; new turns and unreported done events 
   assert.deepEqual(toChatRows([...items, { id: 'room', kind: 'room_update' }], true).filter(row => row.kind === 'context'), []);
 });
 
-test('native gauge renders desktop dimensions, Classic colors, warning text and accessible values', () => {
+test('native gauge renders desktop dimensions, theme colors, warning text and accessible values', () => {
   const jsx = (type: unknown, props: any) => ({ type, props });
   const exports: Record<string, any> = {};
   const mocks: Record<string, unknown> = {
@@ -91,7 +91,7 @@ test('native gauge renders desktop dimensions, Classic colors, warning text and 
     return mocks[id];
   } });
   for (const [percent, fill, ink] of [
-    [25, `${theme.colors.mutedForeground}99`, theme.colors.textDim],
+    [25, theme.faded('mutedForeground', 0.6), theme.colors.textDim],
     [80, theme.colors.warning, theme.colors.warning], [95, theme.colors.error, theme.colors.error],
   ] as const) {
     const usage = model.contextUsageOf({ contextTokens: percent, contextWindow: 100 })!;

@@ -2,27 +2,22 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   ICON_BOX, ICON_RATIO, MIN_TOUCH, buttonMetrics, fieldBorderColor, fieldMetrics, iconBoxRadius, iconGlyphSize, touchSlop,
-  variantLooks, withAlpha, type ButtonVariant,
+  variantLooks, type ButtonVariant,
 } from './button-style.ts';
-import { colors, radius, typography } from './theme.ts';
+import { colors, faded, radius, typography } from './theme.ts';
 
 // Desktop apps/dashboard-v2/src/components/ui/button.tsx:10-20 (variants), :7 (text-sm font-medium rounded-lg),
 // mobile in the dark scheme so the `dark:` variants apply.
-test('withAlpha turns a hex token into the rgba of its /NN utility', () => {
-  assert.equal(withAlpha('#ff5c5c', 0.2), 'rgba(255,92,92,0.2)');
-  assert.equal(withAlpha('#26272b', 0.3), 'rgba(38,39,43,0.3)');
-});
-
 test('variants follow the desktop button: default, outline, secondary, ghost, destructive', () => {
   assert.deepEqual(Object.keys(variantLooks), ['default', 'outline', 'secondary', 'ghost', 'destructive'] satisfies ButtonVariant[]);
   assert.deepEqual(variantLooks.default, { backgroundColor: colors.primary, borderColor: 'transparent', color: colors.primaryForeground });
-  assert.deepEqual(variantLooks.outline, { backgroundColor: 'rgba(58,58,60,0.3)', borderColor: colors.input, color: colors.foreground });
+  assert.deepEqual(variantLooks.outline, { backgroundColor: faded('input', 0.3), borderColor: colors.input, color: colors.foreground });
   assert.deepEqual(variantLooks.secondary, { backgroundColor: colors.secondary, borderColor: 'transparent', color: colors.secondaryForeground });
   assert.deepEqual(variantLooks.ghost, { backgroundColor: 'transparent', borderColor: 'transparent', color: colors.foreground });
 });
 
 test('destructive is a tinted background with destructive text, not a solid red block', () => {
-  assert.deepEqual(variantLooks.destructive, { backgroundColor: 'rgba(255,92,92,0.2)', borderColor: 'transparent', color: colors.destructive });
+  assert.deepEqual(variantLooks.destructive, { backgroundColor: faded('destructive', 0.2), borderColor: 'transparent', color: colors.destructive });
   assert.notEqual(variantLooks.destructive.backgroundColor, colors.destructive);
 });
 

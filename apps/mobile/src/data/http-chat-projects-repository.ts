@@ -1,3 +1,4 @@
+import { appFetch } from './app-fetch.ts';
 import type { ChatProject, ChatProjectInput, ChatProjectPatch, MobileConnectionConfig, ProjectSession } from '../domain/entities.ts';
 import type { ChatProjectsRepository } from '../domain/repositories.ts';
 import { toRecord, type SessionDto } from './chat-session-dto.ts';
@@ -22,7 +23,7 @@ function toProject(dto: ProjectDto): ChatProject {
   };
 }
 
-export function createHttpChatProjectsRepository(fetcher: typeof fetch = fetch): ChatProjectsRepository {
+export function createHttpChatProjectsRepository(fetcher: typeof fetch = appFetch): ChatProjectsRepository {
   return {
     async list(config: MobileConnectionConfig) {
       return (await authorizedGet<ProjectDto[]>(config, '/chat-projects', fetcher)).map(toProject);

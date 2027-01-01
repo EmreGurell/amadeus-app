@@ -11,7 +11,14 @@ import { AuthService } from './auth/auth.service';
 import { DevicesService } from './devices/devices.service';
 import { ChatService } from './chat/chat.service';
 import { bootstrapOwnerFromEnv } from './auth/owner-bootstrap';
-import { hostValidationMiddleware, phoneHost } from './host-validation';
+import {
+  allowedHostnames,
+  hostIsAllowed,
+  hostValidationMiddleware,
+  phoneHost,
+} from './host-validation';
+import { PhoneLinkService } from './phone-link/phone-link.service';
+import { attachRelay } from './phone-link/relay';
 import { auditContextMiddleware } from './auth/audit.service';
 import { gatewayProxyMiddleware } from './gateway-proxy';
 
@@ -43,6 +50,7 @@ export async function bootstrap() {
     // Still before body parsing: the gateway's bodies stream through.
     const devices = app.get(DevicesService);
     const chats = app.get(ChatService);
+    const link = app.get(PhoneLinkService);
     app.use(
       gatewayProxyMiddleware(
         {
@@ -52,8 +60,21 @@ export async function bootstrap() {
         },
         process.env,
         { chatSessionExists: (id) => chats.chatSessionExists(id) },
+        () => link.enabled(),
       ),
     );
+    // A server hands phones on to the owner's computer (src/phone-link).
+    if (process.env.AMADEUS_GATEWAY_PROXY?.toLowerCase() === 'on') {
+      const names = allowedHostnames(host, process.env.AMADEUS_PUBLIC_HOSTS);
+      attachRelay(app.getHttpServer(), {
+        hostAllowed: (name) => hostIsAllowed(name, names),
+        authenticate: (token) => {
+          const device = devices.authenticateDeviceToken(token);
+          const platform = device && devices.platformOf(device.id);
+          return platform ? { id: device.id, platform } : undefined;
+        },
+      });
+    }
   } catch (error) {
     await app.close();
     throw error;

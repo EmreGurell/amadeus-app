@@ -1,3 +1,4 @@
+import { appFetch } from './app-fetch.ts';
 import type { MobileConnectionConfig, ReviewTaskInput, Task } from '../domain/entities.ts';
 import type { TasksRepository } from '../domain/repositories.ts';
 import { authorizedGet, authorizedPost } from './http-client.ts';
@@ -32,7 +33,7 @@ function mapTask(dto: TaskDto): Task {
   };
 }
 
-export function createHttpTasksRepository(fetcher: typeof fetch = fetch): TasksRepository {
+export function createHttpTasksRepository(fetcher: typeof fetch = appFetch): TasksRepository {
   return {
     async list(config: MobileConnectionConfig): Promise<Task[]> {
       const dtos = await authorizedGet<TaskDto[]>(config, '/tasks', fetcher);

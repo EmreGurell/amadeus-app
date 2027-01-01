@@ -78,7 +78,7 @@ export function QuestionCard({ card, onAnswer, onReveal }: {
                 color={draft.otherOn ? colors.foreground : colors.textDim} strokeWidth={2} />
               <Text style={styles.optionLabel}>Diğer…</Text>
             </TouchableOpacity>
-            {draft.otherOn && <TextInput accessibilityLabel={`${question.question} için kendi cevabın`} autoFocus multiline
+            {draft.otherOn && <TextInput selectionColor={colors.foreground} accessibilityLabel={`${question.question} için kendi cevabın`} autoFocus multiline
               editable={!busy} maxLength={QUESTION_MAX_ANSWER_CHARS} value={draft.other} placeholder="Kendi cevabını yaz"
               placeholderTextColor={colors.placeholder} style={styles.input}
               onChangeText={(other) => update(index, { ...draft, other })}

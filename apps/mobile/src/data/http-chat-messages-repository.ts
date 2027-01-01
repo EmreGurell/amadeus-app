@@ -1,3 +1,4 @@
+import { appFetch } from './app-fetch.ts';
 import type { WireItem } from '@amadeus/chat-core';
 import type { MobileConnectionConfig, TranscriptSnapshot } from '../domain/entities.ts';
 import { TranscriptConflictError } from '../domain/errors.ts';
@@ -7,7 +8,7 @@ import { authorizedGet, authorizedPatch, HttpStatusError } from './http-client.t
 // Backend ChatController: GET chat/sessions/:id/messages (+ /snapshot for the
 // head) and the guarded PATCH append. Items use the wire shape the desktop
 // client writes (chat-core toWire/fromWire).
-export function createHttpChatMessagesRepository(fetcher: typeof fetch = fetch): ChatMessagesRepository {
+export function createHttpChatMessagesRepository(fetcher: typeof fetch = appFetch): ChatMessagesRepository {
   return {
     list: (config: MobileConnectionConfig, sessionId: number, signal?: AbortSignal) =>
       authorizedGet<WireItem[]>(config, `/chat/sessions/${sessionId}/messages`, fetcher, signal),

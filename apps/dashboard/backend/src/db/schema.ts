@@ -141,6 +141,26 @@ export const devices = sqliteTable('devices', {
 export type DeviceRow = typeof devices.$inferSelect;
 export type NewDeviceRow = typeof devices.$inferInsert;
 
+// The phone link (src/phone-link): this computer's place on the owner's server
+// and the phones that may reach it over there. One row; the token is this
+// computer's device token ON THE SERVER, kept readable because it is sent.
+export const phoneLink = sqliteTable('phone_link', {
+  id: integer('id').primaryKey(), // always 1
+  server_url: text('server_url').notNull(),
+  host_id: text('host_id').notNull(), // this computer's device id on the server
+  server_token: text('server_token').notNull(),
+  created_at: integer('created_at', { mode: 'timestamp' }).notNull(),
+});
+
+// One key per phone. device_id is the phone's row in devices HERE; revoking it
+// there closes the link too.
+export const phoneLinkPeers = sqliteTable('phone_link_peers', {
+  id: text('id').primaryKey(),
+  device_id: text('device_id').notNull(),
+  psk: text('psk').notNull(), // 32 bytes, base64url
+  created_at: integer('created_at', { mode: 'timestamp' }).notNull(),
+});
+
 export const deviceEnrollments = sqliteTable('device_enrollments', {
   code: text('code').primaryKey(),
   expires_at: integer('expires_at', { mode: 'timestamp' }).notNull(),

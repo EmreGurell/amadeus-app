@@ -2,7 +2,9 @@ import { Redirect, Stack, usePathname, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { ProjectFormSheet } from '../../src/presentation/components/ProjectFormSheet.tsx';
-import { container } from '../../src/presentation/container.ts';
+import { searchPlaces } from '../../src/application/search-places.ts';
+import { placeOfChat } from '../../src/domain/places.ts';
+import { connections, container } from '../../src/presentation/container.ts';
 import { SidebarContext } from '../../src/presentation/sidebar-context.ts';
 import { AppDrawer } from '../../src/presentation/components/AppDrawer.tsx';
 import { Header } from '../../src/presentation/components/Header.tsx';
@@ -12,44 +14,55 @@ import { useGatewayCompat } from '../../src/presentation/hooks/use-gateway-compa
 import { Sidebar } from '../../src/presentation/components/sidebar/Sidebar.tsx';
 import { useConnectionConfig } from '../../src/presentation/hooks/use-connection-config.ts';
 import { useSidebarData } from '../../src/presentation/hooks/use-sidebar-data.ts';
-import { groupSidebar } from '../../src/presentation/sidebar-model.ts';
+import { chatsOfPlaces, groupSidebar } from '../../src/presentation/sidebar-model.ts';
 import { avatarFor } from '../../src/presentation/agent-avatar-model.ts';
 import { startPushRegistration } from '../../src/presentation/push.ts';
 import { colors } from '../../src/presentation/theme.ts';
 
 export default function AppLayout() {
-  const { config } = useConnectionConfig();
+  const { config, server, mac, macConfig, active } = useConnectionConfig();
   const router = useRouter();
   const pathname = usePathname();
-  const sidebar = useSidebarData(config ?? null);
+  const onServer = useSidebarData(server ?? null);
+  const onMac = useSidebarData(macConfig);
+  const sidebar = active === 'mac' ? onMac : onServer;
   const [creating, setCreating] = useState(false);
-  const gateway = useGatewayCompat(config);
+  const gateway = useGatewayCompat(server);
   const [compatDismissed, setCompatDismissed] = useState(false);
-  useEffect(() => (config ? startPushRegistration(config) : undefined), [config]);
-  const groups = useMemo(() => groupSidebar(sidebar.sessions, sidebar.projects), [sidebar.sessions, sidebar.projects]);
+  useEffect(() => (server ? startPushRegistration(server) : undefined), [server]);
+  const groups = useMemo(() => groupSidebar(chatsOfPlaces(active, { server: onServer.sessions, mac: onMac.sessions }), sidebar.projects),
+    [active, onServer.sessions, onMac.sessions, sidebar.projects]);
+  const refresh = useCallback(() => { void onServer.refresh(); void onMac.refresh(); }, [onServer.refresh, onMac.refresh]);
 
   // Stable, so the drawer's search effect does not restart on every render.
-  const onSearch = useCallback((query: string, signal: AbortSignal) => config ? container.chatSearch.search(config, query, signal) : Promise.resolve([]), [config]);
+  const onSearch = useCallback((query: string, signal: AbortSignal) => server ? searchPlaces(server, macConfig, (at) => container.chatSearch.search(at, query, signal)) : Promise.resolve([]), [server, macConfig]);
   const onVaultSearch = useCallback((query: string, signal: AbortSignal) => config ? container.vaultSearch.search(config, query, signal) : Promise.resolve(null), [config]);
-  const sidebarActions = useMemo(() => ({ refresh: () => { void sidebar.refresh(); } }), [sidebar.refresh]);
+  const sidebarActions = useMemo(() => ({ refresh }), [refresh]);
   if (config === undefined) {
     return <Screen><Header /></Screen>;
   }
-  if (config === null) return <Redirect href="/pairing" />;
+  if (!server || !config) return <Redirect href="/pairing" />;
   const compat = gateway.check?.status === 'reachable' ? gateway.check.compat : null;
   if (compat?.level === 'block') return <GatewayCompatBlock compat={compat} busy={gateway.busy} onRetry={() => void gateway.retry()} />;
 
   return <AppDrawer
-    onOpened={() => void sidebar.refresh()}
+    onOpened={refresh}
     renderSidebar={(close) => <>
       <Sidebar
         pathname={pathname} groups={groups} status={sidebar.status}
-        onRetry={() => void sidebar.refresh()}
+        onRetry={refresh}
         onClose={close}
         onCreateProject={() => setCreating(true)}
         onSearch={onSearch}
         onVaultSearch={onVaultSearch}
-        avatarOf={(agentId) => avatarFor({ agents: sidebar.agents, config, agentId })}
+        avatarOf={(agentId, chatId) => placeOfChat(chatId) === 'mac' && macConfig ? avatarFor({ agents: onMac.agents, config: macConfig, agentId })
+          : avatarFor({ agents: onServer.agents, config: server, agentId })}
+        places={mac ? { active, computerName: mac.name, computerAway: onMac.status === 'error', onChange: (place) => {
+          if (place === active) return;
+          connections.setActive(place);
+          // The screen underneath may show a project or a note the other place does not have.
+          router.navigate(`/?fresh=${Date.now()}` as never);
+        } } : undefined}
         // "/" always starts a fresh conversation, even when the start screen is already showing one.
         onNavigate={(href) => { close(); router.navigate((href === '/' ? `/?fresh=${Date.now()}` : href) as never); }}
       />
@@ -58,7 +71,7 @@ export default function AppLayout() {
         onSubmit={async (values) => {
           const project = await container.chatProjects.create(config, values);
           setCreating(false);
-          void sidebar.refresh();
+          refresh();
           close();
           router.navigate(`/proje/${project.id}?name=${encodeURIComponent(project.name)}` as never);
         }} />
