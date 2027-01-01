@@ -3,7 +3,6 @@ import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useMemo } from 'react';
 import { Alert, ScrollView, StyleSheet, Text } from 'react-native';
 import { EmptyState } from '../../src/presentation/components/EmptyState.tsx';
-import { IconButton } from '../../src/presentation/components/IconButton.tsx';
 import { LoadFailed } from '../../src/presentation/components/LoadState.tsx';
 import { MarkdownText } from '../../src/presentation/components/MarkdownText.tsx';
 import { Screen } from '../../src/presentation/components/Screen.tsx';
@@ -12,7 +11,6 @@ import { container } from '../../src/presentation/container.ts';
 import { font } from '../../src/presentation/font.ts';
 import { useConnectionConfig } from '../../src/presentation/hooks/use-connection-config.ts';
 import { useLoad } from '../../src/presentation/hooks/use-load.ts';
-import { icons } from '../../src/presentation/navigation.ts';
 import { linkedNote, shownNote } from '../../src/presentation/notes-model.ts';
 import { colors, spacing, typography } from '../../src/presentation/theme.ts';
 
@@ -24,7 +22,7 @@ export default function NoteScreen() {
   const { config } = useConnectionConfig();
   if (config === null) return <Redirect href="/pairing" />;
   if (!config) return null;
-  if (!yol) return <Screen><ScreenHeader title="Not" /><EmptyState icon="FileText" title="Not bulunamadı" /></Screen>;
+  if (!yol) return <Screen><ScreenHeader title="Not" back="/notlar" /><EmptyState icon="FileText" title="Not bulunamadı" /></Screen>;
   return <Body key={yol} config={config} path={yol} />;
 }
 
@@ -44,8 +42,7 @@ function Body({ config, path }: { config: Config; path: string }) {
   const shown = useMemo(() => state.status === 'ready' ? shownNote(state.data.content) : null, [state]);
   const gone = state.status === 'error' && (state.error as { status?: unknown }).status === 404;
   return <Screen>
-    <ScreenHeader title={noteTitle(path)} subtitle={noteFolder(path) || undefined}
-      right={<IconButton icon={icons.back} label="Geri" variant="plain" size={36} onPress={() => (router.canGoBack() ? router.back() : router.replace('/notlar'))} />} />
+    <ScreenHeader title={noteTitle(path)} subtitle={noteFolder(path) || undefined} back="/notlar" />
     {gone ? <EmptyState icon="FileText" title="Not bulunamadı" />
       : state.status === 'error' ? <LoadFailed title="Not yüklenemedi" onRetry={retry} />
         : shown && <ScrollView contentContainerStyle={styles.content}>
@@ -57,5 +54,5 @@ function Body({ config, path }: { config: Config; path: string }) {
 
 const styles = StyleSheet.create({
   content: { paddingBottom: spacing['3xl'], gap: spacing.md },
-  hint: { color: colors.textDim, fontFamily: font.sans, fontSize: typography.fontSize.sm },
+  hint: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm },
 });

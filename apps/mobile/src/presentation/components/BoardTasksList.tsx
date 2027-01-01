@@ -3,7 +3,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import type { BoardTask } from '@amadeus/chat-core';
 import { boardView, type BoardTone } from '../board-tasks-model.ts';
 import { font, sans } from '../font.ts';
-import { colors, radius, spacing, typography } from '../theme.ts';
+import { colors, spacing, typography } from '../theme.ts';
 
 const toneColor: Record<BoardTone, string> = { running: colors.statusRunning, done: colors.statusDone, muted: colors.mutedForeground };
 
@@ -34,18 +34,15 @@ export const BoardTasksList = memo(function BoardTasksList({ tasks, nameOf }: { 
 });
 
 const styles = StyleSheet.create({
-  section: { gap: spacing.sm },
-  heading: { color: colors.mutedForeground, ...sans(typography.fontWeight.medium), fontSize: typography.fontSize.sm },
-  list: { gap: spacing.xs },
-  row: {
-    flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, backgroundColor: colors.card, borderWidth: 1,
-    borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md,
-  },
-  mark: { fontFamily: font.sans, fontSize: typography.fontSize.base, lineHeight: typography.lineHeight.base, width: 16, textAlign: 'center' },
-  body: { flex: 1, gap: spacing.xs },
-  subject: { color: colors.foreground, fontFamily: font.sans, fontSize: typography.fontSize.base, lineHeight: typography.lineHeight.base },
+  section: { gap: spacing.xs },
+  heading: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm, lineHeight: typography.lineHeight.sm },
+  list: { gap: 0 },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, paddingVertical: 10 },
+  mark: { fontFamily: font.sans, fontSize: typography.fontSize.base, lineHeight: typography.lineHeight.base, width: 20, textAlign: 'center' },
+  body: { flex: 1, minWidth: 0 },
+  subject: { color: colors.foreground, ...sans('500'), fontSize: typography.fontSize.base, lineHeight: typography.lineHeight.base },
   detail: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm, lineHeight: typography.lineHeight.sm },
-  owner: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm, maxWidth: '35%' },
+  owner: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm, lineHeight: typography.lineHeight.sm, maxWidth: '35%' },
   toggle: { minHeight: 44, justifyContent: 'center' },
-  toggleText: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm },
+  toggleText: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm, lineHeight: typography.lineHeight.sm },
 });

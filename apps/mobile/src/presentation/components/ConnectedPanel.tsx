@@ -1,24 +1,30 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { StyleSheet, Text } from 'react-native';
 import type { MobileConnectionConfig } from '../../domain/entities.ts';
-import { icons } from '../navigation.ts';
-import { colors, radius, spacing, typography } from '../theme.ts';
 import { font } from '../font.ts';
-import { IconButton } from './IconButton.tsx';
-import { Icon } from './Icon.tsx';
+import { icons } from '../navigation.ts';
+import { colors, spacing, typography } from '../theme.ts';
+import { BottomSheet } from './BottomSheet.tsx';
+import { Button } from './Button.tsx';
+import { Section } from './Section.tsx';
+import { SheetGroup, SheetRow } from './SheetRow.tsx';
 
+/** The server this phone is paired with. Unpairing asks first: coming back needs a new code. */
 export function ConnectedPanel({ config, onForget }: { config: MobileConnectionConfig; onForget: () => void }) {
-  return <View style={styles.connected}>
-    <Icon name={icons.secure} size={18} color={colors.statusOnline} />
-    <Text style={styles.server} numberOfLines={1}>{config.baseUrl}</Text>
-    <IconButton icon={icons.forget} label="Eşleşmeyi kaldır" variant="plain" onPress={onForget} />
-  </View>;
+  const [leaving, setLeaving] = useState(false);
+  return <Section title="Bağlantı">
+    <SheetGroup>
+      <SheetRow icon={icons.secure} label={config.baseUrl.replace(/^https?:\/\//, '')} detail="Bağlı" />
+      <SheetRow label="Bu telefonu ayır" chevron onPress={() => setLeaving(true)} />
+    </SheetGroup>
+    <BottomSheet visible={leaving} title="Telefonu ayır" onClose={() => setLeaving(false)}>
+      <Text style={styles.text}>Bu telefon sunucudaki sohbetleri görmez olur, sohbetler sunucuda durur. Yeniden bağlanmak için yeni kod gerekir.</Text>
+      <Button label="Ayır" variant="destructive" style={styles.confirm} onPress={() => { setLeaving(false); onForget(); }} />
+    </BottomSheet>
+  </Section>;
 }
 
 const styles = StyleSheet.create({
-  connected: {
-    backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg,
-    paddingLeft: spacing.lg, paddingRight: spacing.sm, paddingVertical: spacing.sm, gap: spacing.md,
-    flexDirection: 'row', alignItems: 'center',
-  },
-  server: { flex: 1, color: colors.foreground, fontFamily: font.mono, fontSize: typography.fontSize.sm, lineHeight: typography.lineHeight.sm },
+  text: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm, lineHeight: typography.lineHeight.sm },
+  confirm: { marginTop: spacing.lg },
 });

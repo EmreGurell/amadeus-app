@@ -1,30 +1,31 @@
 import Markdown, { createMarkdownIt, parser, type ASTNode, type MarkdownStyleMap, type RenderRules } from '@ronradtke/react-native-markdown-display';
 import { memo, useMemo, type ReactNode } from 'react';
 import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { font } from '../font.ts';
+import { font, sans } from '../font.ts';
 import { imagePlaceholder, safeLinkUrl } from '../markdown-model.ts';
 import { colors, radius, spacing, typography } from '../theme.ts';
 
-// Chat text is mono 14px (user decision, 1 Nov). Line height 24 is desktop message-parts.tsx:1109 (leading-6).
-const base = { color: colors.foreground, fontFamily: font.mono, fontSize: typography.fontSize.base, lineHeight: 24 } as const;
-const mono = { fontFamily: font.mono, fontSize: typography.fontSize.sm } as const;
+// The reading text of the phone's design (Penpot "Yanıt"): Inter 17 on 25; code alone is mono.
+const base = { color: colors.foreground, fontFamily: font.sans, fontSize: typography.fontSize.base, lineHeight: typography.lineHeight.base } as const;
+const heading = { ...base, ...sans('600') } as const;
+const mono = { fontFamily: font.mono, fontSize: 14 } as const;
 
 export const markdownStyle = StyleSheet.create({
   body: { ...base },
-  paragraph: { marginTop: 0, marginBottom: spacing.sm },
-  heading1: { ...base, fontSize: typography.fontSize.xl, fontWeight: typography.fontWeight.semibold, marginTop: spacing.md, marginBottom: spacing.sm },
-  heading2: { ...base, fontSize: typography.fontSize.lg, fontWeight: typography.fontWeight.semibold, marginTop: spacing.md, marginBottom: spacing.sm },
-  heading3: { ...base, fontWeight: typography.fontWeight.semibold, marginTop: spacing.sm, marginBottom: spacing.xs },
-  heading4: { ...base, fontWeight: typography.fontWeight.semibold },
-  heading5: { ...base, fontWeight: typography.fontWeight.semibold },
-  heading6: { ...base, fontWeight: typography.fontWeight.semibold },
-  strong: { fontWeight: 'bold' },
+  paragraph: { marginTop: 0, marginBottom: 10 },
+  heading1: { ...heading, fontSize: 22, lineHeight: 29, marginTop: spacing.md, marginBottom: spacing.sm },
+  heading2: { ...heading, fontSize: typography.fontSize.lg, lineHeight: typography.lineHeight.lg, marginTop: spacing.md, marginBottom: spacing.sm },
+  heading3: { ...heading, marginTop: spacing.sm, marginBottom: spacing.xs },
+  heading4: { ...heading },
+  heading5: { ...heading },
+  heading6: { ...heading },
+  strong: { ...sans('600') },
   link: { color: colors.unread, textDecorationLine: 'underline' },
   blockquote: { backgroundColor: 'transparent', borderLeftWidth: 3, borderLeftColor: colors.border, paddingHorizontal: spacing.md, marginVertical: spacing.sm },
   bullet_list: { marginBottom: spacing.sm },
   ordered_list: { marginBottom: spacing.sm },
   code_inline: { ...mono, color: colors.foreground, backgroundColor: colors.secondary, borderWidth: 0, borderRadius: radius.sm, paddingHorizontal: 4 },
-  code_block: { ...mono, color: colors.foreground, backgroundColor: colors.pickerInput, borderWidth: 0, borderRadius: radius.lg, padding: spacing.md },
+  code_block: { ...mono, color: colors.foreground, backgroundColor: colors.surface, borderWidth: 0, borderRadius: radius.lg, padding: spacing.md },
   hr: { backgroundColor: colors.border, height: 1, marginVertical: spacing.md },
   table: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, marginBottom: spacing.sm },
   th: { flex: 1, padding: spacing.sm, borderColor: colors.border },
@@ -46,7 +47,7 @@ const rules: RenderRules = {
 };
 
 const blockStyles = StyleSheet.create({
-  fence: { backgroundColor: colors.pickerInput, borderRadius: radius.lg, padding: spacing.md, marginBottom: spacing.sm },
+  fence: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md, marginBottom: spacing.sm },
   fenceText: { ...mono, color: colors.foreground },
   image: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.base },
 });

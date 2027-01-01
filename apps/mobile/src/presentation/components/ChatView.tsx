@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Keyboard, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { findActiveUsageLimit, SERVER_RESUME_PROMPT, type TranscriptItem } from '@amadeus/chat-core';
 import { appChatIdFor, placeOfConfig } from '../../domain/places.ts';
 import type { Agent, ChatSessionRecord, MobileConnectionConfig, PickedFile, PromptSkill } from '../../domain/entities.ts';
@@ -8,6 +9,7 @@ import { avatarFor } from '../agent-avatar-model.ts';
 import { toChatRows } from '../chat-view-model.ts';
 import { font } from '../font.ts';
 import { useDrawer } from '../drawer-context.ts';
+import { useKeyboardOpen } from '../hooks/use-keyboard-open.ts';
 import { useAgents } from '../hooks/use-agents.ts';
 import { useAppActive, useScreenFocused, useServerOwnsResume } from '../hooks/use-server-resume-card.ts';
 import { UsageLimitSection } from './UsageLimitSection.tsx';
@@ -29,22 +31,25 @@ import { MAX_ATTACHMENTS_PER_MESSAGE } from '../../application/attachment-rules.
 import { attachmentTargetFor } from '../../application/attachment-target.ts';
 import { availableChatSkills, chatSkillAgentMissingNotice, chatSkillCheck, chatSkillRemovalNotice, prepareChatPrompt, splitChosenSkills, type SkillTarget } from '../../application/chat-skills.ts';
 import { loadPlanMode, newDraftScope, planModeAvailable, readPlanMode, sessionScope, subscribePlanMode, unlinkPlanMode, writePlanMode } from '../../application/chat-plan-mode.ts';
-import { effortsFor, effortTitle, pickAgent, targetLabel, type ChatTarget } from '../../application/chat-target.ts';
+import { effortsFor, effortTitle, pickAgent, targetWords, type ChatTarget } from '../../application/chat-target.ts';
 import { matchesSlashQuery, pickableSkills, slashMenuQuery } from '../slash-menu-model.ts';
 import { icons } from '../navigation.ts';
+import type { UserRow } from '../step-summary.ts';
 import { colors, spacing, typography } from '../theme.ts';
 import { AttachmentChips } from './AttachmentChips.tsx';
 import { BottomSheet } from './BottomSheet.tsx';
 import { Composer } from './Composer.tsx';
-import { EmptyState } from './EmptyState.tsx';
+import { ContextGauge } from './ContextGauge.tsx';
 import { HomeGreeting } from './HomeGreeting.tsx';
-import { IconButton } from './IconButton.tsx';
 import { KeyboardAware } from './KeyboardAware.tsx';
 import { MessageList, type ScrollTarget } from './MessageList.tsx';
 import { PendingApprovalStrip } from './PendingApprovalStrip.tsx';
 import { Screen } from './Screen.tsx';
-import { ScreenHeader } from './ScreenHeader.tsx';
-import { SheetRow } from './SheetRow.tsx';
+import { LoadFailed } from './LoadState.tsx';
+import { PlusMenu } from './PlusMenu.tsx';
+import { TopButtons } from './ScreenHeader.tsx';
+import { SheetGroup, SheetRow } from './SheetRow.tsx';
+import { TabBar } from './TabBar.tsx';
 import { SlashPanel, type SlashGroup } from './SlashPanel.tsx';
 import { SubagentNoticeStrip } from './SubagentNoticeStrip.tsx';
 import { TargetSheet } from './TargetSheet.tsx';
@@ -58,8 +63,11 @@ interface ConversationProps {
   // A new chat's agent or brand choice; null for a stored chat, which resumes its own.
   target: ChatTarget | null;
   title: string;
-  subtitle?: string;
-  headerRight?: ReactNode;
+  // Who answers, for a stored chat (a new one says its target).
+  answers?: { name: string; effort?: string };
+  // Under the greeting: the project or the computer a new chat belongs to.
+  place?: string;
+  onNewChat: () => void;
   // New chats only: what can be picked before the first message, and what to do with the choice.
   agents?: Agent[];
   // False while the agent list is still loading: a stored chat's target (and so its skills) is not known yet.
@@ -100,13 +108,19 @@ function useComposerState(config: MobileConnectionConfig): ComposerState {
 }
 
 // Approval mode is fixed for a phone: devices may only run in the gateway's default, which asks for every permission.
-const APPROVAL_MODE_TEXT = { label: 'Onay modu', detail: 'Her seferinde sor · telefondan değiştirilemez' };
+const APPROVAL_MODE_TEXT = { label: 'Onay modu', detail: 'Her seferinde sor' };
 
 // Header, messages, status lines and composer for one live conversation.
-function Conversation({ config, record, workdir = null, history, target, title, subtitle, headerRight, agents = [], agentsReady = true, agentsFailed = false, agentCheck, onPickTarget, catalogs, composer, chatProject, draftScope = 'draft:0' }: ConversationProps) {
+function Conversation({ config, record, workdir = null, history, target, title, answers, place, onNewChat, agents = [], agentsReady = true, agentsFailed = false, agentCheck, onPickTarget, catalogs, composer, chatProject, draftScope = 'draft:0' }: ConversationProps) {
   const { draft, setDraft: onDraftChange, chosen, setChosen, drafts } = composer;
   const { items: files, uploading, failed } = useAttachmentDrafts(drafts);
-  const [attachOpen, setAttachOpen] = useState(false);
+  const [plusOpen, setPlusOpen] = useState(false);
+  const [skillsOpen, setSkillsOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [dockHeight, setDockHeight] = useState(0);
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const keyboardOpen = useKeyboardOpen();
   // Ollama chats need history replay and a locally minted session id (the desktop does both); not on the phone yet.
   const brand = record?.brand ?? (target?.kind === 'agent' ? target.agent.brand : target?.brand) ?? '';
   const planScope = record ? sessionScope(appChatIdFor(config, record.id)) : draftScope;
@@ -139,7 +153,10 @@ function Conversation({ config, record, workdir = null, history, target, title, 
   const [effortOpen, setEffortOpen] = useState(false);
   const [scrollTo, setScrollTo] = useState<ScrollTarget | null>(null);
   const { skills, ensureLoaded } = usePromptSkills(config);
-  const rows = useMemo(() => toChatRows(state.transcript.items, state.streaming), [state.transcript.items, state.streaming]);
+  const allRows = useMemo(() => toChatRows(state.transcript.items, state.streaming), [state.transcript.items, state.streaming]);
+  // How full the model's memory is stands in the chat's menu, not between the messages.
+  const rows = useMemo(() => allRows.filter((row) => row.kind !== 'context'), [allRows]);
+  const usage = allRows.find((row) => row.kind === 'context')?.usage;
   const ollama = brand === 'ollama';
   const canSend = (record !== null || target !== null) && !ollama;
   // The skills this chat's target can use: a new chat's agent or brand, or a stored chat's own (desktop resolveSessionTarget).
@@ -173,17 +190,24 @@ function Conversation({ config, record, workdir = null, history, target, title, 
     const dropped = chosen.filter((skill) => prepared.missingIds.includes(skill.id));
     setChosen([]); setSkillNotice(dropped.length > 0 ? removalNotice(dropped.map((skill) => skill.name)) : null); onDraftChange('');
   };
+  // The same words and files once more; `/name` at the start brings its skill back (desktop resendMessage).
+  const askAgain = async (question: UserRow) => {
+    const known = question.text.startsWith('/') ? await container.skills.promptSkills(config).catch(() => skills) : skills;
+    if (session.getState().streaming) return;
+    const prepared = prepareChatPrompt(availableChatSkills(known, skillTarget), [], question.text, { catalogLoaded: skillsReady, knownSkills: known });
+    session.send(prepared.text, prepared.skillIds, question.attachments ?? []);
+  };
   const attachTarget = attachmentTargetFor(record, target, agents);
   // Files uploaded for another target may not suit this one (the picker keeps them across a target change).
   const attachTargetKey = JSON.stringify(attachTarget);
   useEffect(() => { void drafts.revalidate(attachTarget); }, [attachTargetKey, drafts]);
   const addFiles = (pick: () => Promise<PickedFile[]>) => {
-    setAttachOpen(false);
     pick().then((picked) => { if (picked.length > 0) void drafts.add(picked, attachTarget); }, () => {});
   };
   const pending = useMemo(() => rows.filter((row) => (row.kind === 'approval' || row.kind === 'plan' || row.kind === 'question' || row.kind === 'plugin_install')
     && row.card.decision === null), [rows]);
   // The target is fixed once the chat has a message; before that a new chat can still change it.
+  const cli = state.cliSessionId ?? record?.cliSessionId ?? null;
   const canPick = onPickTarget !== undefined && rows.length === 0 && !state.streaming;
   const brandTarget = target?.kind === 'brand' ? target : null;
   // A native agent's levels come from its model's entry in its account's list (desktop nativeAgentEfforts); none until
@@ -195,6 +219,7 @@ function Conversation({ config, record, workdir = null, history, target, title, 
   // "/" menu: commands the phone can run on this chat, then the skills to attach to the next message.
   const query = canSend ? slashMenuQuery(draft) : null;
   useEffect(() => { if (query !== null) ensureLoaded(); }, [query !== null, ensureLoaded]);
+  const pickable = useMemo(() => pickableSkills(eligibleSkills, '', chosen.map((skill) => skill.id)), [eligibleSkills, chosen]);
   const slashGroups = useMemo<SlashGroup[]>(() => {
     if (query === null) return [];
     const groups: SlashGroup[] = [];
@@ -217,65 +242,92 @@ function Conversation({ config, record, workdir = null, history, target, title, 
     if (options.length > 0) groups.push({ title: 'Beceriler', options });
     return groups;
   }, [query, canPick, efforts.length, currentEffort, eligibleSkills, chosen, onDraftChange]);
-  // Desktop chat-messages.tsx:100: the chat column has px-4 (16), not the 20 other screens use.
-  return <Screen padding={spacing.lg}>
+  const words = target ? targetWords(target, brandTarget && catalogs ? catalogs.catalogs[brandTarget.brand] ?? null : null) : answers;
+  const pickEffort = (effort?: string) => {
+    setEffortOpen(false);
+    if (brandTarget) { const { effort: _dropped, ...rest } = brandTarget; onPickTarget?.(effort ? { ...rest, effort } : rest); }
+    else if (agentTarget) onPickTarget?.({ kind: 'agent', agent: agentTarget.agent, ...(effort ? { effort } : {}) });
+  };
+  const fresh = rows.length === 0;
+  const top = insets.top + 54;
+  return <SafeAreaView style={styles.root} edges={['bottom']}>
     <KeyboardAware>
-      <ScreenHeader title={title} subtitle={subtitle ?? (canPick ? 'Model seç' : undefined)} right={headerRight}
-        onSubtitlePress={canPick ? () => setPickerOpen(true) : undefined} />
-      {rows.length === 0 ? record ? <View style={styles.fill} />
-        : <HomeGreeting moving={appActive && screenFocused && !drawerOpen} avatar={agentTarget ? avatarFor({ agents, config, agentId: agentTarget.agent.id }) : null} /> : <MessageList rows={rows} scrollTo={scrollTo} onDecide={(id, decision, answer) => session.decide(id, decision, answer)}
-        onAnswer={(id, body) => session.answer(id, body)} />}
-      {limit && <UsageLimitSection key={limit.id} config={config} limit={limit} brand={brand || undefined}
-        live={!historyIds.has(limit.id)} observedAt={seenAt.current.get(limit.id)!} owns={resumeOwner.owns} active={appActive && screenFocused}
-        canSend={canSend && !state.streaming} session={session} persister={persister}
-        onRetry={(kind) => {
-          // A resume the person sends is a new turn: on the server it cancels the waiting automatic resume.
-          if (kind === 'continue') session.send(SERVER_RESUME_PROMPT, [], [], { input: { auto_resume: 'continue' } });
-          else if (limit.user?.text) session.send(limit.user.text, [], [], { input: { auto_resume: 'resend' } });
-        }} />}
-      <PendingApprovalStrip count={pending.length} onView={() => setScrollTo({ key: pending[0]!.key, nonce: Date.now() })} />
-      {state.cliSessionId && <SubagentNotices config={config} agents={agents} cliSessionId={state.cliSessionId} chatId={record ? appChatIdFor(config, record.id) : null} />}
-      {state.persistError && <Text style={styles.error}>Kaydedilemedi: {state.persistError}</Text>}
-      {state.queue.length > 0 && <Text style={styles.note}>{state.queue.length} mesaj sırada</Text>}
-      <SlashPanel groups={slashGroups} />
-      {skillNotice && <Text style={styles.note}>{skillNotice}</Text>}
-      {chosen.length > 0 && <View style={styles.chips}>
-        {chosen.map((skill) => <TouchableOpacity key={skill.id} accessibilityRole="button" accessibilityLabel={`${skill.name} becerisini kaldır`}
-          style={styles.chip} onPress={() => setChosen(chosen.filter((entry) => entry.id !== skill.id))}>
-          <Text numberOfLines={1} style={styles.chipLabel}>{skill.name}</Text>
-          <Icon name="X" size={12} color={colors.mutedForeground} strokeWidth={2} />
-        </TouchableOpacity>)}
-      </View>}
-      <AttachmentChips items={files} onRemove={(key) => drafts.remove(key)} />
-      <Composer value={draft} onChangeText={onDraftChange} onSubmit={submit} onStop={() => session.stop()}
-        onAttach={canSend ? () => setAttachOpen(true) : undefined}
-        planMode={planMode} onPlanMode={canSend && planModeAvailable(brand, agentChat) ? (on) => writePlanMode(planScope, on) : undefined} sendBlocked={uploading || failed}
-        streaming={state.streaming} disabled={!canSend} placeholder={ollama ? 'Ollama sohbeti burada yazılamaz' : canSend ? 'Mesaj yaz' : 'Model seçilmedi'} />
+      {!fresh ? <MessageList rows={rows} busy={state.streaming} top={top} scrollTo={scrollTo} onDecide={(id, decision, answer) => session.decide(id, decision, answer)}
+        onAnswer={(id, body) => session.answer(id, body)} onRetry={canSend ? (question) => void askAgain(question) : undefined} />
+        : record ? <View style={styles.fill} />
+          : <HomeGreeting moving={appActive && screenFocused && !drawerOpen} small={keyboardOpen} note={place} avatar={agentTarget ? avatarFor({ agents, config, agentId: agentTarget.agent.id }) : null} />}
+      <View style={styles.dock} onLayout={(event) => setDockHeight(event.nativeEvent.layout.height)}>
+        {limit && <UsageLimitSection key={limit.id} config={config} limit={limit} brand={brand || undefined}
+          live={!historyIds.has(limit.id)} observedAt={seenAt.current.get(limit.id)!} owns={resumeOwner.owns} active={appActive && screenFocused}
+          canSend={canSend && !state.streaming} session={session} persister={persister}
+          onRetry={(kind) => {
+            // A resume the person sends is a new turn: on the server it cancels the waiting automatic resume.
+            if (kind === 'continue') session.send(SERVER_RESUME_PROMPT, [], [], { input: { auto_resume: 'continue' } });
+            else if (limit.user?.text) session.send(limit.user.text, [], [], { input: { auto_resume: 'resend' } });
+          }} />}
+        <PendingApprovalStrip count={pending.length} onView={() => setScrollTo({ key: pending[0]!.key, nonce: Date.now() })} />
+        {state.cliSessionId && <SubagentNotices config={config} agents={agents} cliSessionId={state.cliSessionId} chatId={record ? appChatIdFor(config, record.id) : null} />}
+        {state.persistError && <Text style={styles.error}>Kaydedilemedi: {state.persistError}</Text>}
+        {state.queue.length > 0 && <Text style={styles.note}>{state.queue.length} mesaj sırada</Text>}
+        <SlashPanel groups={slashGroups} />
+        {skillNotice && <Text style={styles.note}>{skillNotice}</Text>}
+        {chosen.length > 0 && <View style={styles.chips}>
+          {chosen.map((skill) => <TouchableOpacity key={skill.id} accessibilityRole="button" accessibilityLabel={`${skill.name} becerisini kaldır`}
+            style={styles.chip} onPress={() => setChosen(chosen.filter((entry) => entry.id !== skill.id))}>
+            <Text numberOfLines={1} style={styles.chipLabel}>{skill.name}</Text>
+            <Icon name="X" size={16} color={colors.mutedForeground} />
+          </TouchableOpacity>)}
+        </View>}
+        <AttachmentChips items={files} onRemove={(key) => drafts.remove(key)} />
+        <Composer value={draft} onChangeText={onDraftChange} onSubmit={submit} onStop={() => session.stop()}
+          onPlus={canSend ? () => { Keyboard.dismiss(); setPlusOpen(true); } : undefined} plusOpen={plusOpen}
+          model={words ? { ...words, ...(canPick ? { onPress: () => { Keyboard.dismiss(); setPickerOpen(true); } } : {}) } : canPick ? { name: 'Model seç', onPress: () => setPickerOpen(true) } : undefined}
+          planMode={planMode && canSend && planModeAvailable(brand, agentChat)} onPlanOff={() => writePlanMode(planScope, false)} sendBlocked={uploading || failed}
+          streaming={state.streaming} disabled={!canSend} placeholder={ollama ? 'Ollama sohbeti burada yazılamaz' : !canSend ? 'Model seçilmedi' : fresh ? 'Mesaj yaz' : 'Yanıtla'} />
+      </View>
+      {!keyboardOpen && <TabBar />}
     </KeyboardAware>
-    <BottomSheet visible={attachOpen} title="Dosya ekle" onClose={() => setAttachOpen(false)}>
-      <SheetRow label="Fotoğraf" detail="Galeriden seç" chevron onPress={() => addFiles(() => pickPhotos(MAX_ATTACHMENTS_PER_MESSAGE))} />
-      <SheetRow label="Dosya" detail="PDF, metin ve diğer dosyalar" chevron onPress={() => addFiles(pickDocuments)} />
+    <View pointerEvents="none" style={[styles.statusStrip, { height: insets.top }]} />
+    <View pointerEvents="box-none" style={[styles.top, { top: insets.top + spacing.xs }]}>
+      <TopButtons actions={fresh && !record ? [{ icon: icons.search, label: 'Ara', onPress: () => router.push('/ara' as never) }]
+        : [{ icon: 'SquarePen', label: 'Yeni sohbet', onPress: onNewChat }, { icon: icons.more, label: 'Diğer', onPress: () => { Keyboard.dismiss(); setMenuOpen(true); } }]} />
+    </View>
+    {plusOpen && <PlusMenu bottom={insets.bottom + TAB_HEIGHT + dockHeight + spacing.sm} onClose={() => setPlusOpen(false)}
+      onPhoto={() => addFiles(() => pickPhotos(MAX_ATTACHMENTS_PER_MESSAGE))} onFile={() => addFiles(pickDocuments)}
+      onSkills={() => { ensureLoaded(); setSkillsOpen(true); }} approval={APPROVAL_MODE_TEXT.detail}
+      plan={planModeAvailable(brand, agentChat) ? { on: planMode, onChange: (on) => writePlanMode(planScope, on) } : undefined} />}
+    <BottomSheet visible={skillsOpen} title="Beceriler" onClose={() => setSkillsOpen(false)}>
+      {pickable.length === 0 ? <Text style={styles.note}>Bu sohbette kullanılabilecek beceri yok</Text>
+        : <SheetGroup>{pickable.map((skill) => <SheetRow key={skill.id} label={skill.name} detail={skill.description}
+          onPress={() => { setSkillNotice(null); setChosen([...chosen, skill]); setSkillsOpen(false); }} />)}</SheetGroup>}
+    </BottomSheet>
+    <BottomSheet visible={menuOpen} title={title} onClose={() => setMenuOpen(false)}>
+      <SheetGroup>
+        {cli && <SheetRow icon="RobotHead" label="Yardımcı botlar" chevron onPress={() => {
+          setMenuOpen(false);
+          router.push({ pathname: '/alt-ajanlar', params: { cli, title, yer: placeOfConfig(config) } });
+        }} />}
+        {words && <SheetRow icon="Chat" label={words.name} detail={[words.effort, place].filter(Boolean).join(' · ') || undefined} />}
+        {usage && <SheetRow icon="Brain" label="Sohbet belleği" trailing={<ContextGauge usage={usage} />} />}
+      </SheetGroup>
     </BottomSheet>
     {onPickTarget && catalogs && <TargetSheet visible={pickerOpen} onClose={() => setPickerOpen(false)} agents={agents} current={target}
       accounts={catalogs.accounts} accountsFailed={catalogs.accountsFailed} catalogs={catalogs.catalogs} status={catalogs.status} ensure={catalogs.ensure}
       ensureAccounts={catalogs.ensureAccounts} onSelect={onPickTarget}
+      effort={efforts.length > 0 ? { value: currentEffort ? effortTitle(currentEffort) : 'Varsayılan', onOpen: () => { setPickerOpen(false); setTimeout(() => setEffortOpen(true), SHEET_SWAP_MS); } } : undefined}
       agentEfforts={(agent) => nativeAgentEfforts(agent, catalogs.accounts, catalogs.agentCatalogs)} />}
     <BottomSheet visible={effortOpen} title="Akıl yürütme" onClose={() => setEffortOpen(false)}>
-      <SheetRow label="Varsayılan" selected={!currentEffort}
-        onPress={() => {
-          setEffortOpen(false);
-          if (brandTarget) { const { effort: _dropped, ...rest } = brandTarget; onPickTarget?.(rest); }
-          else if (agentTarget) onPickTarget?.({ kind: 'agent', agent: agentTarget.agent });
-        }} />
-      {efforts.map((effort) => <SheetRow key={effort} label={effortTitle(effort)} selected={currentEffort === effort}
-        onPress={() => {
-          setEffortOpen(false);
-          if (brandTarget) onPickTarget?.({ ...brandTarget, effort });
-          else if (agentTarget) onPickTarget?.({ ...agentTarget, effort });
-        }} />)}
+      <SheetGroup>
+        <SheetRow label="Varsayılan" selected={!currentEffort} onPress={() => pickEffort()} />
+        {efforts.map((effort) => <SheetRow key={effort} label={effortTitle(effort)} selected={currentEffort === effort} onPress={() => pickEffort(effort)} />)}
+      </SheetGroup>
     </BottomSheet>
-  </Screen>;
+  </SafeAreaView>;
 }
+
+// The bottom menu's height (TabBar), and the time iOS needs to put one sheet away before the next may come.
+const TAB_HEIGHT = 54;
+const SHEET_SWAP_MS = 400;
 
 // What the chat's sub-agents handed to the person (H7.3e-1): a mark here, the thing itself in the sub-agent's screen.
 function SubagentNotices({ config, agents, cliSessionId, chatId }: { config: MobileConnectionConfig; agents: Agent[]; cliSessionId: string; chatId: number | null }) {
@@ -285,13 +337,14 @@ function SubagentNotices({ config, agents, cliSessionId, chatId }: { config: Mob
     onOpen={({ sessionId, agentId }) => router.push({ pathname: '/alt-ajan', params: { sessionId, agentId, cli: cliSessionId, yer: placeOfConfig(config) } })} />;
 }
 
-function Loading({ title }: { title: string }) {
-  return <Screen><ScreenHeader title={title} /><View style={styles.fill} /></Screen>;
+// A chat on its way, or one that did not come: the buttons are there already.
+function Waiting({ children }: { children?: ReactNode }) {
+  return <Screen tabs><View style={styles.waitingTop}><TopButtons /></View><View style={styles.center}>{children}</View></Screen>;
 }
 
 // Start screen. The first agent is the default target; the "Model" sheet switches to another agent or a brand.
 // Started from a project (`project`), the chat belongs to it and the title says so.
-export function NewChatView({ config, title = 'Amadeus', headerRight, project }: { config: MobileConnectionConfig; title?: string; headerRight?: ReactNode; project?: { id: number; name: string; repoPath: string | null } }) {
+export function NewChatView({ config, place, project, agentId, onNewChat }: { config: MobileConnectionConfig; place?: string; project?: { id: number; name: string; repoPath: string | null }; agentId?: string; onNewChat: () => void }) {
   const { agents, status, retry } = useAgents(config);
   const [picked, setPicked] = useState<ChatTarget | null>(null);
   const catalogs = useModelCatalogs(config);
@@ -304,7 +357,9 @@ export function NewChatView({ config, title = 'Amadeus', headerRight, project }:
   // A native agent (picked, or the default) needs its own model list for its effort levels; a Claude / Codex agent reads
   // nothing here, as before.
   const nativeList = useNativeBrands(config);
-  const targetAgent = picked ? (picked.kind === 'agent' ? picked.agent : null) : agents.find((candidate) => candidate.brand !== 'ollama') ?? null;
+  // The bot the chat was opened for, else the first one. Ollama bots cannot be chatted with from the phone yet.
+  const firstAgent = agents.find((candidate) => candidate.id === agentId && candidate.brand !== 'ollama') ?? agents.find((candidate) => candidate.brand !== 'ollama') ?? null;
+  const targetAgent = picked ? (picked.kind === 'agent' ? picked.agent : null) : firstAgent;
   const ensureAgentCatalog = catalogs.ensureAgent;
   useEffect(() => { if (targetAgent && nativeList.includes(targetAgent.brand)) ensureAgentCatalog(targetAgent); }, [targetAgent, nativeList, ensureAgentCatalog]);
   // A picked agent follows the agent list as it is now (an edited agent, or another server's with the same id): its
@@ -315,23 +370,12 @@ export function NewChatView({ config, title = 'Amadeus', headerRight, project }:
     const next = pickAgent(agent, picked, nativeAgentEfforts(agent, catalogs.accounts, catalogs.agentCatalogs));
     return next.agent === picked.agent && next.effort === picked.effort ? picked : next;
   }, [picked, agents, catalogs.accounts, catalogs.agentCatalogs]);
-  if (status === 'loading') return <Loading title={title} />;
-  if (status === 'error') {
-    return <Screen>
-      <ScreenHeader title={title} />
-      <View style={styles.center}>
-        <EmptyState icon="CloudOff" title="Ajanlar yüklenemedi" />
-        <IconButton icon={icons.refresh} label="Tekrar dene" onPress={retry} />
-      </View>
-    </Screen>;
-  }
-  // Ollama agents cannot be chatted with from the phone yet (see Conversation), so they are neither default nor offered.
-  const defaultAgent = agents.find((candidate) => candidate.brand !== 'ollama');
-  const target: ChatTarget | null = reconciled ?? (defaultAgent ? { kind: 'agent', agent: defaultAgent } : null);
-  const brandCatalog = pickedBrand ? catalogs.catalogs[pickedBrand] ?? null : null;
+  if (status === 'loading') return <Waiting />;
+  if (status === 'error') return <Waiting><LoadFailed title="Ajanlar yüklenemedi" onRetry={retry} /></Waiting>;
+  const target: ChatTarget | null = reconciled ?? (firstAgent ? { kind: 'agent', agent: firstAgent } : null);
   // A changed target is a new conversation object (it is baked into the session), so the draft lives out here.
   return <Conversation key={targetKey(target)} config={config} record={null} history={[]} target={target}
-    title={project?.name ?? title} subtitle={target ? targetLabel(target, brandCatalog) : undefined} headerRight={headerRight}
+    title={project?.name ?? 'Yeni sohbet'} place={project?.name ?? place} onNewChat={onNewChat}
     agents={agents} onPickTarget={setPicked} catalogs={catalogs} composer={composer} draftScope={draftScope} chatProject={project ? { id: project.id, repoPath: project.repoPath } : undefined} />;
 }
 
@@ -350,33 +394,30 @@ export function StoredChatView({ config, sessionId, title: routeTitle, placeName
   // The session is built once from the stored chat; one that resends an agent's effort first waits (one bound in total)
   // for the agent as it is now: its brand kind and its model's levels decide the effort, not the stored row.
   const agentCheck = useStoredAgentCheck(config, stored.status === 'ready' ? stored.record : null, agents, agentsStatus);
-  if (stored.status === 'loading' || (stored.status === 'ready' && !agentCheck)) return <Loading title={title} />;
+  if (stored.status === 'loading' || (stored.status === 'ready' && !agentCheck)) return <Waiting />;
   if (stored.status !== 'ready' || !stored.record) {
-    return <Screen>
-      <ScreenHeader title={title} />
-      <View style={styles.center}>
-        <EmptyState icon="CloudOff" title={stored.status === 'missing' ? 'Sohbet bulunamadı' : 'Yüklenemedi'} />
-        <IconButton icon={icons.refresh} label="Tekrar dene" onPress={stored.retry} />
-      </View>
-    </Screen>;
+    return <Waiting><LoadFailed title={stored.status === 'missing' ? 'Sohbet bulunamadı' : 'Yüklenemedi'} onRetry={stored.retry} /></Waiting>;
   }
   const record = stored.record;
   const agent = agents.find((candidate) => candidate.id === record.agentId) ?? null;
-  const subtitle = agent?.name ?? targetLabel({ kind: 'brand', brand: record.brand, ...(record.model ? { model: record.model } : {}),
+  const answers = agent ? { name: agent.name } : targetWords({ kind: 'brand', brand: record.brand, ...(record.model ? { model: record.model } : {}),
     ...(record.effort ? { effort: record.effort } : {}) }, null);
   return <Conversation key={sessionId} config={config} record={record} workdir={stored.workdir} history={stored.items} target={null}
-    agents={agents} agentsReady={agentsStatus !== 'loading'} agentsFailed={agentsStatus === 'error'} agentCheck={agentCheck ?? undefined} title={title} subtitle={placeName ? `${subtitle} · ${placeName}` : subtitle} composer={composer}
-    // Sub-agents belong to the CLI session; a chat that has not run yet has none to show.
-    headerRight={record.cliSessionId ? <IconButton icon="Users" strokeWidth={1.6} label="Yardımcı botlar" variant="plain" size={36}
-      onPress={() => router.push({ pathname: '/alt-ajanlar', params: { cli: record.cliSessionId ?? '', title, yer: placeOfConfig(config) } })} /> : undefined} />;
+    agents={agents} agentsReady={agentsStatus !== 'loading'} agentsFailed={agentsStatus === 'error'} agentCheck={agentCheck ?? undefined} title={title} answers={answers} place={placeName} composer={composer}
+    onNewChat={() => router.dismissTo(`/?fresh=${Date.now()}` as never)} />;
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1, gap: spacing.lg },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md },
-  error: { color: colors.errorSoft, fontFamily: font.sans, fontSize: typography.fontSize.sm },
+  root: { flex: 1, backgroundColor: colors.background },
+  statusStrip: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: colors.background },
+  top: { position: 'absolute', left: 22, right: 22 },
+  waitingTop: { paddingTop: spacing.xs },
+  dock: { paddingHorizontal: spacing.md, gap: 10 },
+  fill: { flex: 1 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  error: { color: colors.errorSoft, fontFamily: font.sans, fontSize: typography.fontSize.sm, paddingHorizontal: 10 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, maxWidth: '100%', backgroundColor: colors.secondary, borderRadius: 14, paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
+  chip: { minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%', backgroundColor: colors.surface, borderRadius: 18, paddingHorizontal: 14 },
   chipLabel: { flexShrink: 1, color: colors.foreground, fontFamily: font.sans, fontSize: typography.fontSize.sm },
   note: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm, textAlign: 'center' },
 });

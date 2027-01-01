@@ -20,6 +20,12 @@ const ALLOWED: ReadonlyArray<readonly [string, RegExp]> = [
   ['GET', new RegExp(`^/agents/${ID}/avatar$`)],
   ['GET', new RegExp(`^/tasks/${ID}$`)],
   ['GET', /^\/harness\/events$/],
+  // Automations: read them, turn one on or off, run one now. What a rule does
+  // is never written from the phone, so PATCH, POST and DELETE stay out.
+  ['GET', /^\/rules$/],
+  ['GET', new RegExp(`^/rules/${ID}(?:/runs)?$`)],
+  ['PUT', new RegExp(`^/rules/${ID}/enabled$`)],
+  ['POST', new RegExp(`^/rules/${ID}/run$`)],
 ];
 const GATEWAY = /^\/gateway\/v1\//;
 

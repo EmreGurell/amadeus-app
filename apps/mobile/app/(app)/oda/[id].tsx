@@ -28,7 +28,7 @@ export default function RoomScreen() {
 }
 
 function Body({ config, roomId, title }: { config: Config; roomId: string; title: string }) {
-  const { messages, status, retry, source } = useRoomMessages(config, roomId);
+  const { messages, status, retry } = useRoomMessages(config, roomId);
   const { rooms } = useRooms(config);
   const { agents } = useAgents(config);
   const nameOf = (id: string): string => agents.find((agent) => agent.id === id)?.name ?? id;
@@ -37,10 +37,10 @@ function Body({ config, roomId, title }: { config: Config; roomId: string; title
   const room = rooms.find((candidate) => candidate.id === roomId);
   const now = useNow(false);
   return <Screen>
-    <ScreenHeader title={title} />
+    <ScreenHeader title={title} back="/odalar" />
     {room && <View style={styles.people}>
       <ParticipantAvatars agentIds={room.participants.filter((p) => !p.left).map((p) => p.agentId)} avatarFor={avatarOf} size={28} />
-      <Text style={styles.hint}>{source === 'fixture' ? 'Örnek veri · salt okunur' : 'Salt okunur'}</Text>
+      <Text style={styles.hint}>Salt okunur</Text>
     </View>}
     {status === 'error' ? <LoadFailed title="Mesajlar yüklenemedi" onRetry={retry} />
       : status === 'ready' && rows.length === 0 ? <EmptyState icon="MessageSquare" title="Henüz mesaj yok" />
@@ -50,5 +50,5 @@ function Body({ config, roomId, title }: { config: Config; roomId: string; title
 
 const styles = StyleSheet.create({
   people: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
-  hint: { color: colors.textDim, fontFamily: font.sans, fontSize: typography.fontSize.xs },
+  hint: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm },
 });

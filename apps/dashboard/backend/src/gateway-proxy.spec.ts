@@ -319,7 +319,8 @@ describe('gateway proxy', () => {
       ['GET', '/gateway/v1/harness/memory-review'],
       ['GET', '/gateway/v1/memory/pending'],
       ['POST', '/gateway/v1/vault/sync'],
-      ['GET', '/gateway/v1/rooms'],
+      ['POST', '/gateway/v1/rooms'],
+      ['POST', '/gateway/v1/rooms/r1/messages'],
       ['GET', '/gateway/v1/chat/stream/../approval-mode'],
       ['GET', '/gateway/'],
     ])(
@@ -1388,6 +1389,13 @@ describe('gateway proxy', () => {
       expect(deviceMayCall('post', '/v1/chat/stream')).toBe(false);
       expect(deviceMayCall('GET', '/v1/chat/turns/')).toBe(false);
       expect(deviceMayCall('GET', '/v1/models?brand=codex')).toBe(true);
+      expect(deviceMayCall('GET', '/v1/rooms')).toBe(true);
+      expect(deviceMayCall('GET', '/v1/rooms/r1/messages?limit=5')).toBe(true);
+      expect(deviceMayCall('POST', '/v1/rooms')).toBe(false);
+      expect(deviceMayCall('POST', '/v1/rooms/r1/messages')).toBe(false);
+      expect(deviceMayCall('GET', '/v1/rooms/r1/agents/x/messages')).toBe(
+        false,
+      );
       expect(deviceMayCall('HEAD', '/v1/models')).toBe(false);
       expect(deviceMayCall('GET', '/v1/meta')).toBe(true);
       expect(deviceMayCall('POST', '/v1/meta')).toBe(false);

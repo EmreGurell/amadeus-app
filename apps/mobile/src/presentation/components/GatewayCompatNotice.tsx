@@ -13,7 +13,7 @@ export function GatewayCompatBlock({ compat, busy, onRetry }: { compat: GatewayC
     <View style={styles.body} accessibilityRole="alert">
       <Text style={styles.title}>Gateway ile uyumsuz</Text>
       <Text style={styles.text}>{gatewayCompatMessage(compat)}</Text>
-      <Button label="Yeniden dene" variant="outline" disabled={busy} onPress={onRetry} style={styles.button} />
+      <Button label="Yeniden dene" variant="outline" disabled={busy} onPress={onRetry} />
     </View>
   </Screen>;
 }
@@ -27,10 +27,9 @@ export function GatewayCompatBanner({ compat, onDismiss }: { compat: GatewayComp
 }
 
 const styles = StyleSheet.create({
-  body: { gap: spacing.md },
-  title: { color: colors.foreground, ...sans(typography.fontWeight.semibold), fontSize: typography.fontSize.lg },
-  text: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.base },
-  button: { alignSelf: 'flex-start' },
-  banner: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.card, borderBottomWidth: 1, borderColor: colors.border, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
-  bannerText: { flexShrink: 1, color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm },
+  body: { gap: spacing.lg },
+  title: { color: colors.foreground, ...sans(typography.fontWeight.semibold), fontSize: typography.fontSize.xl, lineHeight: typography.lineHeight.xl },
+  text: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.base, lineHeight: typography.lineHeight.base },
+  banner: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.composerSurface, borderRadius: 20, borderWidth: 1, borderColor: colors.border, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
+  bannerText: { flexShrink: 1, color: colors.foreground, fontFamily: font.sans, fontSize: typography.fontSize.sm },
 });

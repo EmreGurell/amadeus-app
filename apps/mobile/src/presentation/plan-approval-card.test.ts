@@ -48,7 +48,7 @@ function harness(item: TranscriptItem, onDecide: (...args: any[]) => any, onReve
     './Icon.tsx': { Icon: 'Icon' }, './Button.tsx': { Button: 'Button' },
     '../font.ts': { font: { mono: 'Menlo', sans: 'System' }, sans },
     '../plan-approval-model.ts': model, '../theme.ts': theme,
-    './BottomSheet.tsx': { BottomSheet: 'BottomSheet' }, './MarkdownText.tsx': { MarkdownText: 'MarkdownText' }, './SheetRow.tsx': { SheetRow: 'SheetRow' },
+    './BottomSheet.tsx': { BottomSheet: 'BottomSheet' }, './MarkdownText.tsx': { MarkdownText: 'MarkdownText' }, './SheetRow.tsx': { SheetRow: 'SheetRow', SheetGroup: 'SheetGroup' }, './Motion.tsx': { Press: 'Press' },
   };
   const code = ts.transpileModule(readFileSync(new URL('./components/PlanApprovalCard.tsx', import.meta.url), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
@@ -67,6 +67,7 @@ function harness(item: TranscriptItem, onDecide: (...args: any[]) => any, onReve
   };
 }
 const button = (all: Element[], label: string) => all.find(n => n.type === 'Button' && n.props.label === label)!;
+const modeButton = (all: Element[]) => all.find(n => n.type === 'Press' && n.props.label.startsWith('Devam kipi'));
 const field = (all: Element[]) => all.find(n => n.type === 'TextInput');
 
 test('shows the plan in MarkdownText inside a bounded scroll area, with approve, mode and reject', () => {
@@ -79,9 +80,7 @@ test('shows the plan in MarkdownText inside a bounded scroll area, with approve,
   assert.ok(textOf(all).startsWith('Plan'));
   assert.ok(button(all, 'Onayla'));
   assert.ok(button(all, 'Reddet'));
-  assert.ok(all.find(n => n.props.accessibilityLabel === 'Devam kipi' && n.type === 'TouchableOpacity'));
-  assert.ok(textOf(all).includes('Devam kipi: Normal'));
-  for (const node of all.filter(n => n.type === 'TouchableOpacity')) assert.ok(flatten(node.props.style).minHeight >= 40);
+  assert.equal(modeButton(all)!.props.label, 'Devam kipi: Normal');
   assert.equal(field(all), undefined);
 });
 
@@ -95,7 +94,7 @@ test('approves with the normal mode by default and sends no note', () => {
 test('approves with accept-edits when chosen from the mode sheet', () => {
   const calls: unknown[][] = [];
   const h = harness(approval(), (...args) => { calls.push(args); });
-  h.render().find(n => n.props.accessibilityLabel === 'Devam kipi')!.props.onPress();
+  modeButton(h.render())!.props.onPress();
   const sheet = h.render().find(n => n.type === 'BottomSheet')!;
   assert.equal(sheet.props.visible, true);
   const options = nodes(sheet.props.children).filter(n => n.type === 'SheetRow');
@@ -104,7 +103,7 @@ test('approves with accept-edits when chosen from the mode sheet', () => {
   options[1]!.props.onPress();
   const all = h.render();
   assert.equal(all.find(n => n.type === 'BottomSheet')!.props.visible, false);
-  assert.ok(textOf(all).includes('Devam kipi: Düzenlemeleri kabul et'));
+  assert.equal(modeButton(all)!.props.label, 'Devam kipi: Düzenlemeleri kabul et');
   button(all, 'Onayla').props.onPress();
   assert.deepEqual(plain(calls), [['ap-1', 'once', { mode: 'acceptEdits' }]]);
 });
@@ -140,7 +139,7 @@ test('backing out of a rejection sends nothing and clears the note', () => {
   assert.equal(calls.length, 0);
 });
 
-test('without plan text the card stays, approval and mode are disabled, rejection still works', () => {
+test('without plan text the card stays, approval is disabled and the mode is not offered, rejection still works', () => {
   const calls: unknown[][] = [];
   const h = harness(approval({ input: { plan: '' } }), (...args) => { calls.push(args); });
   const all = h.render();
@@ -148,8 +147,7 @@ test('without plan text the card stays, approval and mode are disabled, rejectio
   assert.ok(textOf(all).includes('Plan görünmeden onaylanamaz.'));
   assert.equal(all.some(n => n.type === 'MarkdownText'), false);
   assert.equal(button(all, 'Onayla').props.disabled, true);
-  assert.equal(all.find(n => n.props.accessibilityLabel === 'Devam kipi')!.props.disabled, true);
-  assert.equal(textOf(all).includes('Devam kipi:'), false);
+  assert.equal(modeButton(all), undefined);
   button(all, 'Reddet').props.onPress();
   button(h.render(), 'Reddet').props.onPress();
   assert.deepEqual(plain(calls), [['ap-1', 'deny', { message: '' }]]);
@@ -171,7 +169,7 @@ test('decided plans show the outcome without buttons: approved and rejected with
   ] as const) {
     const all = harness(approval({ decision }), () => {}).render();
     assert.ok(textOf(all).includes(text), text);
-    assert.equal(all.filter(n => n.type === 'TouchableOpacity').length, 0);
+    assert.equal(all.filter(n => n.type === 'Button' || n.type === 'Press').length, 0);
     assert.equal(field(all), undefined);
     const feather = all.find(n => n.type === 'Icon');
     assert.equal(feather?.props.name, icon);

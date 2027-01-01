@@ -1,33 +1,55 @@
-import { useEffect, useRef } from 'react';
-import { FlatList, StyleSheet, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { useEffect, useMemo, useRef } from 'react';
+import { FlatList, StyleSheet, View, type ScrollView, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import type { AnswerQuestion, DecideApproval } from '../../domain/chat-transport.ts';
 import type { ChatRow } from '../chat-view-model.ts';
+import { answerEnds, retryOf, waitsQuietly, type UserRow } from '../step-summary.ts';
 import { spacing } from '../theme.ts';
+import { AnswerActions } from './AnswerActions.tsx';
 import { MessageRow } from './MessageRow.tsx';
+import { Rise, Shine } from './Motion.tsx';
+import { SIDE } from './Screen.tsx';
 
 const STICK_DISTANCE = 80;
 const MAX_SCROLL_RETRIES = 3;
 const SCROLL_RETRY_MS = 120;
 
 // Opens at the latest message and keeps following new content only while the
-// reader is at the bottom: expanding a tool or thinking row higher up must not
-// yank the list away. A plain FlatList is enough at chat lengths.
+// reader is at the bottom: expanding a row higher up must not yank the list away.
+// A plain FlatList is enough at chat lengths.
 export interface ScrollTarget { key: string; nonce: number }
 
-export function MessageList({ rows, onDecide, onAnswer, scrollTo }: {
+export function MessageList({ rows, busy = false, top = 0, onDecide, onAnswer, onRetry, scrollTo }: {
   rows: ChatRow[];
+  // A turn is running.
+  busy?: boolean;
+  // Room for the buttons that float over the list.
+  top?: number;
   onDecide?: DecideApproval;
   onAnswer?: AnswerQuestion;
+  // Asks the last question again.
+  onRetry?: (question: UserRow) => void;
   // Brings one row into view (the strip's "Görüntüle"); a new nonce repeats the jump to the same row.
   scrollTo?: ScrollTarget | null;
 }) {
   const list = useRef<FlatList<ChatRow>>(null);
   const stuck = useRef(true);
+  // Only the reader's own finger lets go of the end: a tall card that has just come also puts the end out of reach.
+  const byHand = useRef(false);
+  // The native view's own end: the list's reckoning leaves out the space under the last row and lags behind its growth.
+  const toEnd = () => (list.current?.getNativeScrollRef() as ScrollView | null | undefined)?.scrollToEnd({ animated: false });
   const retries = useRef(0);
+  // The rows a chat opens with are simply there; only what comes later rises.
+  const opened = useRef(new Set(rows.map((row) => row.key)));
+  const ends = useMemo(() => answerEnds(rows, busy), [rows, busy]);
+  const again = useMemo(() => retryOf(rows, busy), [rows, busy]);
   const onScroll = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, contentSize, layoutMeasurement } = nativeEvent;
-    stuck.current = contentSize.height - (contentOffset.y + layoutMeasurement.height) < STICK_DISTANCE;
+    if (contentSize.height - (contentOffset.y + layoutMeasurement.height) < STICK_DISTANCE) stuck.current = true;
+    else if (byHand.current) stuck.current = false;
   };
+  // What the reader has just sent is always in view.
+  const said = rows.findLast((row) => row.kind === 'user')?.key;
+  useEffect(() => { stuck.current = true; toEnd(); }, [said]);
   useEffect(() => {
     if (!scrollTo) return;
     const index = rows.findIndex((row) => row.key === scrollTo.key);
@@ -45,10 +67,19 @@ export function MessageList({ rows, onDecide, onAnswer, scrollTo }: {
     list.current?.scrollToIndex({ index, animated: true, viewPosition: 1 });
   };
   return <FlatList
-    ref={list} data={rows} keyExtractor={(row) => row.key} style={styles.list} contentContainerStyle={styles.content}
-    renderItem={({ item }) => <MessageRow row={item} onDecide={onDecide} onAnswer={onAnswer} onReveal={() => reveal(item.key)} />}
-    onScroll={onScroll} scrollEventThrottle={64}
-    onContentSizeChange={() => { if (stuck.current) list.current?.scrollToEnd({ animated: false }); }}
+    ref={list} data={rows} keyExtractor={(row) => row.key} style={styles.list} contentContainerStyle={[styles.content, { paddingTop: top + spacing.lg }]}
+    renderItem={({ item }) => {
+      const row = <MessageRow row={item} onDecide={onDecide} onAnswer={onAnswer} onReveal={() => reveal(item.key)} />;
+      const answer = ends.get(item.key);
+      const body = answer ? <View style={styles.answer}>{row}<AnswerActions text={answer} onRetry={onRetry && again?.at === item.key ? () => onRetry(again.question) : undefined} /></View> : row;
+      return opened.current.has(item.key) ? body : <Rise>{body}</Rise>;
+    }}
+    ListFooterComponent={waitsQuietly(rows, busy) ? <Shine text="Düşünüyor" /> : null}
+    onScrollBeginDrag={() => { byHand.current = true; }} onMomentumScrollEnd={() => { byHand.current = false; }}
+    onScrollEndDrag={({ nativeEvent }) => { if (!nativeEvent.velocity?.y) byHand.current = false; }}
+    onScroll={onScroll} scrollEventThrottle={64} scrollIndicatorInsets={{ top }} keyboardDismissMode="interactive"
+    onContentSizeChange={() => { if (stuck.current) toEnd(); }}
+    onLayout={() => { if (stuck.current) toEnd(); }}
     // Rows have no fixed height; when the target is not measured yet, jump near it and let the list settle.
     onScrollToIndexFailed={({ index, averageItemLength }) => {
       list.current?.scrollToOffset({ offset: index * averageItemLength, animated: false });
@@ -63,6 +94,6 @@ export function MessageList({ rows, onDecide, onAnswer, scrollTo }: {
 
 const styles = StyleSheet.create({
   list: { flex: 1 },
-  // Desktop chat-messages.tsx:100: gap-5 (20) between messages.
-  content: { gap: spacing.xl, paddingVertical: spacing.lg },
+  content: { gap: spacing.xl, paddingHorizontal: SIDE, paddingBottom: spacing.xl },
+  answer: { gap: spacing.sm },
 });

@@ -100,8 +100,8 @@ test('a chat opened without a title in its route takes it from its record, else 
   assert.equal(headingOf('', ready), 'Paketleme');
   assert.equal(headingOf('Çekmecedeki ad', ready), 'Çekmecedeki ad');
   assert.equal(headingOf(undefined, { ...ready, record: { ...record, title: ' ' } }), 'Sohbet');
-  assert.equal(headingOf(undefined, { status: 'loading', record: null }), 'Sohbet');
-  assert.equal(headingOf(undefined, { status: 'missing', record: null }), 'Sohbet');
+  // Nothing is named before it is there; a chat that is gone says so itself.
+  assert.equal(headingOf(undefined, { status: 'loading', record: null }), undefined);
 });
 
 test("a chat on the computer opens as the computer's, not as the server's chat with the same number", async () => {

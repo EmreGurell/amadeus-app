@@ -5,7 +5,6 @@ import { URL } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { emptyTranscript, transcriptReducer, type StreamEvent } from '@amadeus/chat-core';
-import * as commandResult from './command-result.ts';
 import { toChatRows } from './chat-view-model.ts';
 import { sans } from './font-family.ts';
 import * as theme from './theme.ts';
@@ -35,7 +34,7 @@ function draw(event: Partial<StreamEvent>): Element[] {
     './ContextGauge.tsx': { ContextGauge: 'ContextGauge' }, './PlanApprovalCard.tsx': { PlanApprovalCard: 'PlanApprovalCard' },
     './QuestionCard.tsx': { QuestionCard: 'QuestionCard' },
     './PluginInstallCard.tsx': { PluginInstallCard: 'PluginInstallCard' },
-    '../command-result.ts': commandResult,
+    './Steps.tsx': { Steps: 'Steps' },
   };
   const code = ts.transpileModule(readFileSync(new URL('./components/MessageRow.tsx', import.meta.url), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
@@ -66,9 +65,9 @@ test('each part is one line with its state; the reason follows and the once-only
     assert.equal(find(command).props.numberOfLines, 1);
     assert.equal(flatten(find(command).props.style).fontFamily, 'Menlo');
   }
-  assert.equal(flatten(find('İzinli').props.style).color, theme.colors.textDim);
-  assert.equal(flatten(find('Onay bekliyor').props.style).color, theme.colors.warning);
-  assert.equal(flatten(find('Yalnız bu sefer').props.style).color, theme.colors.warning);
+  assert.equal(flatten(find('İzinli').props.style).color, theme.colors.mutedForeground);
+  assert.equal(flatten(find('Onay bekliyor').props.style).color, theme.colors.foreground);
+  assert.equal(flatten(find('Yalnız bu sefer').props.style).color, theme.colors.foreground);
   assert.ok(find('silme komutu kalıcı izin almaz'));
   assert.deepEqual(drawn.filter((node) => node.props.accessibilityLabel).map((node) => node.props.accessibilityLabel),
     ['ls, İzinli', `${long}, Onay bekliyor`, 'rm -rf x, Yalnız bu sefer, silme komutu kalıcı izin almaz']);

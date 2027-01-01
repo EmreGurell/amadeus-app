@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
+import { ScrollView, StyleSheet } from 'react-native';
 import type { MobileConnectionConfig } from '../../src/domain/entities.ts';
 import { accountRowsView } from '../../src/presentation/account-list-model.ts';
 import { AccountsSection } from '../../src/presentation/components/AccountsSection.tsx';
@@ -23,14 +24,14 @@ export default function Settings() {
   }
 
   return <Screen>
-    <ScreenHeader title="Ayarlar" />
+    <ScreenHeader title="Ayarlar" back="/" />
     {config && server
-      ? <>
+      ? <ScrollView style={styles.list} contentContainerStyle={styles.content}>
         <ConnectedPanel config={server} onForget={() => void onForget()} />
         <MacSection />
         <ThemeSection />
         <Accounts key={active} config={config} place={mac ? (active === 'mac' ? mac.name : 'Sunucu') : undefined} />
-      </>
+      </ScrollView>
       : <Header />}
   </Screen>;
 }
@@ -44,3 +45,8 @@ function Accounts({ config, place }: { config: MobileConnectionConfig; place?: s
   );
   return <AccountsSection place={place} state={state} rows={rows} onRefresh={refresh} />;
 }
+
+const styles = StyleSheet.create({
+  list: { marginTop: -16 },
+  content: { paddingBottom: 32 },
+});

@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { MobileConnectionConfig } from '../domain/entities.ts';
-import { createFixtureRoomsRepository } from './fixture-rooms-repository.ts';
 import { createHttpRoomsRepository, mapRoom, mapRoomMessage } from './http-rooms-repository.ts';
 import { createHttpSubagentsRepository } from './http-subagents-repository.ts';
 
@@ -93,13 +92,17 @@ test('room mapping and routes', async () => {
   assert.equal(urls[0], 'https://box.test/gateway/v1/rooms/r%201/messages?limit=500');
 });
 
-test('the fixture rooms repository says it is a fixture and serves messages per room', async () => {
-  const repo = createFixtureRoomsRepository();
-  assert.equal(repo.source, 'fixture');
-  const rooms = await repo.list(config);
-  assert.ok(rooms.length >= 2);
-  for (const room of rooms) assert.ok((await repo.messages(config, room.id)).length > 0);
-  assert.deepEqual(await repo.messages(config, 'nope'), []);
+test('a long room is read page by page to its newest message', async () => {
+  const urls: string[] = [];
+  const all = Array.from({ length: 501 }, (_, i) => ({ seq: i + 1, agent_id: 'a', content: `m${i + 1}` }));
+  const fetcher = (async (url: string) => {
+    urls.push(url);
+    const after = Number(new URL(url).searchParams.get('after_seq') ?? 0);
+    return new Response(JSON.stringify({ messages: all.slice(after, after + 500) }), { status: 200 });
+  }) as unknown as typeof fetch;
+  const messages = await createHttpRoomsRepository(fetcher).messages(config, 'r');
+  assert.equal(messages.at(-1)?.content, 'm501');
+  assert.equal(urls.length, 2);
 });
 
 test('stopping a sub-agent posts to the room-scoped interrupt route, not the general turn route', async () => {

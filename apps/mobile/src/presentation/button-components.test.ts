@@ -43,20 +43,20 @@ const { Button } = load('Button.tsx', {});
 const { IconButton } = load('IconButton.tsx', { './Icon.tsx': { Icon: 'Icon' } });
 const touchable = (root: any) => nodes(root).find((n) => n.type === 'TouchableOpacity')!;
 
-test('Button paints each desktop variant, with a 14px medium label and a 40px minimum height', () => {
+test('Button paints each desktop variant, as a 48 tall pill with a 16px medium label', () => {
   for (const variant of ['default', 'outline', 'secondary', 'ghost', 'destructive'] as const) {
     const root = Button({ label: 'Kaydet', variant, onPress() {} });
     const style = flatten(touchable(root).props.style);
     const look = buttonStyle.variantLooks[variant];
     assert.equal(style.backgroundColor, look.backgroundColor, variant);
     assert.equal(style.borderColor, look.borderColor, variant);
-    assert.equal(style.borderRadius, theme.radius.lg, variant);
-    assert.ok(style.minHeight >= 40, variant);
+    assert.equal(style.borderRadius, 24, variant);
+    assert.equal(style.minHeight, 48, variant);
     const label = nodes(root).find((n) => n.type === 'Text')!;
     const labelStyle = flatten(label.props.style);
     assert.equal(label.props.children, 'Kaydet');
     assert.equal(labelStyle.color, look.color, variant);
-    assert.equal(labelStyle.fontSize, 14);
+    assert.equal(labelStyle.fontSize, 16);
     assert.equal(labelStyle.fontFamily, sans('500').fontFamily);
   }
 });
@@ -79,7 +79,7 @@ test('Button forwards press, dims when disabled, and lets the caller place it wi
   assert.equal(flatten(on.props.style).opacity, undefined);
   const off = touchable(Button({ label: 'Ekle', disabled: true, onPress() {} }));
   assert.equal(off.props.disabled, true);
-  assert.equal(flatten(off.props.style).opacity, 0.5);
+  assert.equal(flatten(off.props.style).opacity, 0.4);
   assert.equal(off.props.accessibilityState.disabled, true);
 });
 
@@ -88,17 +88,15 @@ test('Button renders an icon before its label', () => {
   assert.deepEqual(nodes(root).filter((n) => n.type === 'Icon' || n.type === 'Text').map((n) => n.type), ['Icon', 'Text']);
 });
 
-test('IconButton is a rounded square (radius.lg) with a half-size glyph and a 40 point touch target', () => {
+test('IconButton is a rounded square (radius.lg) of 40 points, which needs no wider touch area', () => {
   const root = IconButton({ icon: 'Plus', label: 'Yeni', onPress() {} });
   const button = touchable(root);
   const style = flatten(button.props.style);
-  assert.equal(style.width, 32);
-  assert.equal(style.height, 32);
+  assert.equal(style.width, 40);
+  assert.equal(style.height, 40);
   assert.equal(style.borderRadius, theme.radius.lg);
-  assert.equal(nodes(root).find((n) => n.type === 'Icon')!.props.size, 16);
-  const slop = button.props.hitSlop;
-  assert.deepEqual(plain(slop), { top: 4, bottom: 4, left: 4, right: 4 });
-  assert.ok(style.width + slop.left + slop.right >= 40);
+  assert.equal(nodes(root).find((n) => n.type === 'Icon')!.props.size, 22);
+  assert.deepEqual(plain(button.props.hitSlop), { top: 0, bottom: 0, left: 0, right: 0 });
 });
 
 test('IconButton is round only with shape="circle" (send, stop, avatar)', () => {
@@ -117,7 +115,7 @@ test('IconButton keeps its resting/selected colors and disabled dimming', () => 
   assert.equal(flatten(on.props.style).backgroundColor, theme.colors.pickerSelected);
   assert.equal(on.props.accessibilityState.selected, true);
   const disabled = touchable(IconButton({ icon: 'Plus', label: 'a', disabled: true, onPress() {} }));
-  assert.equal(flatten(disabled.props.style).opacity, 0.5);
+  assert.equal(flatten(disabled.props.style).opacity, 0.4);
   assert.equal(disabled.props.disabled, true);
 });
 
@@ -138,11 +136,11 @@ function fieldHarness() {
 
 test('Field border turns ring-colored on focus and goes back on blur', () => {
   const render = fieldHarness();
-  assert.equal(flatten(render().props.style).borderColor, theme.colors.pickerBorder);
+  assert.equal(flatten(render().props.style).borderColor, 'transparent');
   render().props.onFocus({});
   assert.equal(flatten(render().props.style).borderColor, theme.colors.ring);
   render().props.onBlur({});
-  assert.equal(flatten(render().props.style).borderColor, theme.colors.pickerBorder);
+  assert.equal(flatten(render().props.style).borderColor, 'transparent');
 });
 
 test('Field still calls the caller\'s focus and blur handlers', () => {
@@ -154,11 +152,18 @@ test('Field still calls the caller\'s focus and blur handlers', () => {
   assert.deepEqual(events, ['focus', 'blur']);
 });
 
-test('Field is radius.lg and 40-44 tall, and a caller style can still override the height', () => {
+test('Field is radius.lg and 52 tall, and a caller style can still override the height', () => {
   const render = fieldHarness();
   const style = flatten(render().props.style);
   assert.equal(style.borderRadius, theme.radius.lg);
-  assert.ok(style.minHeight >= 40 && style.minHeight <= 44);
+  assert.equal(style.minHeight, 52);
   assert.equal(flatten(render({ style: { minHeight: 140 } }).props.style).minHeight, 140);
-  assert.equal(flatten(render({ style: { minHeight: 140 } }).props.style).borderColor, theme.colors.pickerBorder);
+  assert.equal(flatten(render({ style: { minHeight: 140 } }).props.style).borderColor, 'transparent');
+});
+
+test('Field says what is wrong with it below, and its edge turns red', () => {
+  const { Field } = load('Field.tsx', { react: { useState: (value: unknown) => [value, () => {}] } });
+  const all = nodes(Field({ label: 'Kod', value: '', error: 'Kod geçersiz' }));
+  assert.equal(flatten(all.find((n) => n.type === 'TextInput')!.props.style).borderColor, theme.colors.error);
+  assert.equal(all.find((n) => n.props.accessibilityRole === 'alert')!.props.children, 'Kod geçersiz');
 });

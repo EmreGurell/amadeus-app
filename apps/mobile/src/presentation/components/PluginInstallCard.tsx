@@ -25,8 +25,8 @@ export function PluginInstallCard({ card, onAnswer }: { card: PluginInstallCardM
     });
   };
   const outcomeIcon = card.outcome === 'installed' || card.outcome === 'already_installed'
-    ? <Icon name="Check" size={13} color={colors.success} strokeWidth={2} />
-    : card.outcome === 'dismissed' ? <Icon name="X" size={13} color={colors.textDim} strokeWidth={2} /> : null;
+    ? <Icon name="Check" size={18} color={colors.success} />
+    : card.outcome === 'dismissed' ? <Icon name="X" size={18} color={colors.textDim} /> : null;
 
   return <View accessibilityLabel="Eklenti kurulum isteği" style={styles.card}>
     <View style={styles.head}>
@@ -50,23 +50,23 @@ export function PluginInstallCard({ card, onAnswer }: { card: PluginInstallCardM
       <Text style={styles.hint}>{card.desktopHint}</Text>
       {card.error && <Text accessibilityRole="alert" style={styles.error}>{card.error}</Text>}
       <View style={styles.buttons}>
-        <Button label="Vazgeç" variant="ghost" disabled={busy} onPress={dismiss} />
+        <Button label="Vazgeç" variant="outline" disabled={busy} onPress={dismiss} />
       </View>
     </View>}
   </View>;
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.surfaceRaised, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.panelBorder },
-  head: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, paddingTop: spacing.md },
-  headLabel: { color: colors.textDim, ...sans(typography.fontWeight.medium), fontSize: 11 },
-  outcome: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  body: { gap: spacing.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
-  plugin: { color: colors.foreground, fontFamily: font.sans, fontSize: typography.fontSize.base, lineHeight: 20 },
-  address: { color: colors.textDim, fontFamily: font.mono, fontSize: 12, lineHeight: 18 },
-  reason: { color: colors.foreground, fontFamily: font.sans, fontSize: typography.fontSize.base, lineHeight: 20 },
-  actions: { gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
-  hint: { color: colors.textDim, fontFamily: font.sans, fontSize: 11, lineHeight: 16 },
-  error: { color: colors.error, fontFamily: font.sans, fontSize: typography.fontSize.sm, lineHeight: 16 },
-  buttons: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
+  card: { backgroundColor: colors.surface, borderRadius: radius['2xl'], padding: spacing.lg, gap: spacing.md },
+  head: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
+  headLabel: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm, lineHeight: typography.lineHeight.sm },
+  outcome: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 6 },
+  body: { gap: spacing.md },
+  plugin: { color: colors.foreground, ...sans('500'), fontSize: typography.fontSize.base, lineHeight: typography.lineHeight.base },
+  address: { color: colors.foreground, fontFamily: font.mono, fontSize: 13, lineHeight: 19, backgroundColor: colors.background, borderRadius: 14, padding: 14, overflow: 'hidden' },
+  reason: { color: colors.foreground, fontFamily: font.sans, fontSize: typography.fontSize.base, lineHeight: typography.lineHeight.base },
+  actions: { gap: 10 },
+  hint: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm, lineHeight: typography.lineHeight.sm },
+  error: { color: colors.error, fontFamily: font.sans, fontSize: typography.fontSize.sm, lineHeight: typography.lineHeight.sm },
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
 });

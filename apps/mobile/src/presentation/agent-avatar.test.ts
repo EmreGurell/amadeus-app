@@ -4,12 +4,9 @@ import test from 'node:test';
 import { URL } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
-import * as activity from '../application/chat-activity.ts';
-import * as providerBrand from '../application/provider-brand.ts';
 import type { Agent } from '../domain/entities.ts';
 import * as places from '../domain/places.ts';
 import * as avatarModel from './agent-avatar-model.ts';
-import * as chatListModel from './chat-list-row-model.ts';
 import { sans } from './font-family.ts';
 import * as subagentModel from './subagent-model.ts';
 import * as theme from './theme.ts';
@@ -36,7 +33,6 @@ const plain = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
 let slot: unknown;
 const react = {
   useState: (initial: unknown) => [slot === undefined ? initial : slot, (next: unknown) => { slot = next; }],
-  useSyncExternalStore: (_subscribe: unknown, snapshot: () => unknown) => snapshot(),
 };
 // On the computer's address the picture is read by the app (use-image-uri.ts); this stands for what it has read.
 let read: string | null = null;
@@ -113,54 +109,6 @@ test('the search worker avatar is a labelled box with the search icon', () => {
   assert.equal(search.props.children.props.name, 'Search');
 });
 
-const sections = renderModule('./components/sidebar/SidebarSections.tsx', {
-  react, 'react-native': native, '../Icon.tsx': { Icon: 'Icon' },
-  '../../../application/chat-activity.ts': activity, '../../../domain/places.ts': places,
-  '../../font.ts': { font: {}, sans }, '../../theme.ts': theme, '../../navigation.ts': { icons: {} },
-  '../../sidebar-model.ts': { snippetParts: () => null }, '../IconButton.tsx': { IconButton: 'IconButton' },
-  '../../agent-avatar-model.ts': avatarModel, '../AgentAvatar.tsx': { AgentAvatar: 'AgentAvatar' },
-  '../ProviderLogo.tsx': { ProviderLogo: 'ProviderLogo' },
-  './ChatActivity.tsx': { ChatStatusIndicator: 'Indicator', ProjectActivityBadge: 'Badge' },
-});
-
-test('sidebar row shows the chat agent avatar in the 16px slot, and the provider logo without one', () => {
-  const session = { id: 3, title: 'Sohbet', brand: 'claude', createdAt: '', chatProjectId: null, parentSessionId: null };
-  const leading = (extra: object, withAvatars = true) =>
-    sections.SessionRow({ session: { ...session, ...extra }, active: false, onOpen() {}, avatarOf: withAvatars ? avatarOf : undefined }).props.children[1];
-
-  const avatar = leading({ agentId: 'coder' });
-  assert.equal(avatar.type, 'AgentAvatar');
-  assert.equal(avatar.props.size, 16);
-  assert.equal(avatar.props.shape, 'circle');
-  assert.equal(avatar.props.avatar.uri, 'https://amadeus.example.com/agents/coder/avatar?rev=0123456789abcdef');
-
-  for (const extra of [{}, { agentId: null }, { agentId: 'qa' }, { agentId: 'ghost' }]) {
-    const logo = leading(extra);
-    assert.equal(logo.type, 'ProviderLogo');
-    assert.equal(logo.props.brand, 'claude');
-  }
-  assert.equal(leading({ agentId: 'coder' }, false).type, 'ProviderLogo');
-});
-
-const { ChatListRow } = renderModule('./components/ChatListRow.tsx', {
-  react, 'react-native': native,
-  '../../application/chat-activity.ts': activity, '../../application/provider-brand.ts': providerBrand,
-  '../agent-avatar-model.ts': avatarModel, '../chat-list-row-model.ts': chatListModel,
-  '../font.ts': { font: {}, sans }, '../theme.ts': theme,
-  './AgentAvatar.tsx': { AgentAvatar: 'AgentAvatar' }, './ProviderLogo.tsx': { ProviderLogo: 'ProviderLogo' },
-  './sidebar/ChatActivity.tsx': { ChatStatusIndicator: 'Indicator' },
-});
-
-test('project chat row swaps the 36px provider plate for the agent avatar only when it has one', () => {
-  const session = { id: 4, title: 'Sohbet', brand: 'codex', createdAt: new Date().toISOString(), chatProjectId: 1, parentSessionId: null };
-  const leading = (agentId: string | null) =>
-    ChatListRow({ session: { ...session, agentId }, now: new Date(), agents, avatarOf, onOpen() {} }).props.children[0].props.children[1];
-  assert.equal(leading('coder').type, 'AgentAvatar');
-  assert.equal(leading('coder').props.size, 36);
-  assert.equal(leading('qa').type, 'ProviderLogo');
-  assert.equal(leading(null).props.brand, 'codex');
-});
-
 test('a fallback replaces the initial after a load error and when there is no picture', () => {
   slot = undefined;
   const avatar = avatarOf('coder');
@@ -170,36 +118,4 @@ test('a fallback replaces the initial after a load error and when there is no pi
   assert.equal(AgentAvatar({ avatar, size: 16, fallback: 'Logo' }), 'Logo');
   assert.equal(AgentAvatar({ avatar: avatarOf('qa'), fallback: 'Logo' }), 'Logo');
   slot = undefined;
-});
-
-const sectionsWithAvatar = renderModule('./components/sidebar/SidebarSections.tsx', {
-  react, 'react-native': native, '../Icon.tsx': { Icon: 'Icon' },
-  '../../../application/chat-activity.ts': activity, '../../../domain/places.ts': places,
-  '../../font.ts': { font: {}, sans }, '../../theme.ts': theme, '../../navigation.ts': { icons: {} },
-  '../../sidebar-model.ts': { snippetParts: () => null }, '../IconButton.tsx': { IconButton: 'IconButton' },
-  '../../agent-avatar-model.ts': avatarModel, '../AgentAvatar.tsx': { AgentAvatar },
-  '../ProviderLogo.tsx': { ProviderLogo: 'ProviderLogo' },
-  './ChatActivity.tsx': { ChatStatusIndicator: 'Indicator', ProjectActivityBadge: 'Badge' },
-});
-
-test('sidebar row falls back to the provider logo, not the initial, when the avatar fails to load', () => {
-  slot = undefined;
-  const session = { id: 5, title: 'Sohbet', brand: 'codex', agentId: 'coder', createdAt: '', chatProjectId: null, parentSessionId: null };
-  const leading = sectionsWithAvatar.SessionRow({ session, active: false, onOpen() {}, avatarOf }).props.children[1];
-  const render = () => leading.type(leading.props);
-  const image = render();
-  assert.equal(image.type, 'Image');
-  image.props.onError();
-  const logo = render();
-  assert.equal(logo.type, 'ProviderLogo');
-  assert.equal(logo.props.brand, 'codex');
-  slot = undefined;
-});
-
-test('project chat row passes its 36px provider plate as the avatar fallback', () => {
-  const session = { id: 6, title: 'Sohbet', brand: 'claude', agentId: 'coder', createdAt: new Date().toISOString(), chatProjectId: 1, parentSessionId: null };
-  const leading = ChatListRow({ session, now: new Date(), agents, avatarOf, onOpen() {} }).props.children[0].props.children[1];
-  assert.equal(leading.type, 'AgentAvatar');
-  assert.equal(leading.props.fallback.type, 'ProviderLogo');
-  assert.deepEqual(plain(leading.props.fallback.props), { brand: 'claude', size: 36 });
 });

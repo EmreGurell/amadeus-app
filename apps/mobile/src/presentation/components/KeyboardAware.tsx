@@ -21,4 +21,4 @@ export function KeyboardAware({ children }: { children: ReactNode }) {
   return <View style={[styles.fill, { paddingBottom: height }]}>{children}</View>;
 }
 
-const styles = StyleSheet.create({ fill: { flex: 1, gap: 16 } });
+const styles = StyleSheet.create({ fill: { flex: 1 } });

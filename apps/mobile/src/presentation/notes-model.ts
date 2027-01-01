@@ -3,11 +3,11 @@ import type { ChatProject, MemoryFile, NoteLink } from '../domain/entities.ts';
 
 // What a failed read says. 403 / 404: this server does not let the phone read (an older one, or the way to its gateway
 // is off); 503: it has no notes folder. Everything else may work on the next try.
-export function readFailure(error: unknown, what: 'notlar' | 'bellek'): string {
+export function readFailure(error: unknown, what: 'notlar' | 'bellek' | 'odalar' | 'otomasyonlar'): string {
   const status = (error as { status?: unknown } | null)?.status;
-  if (status === 403 || status === 404) return what === 'notlar' ? 'Bu sunucuda notlar telefona açık değil' : 'Bu sunucuda bellek telefona açık değil';
+  if (status === 403 || status === 404) return `Bu sunucuda ${what} telefona açık değil`;
   if (status === 503 && what === 'notlar') return 'Not klasörü bulunamadı';
-  return what === 'notlar' ? 'Notlar yüklenemedi' : 'Bellek yüklenemedi';
+  return `${what[0]!.toUpperCase()}${what.slice(1)} yüklenemedi`;
 }
 
 // Laying out a very long text would freeze the phone; its beginning is shown.

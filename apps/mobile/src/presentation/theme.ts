@@ -94,11 +94,11 @@ export const colors = {
 } as const;
 
 export const radius = {
-  sm: 6,
-  md: 8,
-  lg: 10,
-  xl: 14,
-  '2xl': 18,
+  sm: 8,
+  md: 10,
+  lg: 16,
+  xl: 20,
+  '2xl': 24,
 } as const;
 
 export const spacing = {
@@ -112,7 +112,7 @@ export const spacing = {
 } as const;
 
 export const typography = {
-  fontSize: { xs: 11, sm: 12, base: 14, md: 15, lg: 17, xl: 20 },
-  lineHeight: { xs: 16, sm: 16, base: 20, md: 22, lg: 24, xl: 28 },
-  fontWeight: { regular: '400', medium: '500', semibold: '600' },
+  fontSize: { xs: 13, sm: 15, base: 17, md: 17, lg: 20, xl: 28 },
+  lineHeight: { xs: 18, sm: 21, base: 25, md: 25, lg: 27, xl: 34 },
+  fontWeight: { regular: '400', medium: '500', semibold: '600', bold: '700' },
 } as const;

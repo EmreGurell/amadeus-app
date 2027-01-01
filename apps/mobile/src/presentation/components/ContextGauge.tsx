@@ -19,8 +19,8 @@ export function ContextGauge({ usage }: { usage: ContextUsage }) {
 }
 
 const styles = StyleSheet.create({
-  row: { minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 6 },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 6 },
   track: { width: 40, height: 5, flexShrink: 0, overflow: 'hidden', borderRadius: 9999, backgroundColor: colors.muted },
   fill: { height: '100%', borderRadius: 9999 },
-  label: { flexShrink: 1, fontFamily: font.sans, fontSize: 12 },
+  label: { flexShrink: 1, fontFamily: font.sans, fontSize: 15 },
 });

@@ -4,7 +4,8 @@
 // Architecture's single-source-of-truth-per-rule is meant to prevent.
 export function assertSecureServerUrl(baseUrl: string): string {
   const trimmed = baseUrl.trim().replace(/\/$/, '');
-  const parsed = new URL(trimmed);
+  let parsed: URL;
+  try { parsed = new URL(trimmed); } catch { throw new Error(trimmed ? 'Sunucu adresi geçersiz, https:// ile başlamalı' : 'Sunucu adresini yaz'); }
   // 10.0.2.2 is the Android emulator's alias for the host machine's loopback.
   const local = ['localhost', '127.0.0.1', '10.0.2.2'].includes(parsed.hostname);
   if (parsed.protocol !== 'https:' && !(local && parsed.protocol === 'http:')) {

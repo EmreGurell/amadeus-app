@@ -2,14 +2,15 @@ import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { MobileConnectionConfig, ProjectSource, ProjectSourceDetail } from '../../domain/entities.ts';
 import { container } from '../container.ts';
-import { font, sans } from '../font.ts';
+import { font } from '../font.ts';
 import { useProjectSources } from '../hooks/use-project-sources.ts';
 import { canRefreshSource, normalizeUrl, sourceDetail } from '../project-source-model.ts';
 import { colors, spacing, typography } from '../theme.ts';
 import { BottomSheet } from './BottomSheet.tsx';
 import { Button } from './Button.tsx';
 import { Field } from './Field.tsx';
-import { SheetRow } from './SheetRow.tsx';
+import { Section } from './Section.tsx';
+import { SheetGroup, SheetRow } from './SheetRow.tsx';
 
 type AddMode = 'choose' | 'text' | 'url';
 
@@ -20,15 +21,14 @@ export function ProjectSourcesSection({ config, projectId }: { config: MobileCon
   const { sources, status, reload } = useProjectSources(config, projectId);
   const [adding, setAdding] = useState<AddMode | null>(null);
   const [open, setOpen] = useState<ProjectSource | null>(null);
-  return <View style={styles.section}>
-    <Text style={styles.heading}>Kaynaklar</Text>
+  return <Section title="Kaynaklar">
     {status === 'error' && <Text style={styles.muted}>Kaynaklar yüklenemedi.</Text>}
     {status === 'ready' && sources.length === 0 && <Text style={styles.muted}>Henüz kaynak yok</Text>}
-    {sources.map((source) => <SheetRow key={source.id} label={source.title} detail={sourceDetail(source)} chevron onPress={() => setOpen(source)} />)}
-    <Button label="Kaynak ekle" variant="outline" onPress={() => setAdding('choose')} />
+    {sources.map((source) => <SheetRow key={source.id} icon={source.url ? 'Link' : 'FileText'} label={source.title} detail={sourceDetail(source)} chevron onPress={() => setOpen(source)} />)}
+    <SheetRow icon="Plus" label="Kaynak ekle" onPress={() => setAdding('choose')} />
     <AddSourceSheet config={config} projectId={projectId} mode={adding} onMode={setAdding} onAdded={() => { setAdding(null); reload(); }} />
     <SourceSheet config={config} projectId={projectId} source={open} onClose={() => setOpen(null)} onChanged={reload} />
-  </View>;
+  </Section>;
 }
 
 function AddSourceSheet({ config, projectId, mode, onMode, onAdded }: {
@@ -53,10 +53,10 @@ function AddSourceSheet({ config, projectId, mode, onMode, onAdded }: {
     finally { setBusy(false); }
   };
   return <BottomSheet visible={mode !== null} title={mode === 'text' ? 'Metin ekle' : mode === 'url' ? 'Bağlantı ekle' : 'Kaynak ekle'} onClose={close}>
-    {mode === 'choose' && <>
+    {mode === 'choose' && <SheetGroup>
       <SheetRow label="Metin" detail="Yazdığın ya da yapıştırdığın metin" chevron onPress={() => onMode('text')} />
       <SheetRow label="Bağlantı" detail="Bir web sayfası okunur" chevron onPress={() => onMode('url')} />
-    </>}
+    </SheetGroup>}
     {mode === 'text' && <View style={styles.form}>
       <Field label="Başlık" value={title} onChangeText={setTitle} maxLength={120} />
       <Field label="Metin" value={text} onChangeText={setText} multiline style={styles.textBox} textAlignVertical="top" />
@@ -116,13 +116,11 @@ function SourceSheet({ config, projectId, source, onClose, onChanged }: {
 }
 
 const styles = StyleSheet.create({
-  section: { gap: spacing.sm },
-  heading: { color: colors.mutedForeground, ...sans(typography.fontWeight.medium), fontSize: typography.fontSize.sm, marginTop: spacing.md },
-  muted: { color: colors.textDim, fontFamily: font.sans, fontSize: typography.fontSize.base },
-  body: { color: colors.foreground, fontFamily: font.sans, fontSize: typography.fontSize.base, lineHeight: 21 },
-  form: { gap: spacing.md, paddingBottom: spacing.sm },
+  muted: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm, lineHeight: typography.lineHeight.sm },
+  body: { color: colors.foreground, fontFamily: font.sans, fontSize: typography.fontSize.sm, lineHeight: 22 },
+  form: { gap: 18, paddingBottom: spacing.sm },
   textBox: { minHeight: 140, maxHeight: 240 },
   content: { maxHeight: 280, marginVertical: spacing.sm },
   error: { color: colors.errorSoft, fontFamily: font.sans, fontSize: typography.fontSize.sm },
-  stacked: { marginTop: spacing.sm },
+  stacked: { marginTop: 10 },
 });

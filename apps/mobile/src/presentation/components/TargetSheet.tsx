@@ -5,14 +5,14 @@ import type { Agent, BrandAccount, ModelCatalog } from '../../domain/entities.ts
 import { font, sans } from '../font.ts';
 import type { CatalogStatus } from '../hooks/use-model-catalogs.ts';
 import { AGENTS_TAB, filterPickerRows, initialPickerTab, PICKER_BRANDS } from '../model-picker.ts';
-import { colors, faded, radius, spacing, typography } from '../theme.ts';
+import { colors, spacing, typography } from '../theme.ts';
 import { BottomSheet } from './BottomSheet.tsx';
 import { ProviderLogo } from './ProviderLogo.tsx';
-import { SheetRow } from './SheetRow.tsx';
+import { SheetGroup, SheetRow } from './SheetRow.tsx';
 import { Icon } from './Icon.tsx';
 
 // Desktop ModelPickerPanel adapted to horizontal tabs; only the list scrolls vertically.
-export function TargetSheet({ visible, onClose, agents, accounts, accountsFailed, catalogs, status, ensure, ensureAccounts, current, onSelect, agentEfforts }: {
+export function TargetSheet({ visible, onClose, agents, accounts, accountsFailed, catalogs, status, ensure, ensureAccounts, current, onSelect, agentEfforts, effort }: {
   visible: boolean;
   onClose: () => void;
   agents: Agent[];
@@ -24,6 +24,8 @@ export function TargetSheet({ visible, onClose, agents, accounts, accountsFailed
   ensureAccounts: () => void;
   current: ChatTarget | null;
   onSelect: (target: ChatTarget) => void;
+  // How hard the chosen model thinks; its own sheet follows this one.
+  effort?: { value: string; onOpen: () => void };
   // An agent's effort levels as loaded now (null: not loaded); re-picking the same agent keeps its effort only if the
   // level is still offered. Absent: no list, so no effort is kept.
   agentEfforts?: (agent: Agent) => readonly string[] | null;
@@ -79,13 +81,13 @@ export function TargetSheet({ visible, onClose, agents, accounts, accountsFailed
           onLayout={(event) => { if (selected) tabsRef.current?.scrollTo({ x: event.nativeEvent.layout.x, animated: false }); }}
           onPress={() => { pendingInitialTab.current = false; setTab(id); listRef.current?.scrollTo({ y: 0, animated: false }); }}
           style={[styles.tab, selected && styles.selectedTab, disabled && styles.disabledTab]}>
-          {id === AGENTS_TAB ? <Icon name="Users" size={16} color={selected ? colors.foreground : colors.mutedForeground} strokeWidth={2} /> : <ProviderLogo brand={id} />}
-          <Text style={[styles.tabLabel, selected && styles.selectedLabel]}>{id === AGENTS_TAB ? 'Agents' : brandTitle(id)}</Text>
+          {id === AGENTS_TAB ? <Icon name="RobotHead" size={18} color={selected ? colors.foreground : colors.mutedForeground} strokeWidth={2} /> : <ProviderLogo brand={id} />}
+          <Text style={[styles.tabLabel, selected && styles.selectedLabel]}>{id === AGENTS_TAB ? 'Ajanlar' : brandTitle(id)}</Text>
         </Pressable>;
       })}
     </ScrollView>
     <View style={styles.search}>
-      <Icon name="Search" size={14} color={colors.textDim} strokeWidth={2} />
+      <Icon name="Search" size={20} color={colors.textDim} strokeWidth={2} />
       <TextInput selectionColor={colors.foreground} accessibilityLabel="Ajan veya model ara" placeholder="Ajan veya model ara…" placeholderTextColor={colors.textDim}
         value={query} onChangeText={setQuery} autoCorrect={false} autoCapitalize="none" style={styles.input} />
     </View>
@@ -98,24 +100,26 @@ export function TargetSheet({ visible, onClose, agents, accounts, accountsFailed
     {catalogFailed && <Text style={styles.note}>{status[brand] === 'session-invalid' ? 'Seçilen ortamda hesap oturumu geçersiz.' : 'Modeller yüklenemedi'}</Text>}
     {catalogFailed && <SheetRow label="Tekrar dene" onPress={() => ensure(brand)} />}
     {brand && !catalogFailed && !catalog && <Text style={styles.note}>Modeller yükleniyor…</Text>}
-    {rows.map((row) => <View key={`${tab}:${row.key}`} onLayout={(event) => {
+    <SheetGroup>{rows.map((row) => <View key={`${tab}:${row.key}`} onLayout={(event) => {
       if (row.selected) listRef.current?.scrollTo({ y: event.nativeEvent.layout.y, animated: false });
-    }}><SheetRow label={row.label} detail={row.detail} selected={row.selected} onPress={row.pick} /></View>)}
+    }}><SheetRow label={row.label} detail={row.detail} selected={row.selected} onPress={row.pick} /></View>)}</SheetGroup>
+    {effort && query === '' && <View style={styles.effort}><SheetGroup><SheetRow label="Akıl yürütme" value={effort.value} chevron onPress={effort.onOpen} /></SheetGroup></View>}
     {rows.length === 0 && (!brand || catalog) && <Text accessibilityRole="text" accessibilityLiveRegion="polite" style={styles.empty}>Sonuç yok</Text>}
   </BottomSheet>;
 }
 
 const styles = StyleSheet.create({
-  header: { flexShrink: 0, gap: 6, paddingBottom: 6 },
+  header: { flexShrink: 0, gap: 12, paddingBottom: 12 },
   tabs: { flexGrow: 0, flexShrink: 0 },
-  tabContent: { gap: 2 },
-  tab: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.sm, borderRadius: radius.sm },
-  selectedTab: { backgroundColor: faded('pickerChip', 0.6) },
+  tabContent: { gap: 8 },
+  tab: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: 14, borderRadius: 20, backgroundColor: colors.surface },
+  selectedTab: { backgroundColor: colors.pickerSelected },
   disabledTab: { opacity: 0.45 },
-  tabLabel: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: 13 },
+  tabLabel: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm },
   selectedLabel: { color: colors.foreground, ...sans(typography.fontWeight.medium) },
-  search: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.panelBorder, backgroundColor: colors.pickerInput, paddingHorizontal: spacing.sm },
-  input: { flex: 1, minWidth: 0, minHeight: 40, color: colors.foreground, fontFamily: font.sans, fontSize: typography.fontSize.sm, paddingVertical: 0 },
-  empty: { color: colors.textDim, fontFamily: font.sans, fontSize: typography.fontSize.sm, textAlign: 'center', paddingVertical: spacing['2xl'] },
-  note: { color: colors.textDim, fontFamily: font.sans, fontSize: typography.fontSize.base, paddingVertical: spacing.md },
+  search: { minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 23, backgroundColor: colors.surface, paddingHorizontal: 16 },
+  input: { flex: 1, minWidth: 0, minHeight: 46, color: colors.foreground, fontFamily: font.sans, fontSize: typography.fontSize.base, paddingVertical: 0 },
+  effort: { marginTop: 12 },
+  empty: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm, textAlign: 'center', paddingVertical: spacing['2xl'] },
+  note: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm, paddingVertical: spacing.md },
 });

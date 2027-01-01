@@ -17,3 +17,8 @@ test('accepts plain http only for localhost, 127.0.0.1 and the Android emulator 
 test('rejects plain http for a non-local host', () => {
   assert.throws(() => assertSecureServerUrl('http://amadeus.example.com'), /HTTPS/);
 });
+
+test('says in Turkish what is wrong with a missing or broken address', () => {
+  assert.throws(() => assertSecureServerUrl(' '), /Sunucu adresini yaz/);
+  assert.throws(() => assertSecureServerUrl('amadeus'), /geçersiz/);
+});

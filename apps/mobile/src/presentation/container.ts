@@ -22,7 +22,8 @@ import { createHttpAgentsRepository } from '../data/http-agents-repository.ts';
 import { createHttpDeviceEnrollmentRepository } from '../data/http-device-enrollment-repository.ts';
 import { createHttpHarnessEventsRepository } from '../data/http-harness-events-repository.ts';
 import { createHttpSubagentsRepository } from '../data/http-subagents-repository.ts';
-import { createFixtureRoomsRepository } from '../data/fixture-rooms-repository.ts';
+import { createHttpRoomsRepository } from '../data/http-rooms-repository.ts';
+import { createHttpAutomationsRepository } from '../data/http-automations-repository.ts';
 import { createHttpTasksRepository } from '../data/http-tasks-repository.ts';
 import { createAsyncKeyValueStore } from '../data/async-key-value-store.ts';
 import { createSecureConnectionStore } from '../data/secure-connection-store.ts';
@@ -86,8 +87,8 @@ export const container = {
   harnessEvents,
   tasksRepository,
   subagents: createHttpSubagentsRepository(),
-  // Fixture until the device allowlist lets a paired phone read rooms; swap for createHttpRoomsRepository() then.
-  rooms: createFixtureRoomsRepository(),
+  rooms: createHttpRoomsRepository(),
+  automations: createHttpAutomationsRepository(),
   pairDevice: createPairDeviceUseCase(createHttpDeviceEnrollmentRepository(), connectionStore),
   loadControlList: createLoadControlListUseCase(agentsRepository, tasksRepository),
 };

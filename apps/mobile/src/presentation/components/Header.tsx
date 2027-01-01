@@ -1,15 +1,9 @@
-import { StyleSheet, Text, View } from 'react-native';
-import { colors, spacing, typography } from '../theme.ts';
-import { sans } from '../font.ts';
+import { StyleSheet, View } from 'react-native';
+import { Mark } from './Mark.tsx';
 
-// Plain wordmark for the screens that have no app chrome (pairing, loading).
+// The mark alone, for the moment before a page knows what to show.
 export function Header() {
-  return <View style={styles.header}>
-    <Text style={styles.title}>Amadeus</Text>
-  </View>;
+  return <View style={styles.header}><Mark size={56} /></View>;
 }
 
-const styles = StyleSheet.create({
-  header: { paddingTop: spacing.md, paddingBottom: spacing.lg },
-  title: { color: colors.foreground, ...sans(typography.fontWeight.semibold), fontSize: typography.fontSize.xl, lineHeight: typography.lineHeight.xl },
-});
+const styles = StyleSheet.create({ header: { paddingTop: 44 } });

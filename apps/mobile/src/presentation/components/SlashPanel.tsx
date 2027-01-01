@@ -23,7 +23,7 @@ export function SlashPanel({ groups }: { groups: SlashGroup[] }) {
 
 const styles = StyleSheet.create({
   panel: {
-    maxHeight: 260, backgroundColor: colors.card, borderRadius: radius['2xl'], borderWidth: 1, borderColor: colors.border,
+    maxHeight: 280, backgroundColor: colors.card, borderRadius: 28, borderWidth: 1, borderColor: colors.border,
     paddingHorizontal: spacing.lg, paddingVertical: spacing.sm,
   },
   heading: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm, paddingTop: spacing.sm },

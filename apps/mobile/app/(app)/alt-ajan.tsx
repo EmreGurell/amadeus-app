@@ -57,7 +57,7 @@ function Body({ config, sessionId, agentId, cli }: { config: Config; sessionId: 
     [{ text: 'Vazgeç', style: 'cancel' }, { text: 'Durdur', style: 'destructive', onPress: () => stop(room) }],
   );
   return <Screen>
-    <ScreenHeader title={name} subtitle={subagent ? displayTask(subagent.task, '') || undefined : undefined} />
+    <ScreenHeader title={name} subtitle={subagent ? displayTask(subagent.task, '') || undefined : undefined} back="/" />
     {status && subagent && <View style={styles.statusRow}>
       <View style={[styles.dot, { backgroundColor: toneColor[status.tone] }]} />
       <Text style={[styles.status, { color: toneColor[status.tone] }]}>{status.label}</Text>
@@ -76,5 +76,5 @@ const styles = StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: 4 },
   status: { fontFamily: font.sans, fontSize: typography.fontSize.sm },
   time: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm, flex: 1 },
-  readonly: { color: colors.textDim, fontFamily: font.sans, fontSize: typography.fontSize.xs },
+  readonly: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm },
 });

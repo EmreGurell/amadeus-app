@@ -2,7 +2,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { AgentAvatarModel } from '../agent-avatar-model.ts';
 import { font, sans } from '../font.ts';
 import { formatRelative, type RoomRow } from '../subagent-model.ts';
-import { colors, radius, spacing, typography } from '../theme.ts';
+import { colors, spacing, typography } from '../theme.ts';
 import { AgentAvatar } from './AgentAvatar.tsx';
 
 // A room's messages, oldest first: the speaker's avatar and name above each message, mentions under it.
@@ -13,7 +13,7 @@ export function RoomThread({ rows, nameOf, avatarFor, now }: {
     {rows.map((row) => row.kind === 'note'
       ? <Text key={row.key} style={styles.note}>{row.text}</Text>
       : <View key={row.key} style={styles.message}>
-        <AgentAvatar avatar={avatarFor(row.agentId)} size={28} />
+        <AgentAvatar avatar={avatarFor(row.agentId)} size={36} shape="circle" />
         <View style={styles.body}>
           <View style={styles.meta}>
             <Text style={styles.author}>{nameOf(row.agentId)}</Text>
@@ -27,13 +27,13 @@ export function RoomThread({ rows, nameOf, avatarFor, now }: {
 }
 
 const styles = StyleSheet.create({
-  content: { gap: spacing.lg, paddingBottom: spacing['3xl'] },
+  content: { gap: 22, paddingBottom: spacing['3xl'] },
   message: { flexDirection: 'row', gap: spacing.md },
-  body: { flex: 1, gap: spacing.xs },
+  body: { flex: 1, minWidth: 0 },
   meta: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
-  author: { color: colors.foreground, ...sans(typography.fontWeight.semibold), fontSize: typography.fontSize.base },
-  time: { color: colors.textDim, fontFamily: font.sans, fontSize: typography.fontSize.xs },
-  text: { color: colors.foreground, fontFamily: font.sans, fontSize: typography.fontSize.base, lineHeight: typography.lineHeight.md },
-  mentions: { alignSelf: 'flex-start', color: colors.unread, fontFamily: font.sans, fontSize: typography.fontSize.sm, backgroundColor: colors.secondary, borderRadius: radius.sm, paddingHorizontal: spacing.sm, paddingVertical: 2 },
-  note: { color: colors.textDim, fontFamily: font.sans, fontSize: typography.fontSize.xs, textAlign: 'center' },
+  author: { color: colors.foreground, ...sans('500'), fontSize: typography.fontSize.base, lineHeight: typography.lineHeight.base },
+  time: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm, lineHeight: typography.lineHeight.sm },
+  text: { color: colors.foreground, fontFamily: font.sans, fontSize: typography.fontSize.base, lineHeight: typography.lineHeight.base },
+  mentions: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm, lineHeight: typography.lineHeight.sm },
+  note: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm, lineHeight: typography.lineHeight.sm, textAlign: 'center' },
 });

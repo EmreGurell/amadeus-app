@@ -1,21 +1,32 @@
+import { Children, Fragment, type ReactNode } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { font } from '../font.ts';
-import { colors, spacing, typography } from '../theme.ts';
-import { Icon } from './Icon.tsx';
+import { font, sans } from '../font.ts';
+import { colors, radius, spacing, typography } from '../theme.ts';
+import { Icon, type IconName } from './Icon.tsx';
 
-// One option row of a sheet: label, optional muted detail, optional check.
-export function SheetRow({ label, detail, selected = false, chevron = false, onPress }: {
-  label: string; detail?: string; selected?: boolean; chevron?: boolean;
+/** Rows that belong together: one soft pane with a line between them (Penpot "Kart"). */
+export function SheetGroup({ children }: { children: ReactNode }) {
+  const rows = Children.toArray(children);
+  if (rows.length === 0) return null;
+  return <View style={styles.group}>{rows.map((row, index) => <Fragment key={index}>{index > 0 && <View style={styles.line} />}{row}</Fragment>)}</View>;
+}
+
+// One row: an optional icon, its words, a muted second line, and on the right a value, a check or the way further.
+export function SheetRow({ label, detail, value, icon, leading, trailing, selected = false, chevron = false, danger = false, onPress }: {
+  label: string; detail?: string; value?: string; icon?: IconName; leading?: ReactNode; trailing?: ReactNode; selected?: boolean; chevron?: boolean; danger?: boolean;
   // Without it the row is plain information (the read-only approval mode line).
   onPress?: () => void;
 }) {
   const content = <>
+    {leading ?? (icon && <Icon name={icon} size={22} color={danger ? colors.destructive : colors.foreground} />)}
     <View style={styles.text}>
-      <Text numberOfLines={1} style={styles.label}>{label}</Text>
+      <Text numberOfLines={1} style={[styles.label, danger && styles.danger]}>{label}</Text>
       {detail ? <Text numberOfLines={2} style={styles.detail}>{detail}</Text> : null}
     </View>
-    {selected && <Icon name="Check" size={18} color={colors.foreground} strokeWidth={2} />}
-    {chevron && <Icon name="ChevronRight" size={18} color={colors.textDim} strokeWidth={2} />}
+    {value ? <Text numberOfLines={1} style={styles.value}>{value}</Text> : null}
+    {trailing}
+    {selected && <Icon name="Check" size={22} color={colors.foreground} />}
+    {chevron && <Icon name="ChevronRight" size={18} color={colors.mutedForeground} />}
   </>;
   return onPress
     ? <TouchableOpacity accessibilityRole="button" accessibilityState={{ selected }} style={styles.row} onPress={onPress}>{content}</TouchableOpacity>
@@ -23,8 +34,12 @@ export function SheetRow({ label, detail, selected = false, chevron = false, onP
 }
 
 const styles = StyleSheet.create({
-  row: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm },
-  text: { flex: 1, gap: 2 },
-  label: { color: colors.foreground, fontFamily: font.sans, fontSize: typography.fontSize.md },
-  detail: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm },
+  group: { backgroundColor: colors.surface, borderRadius: radius['2xl'], paddingHorizontal: 18, paddingVertical: 2 },
+  line: { height: StyleSheet.hairlineWidth, backgroundColor: colors.input },
+  row: { minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: spacing.sm },
+  text: { flex: 1, minWidth: 0 },
+  label: { color: colors.foreground, ...sans('500'), fontSize: typography.fontSize.base, lineHeight: typography.lineHeight.base },
+  danger: { color: colors.destructive },
+  detail: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm, lineHeight: typography.lineHeight.sm },
+  value: { flexShrink: 0, maxWidth: '50%', color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.base },
 });

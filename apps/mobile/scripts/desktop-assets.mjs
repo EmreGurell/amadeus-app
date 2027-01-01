@@ -28,16 +28,16 @@ const index = read('components/icons/index.tsx');
 const byName = Object.fromEntries([...index.matchAll(/export const (\w+) = icon\("[\w-]+", glyphs\.(\w+)\)/g)].map((m) => [m[1], glyphs[m[2]]]));
 byName.LoaderCircle = svg('0 0 24 24', index.match(/LoaderCircle = icon\("loader-circle", drawn\((<path[^>]*>)\)\)/)[1], true);
 // Names the desktop does not have.
-Object.assign(byName, { AlignLeft: glyphs.SidebarLeft, Globe2: glyphs.Globe, SquareTerminal: glyphs.Terminal, FileSearch: glyphs.FileDocument, ListTodo: glyphs.Tasks, Chat: glyphs.Chat,
+Object.assign(byName, { AlignLeft: glyphs.SidebarLeft, Globe2: glyphs.Globe, SquareTerminal: glyphs.Terminal, FileSearch: glyphs.FileDocument, ListTodo: glyphs.Tasks, Chat: glyphs.Chat, RobotHead: glyphs.RobotHead, Copy: glyphs.Copy, Share: glyphs.Share, ChevronLeft: glyphs.ChevronLeft, Link: glyphs.Link,
   // The stop button: a filled square.
   Square: svg('0 0 24 24', '<path d="M8 5h8a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3Z"/>'),
   // Not in the set either; from lucide (ISC License, Copyright Lucide Contributors).
   CloudOff: svg('0 0 24 24', '<path d="M10.94 5.274A7 7 0 0 1 15.71 10h1.79a4.5 4.5 0 0 1 4.222 6.057M18.796 18.81A4.5 4.5 0 0 1 17.5 19H9A7 7 0 0 1 5.79 5.78M2 2l20 20"/>', true),
   LogOut: svg('0 0 24 24', '<path d="m16 17 5-5-5-5M21 12H9M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>', true),
   Lightbulb: svg('0 0 24 24', '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5M9 18h6M10 22h4"/>', true) });
-const NAMES = ['AlignLeft', 'AppWindow', 'ArrowLeft', 'ArrowUp', 'Bell', 'Bot', 'Brain', 'Chat', 'Check', 'ChevronDown', 'ChevronRight', 'ChevronUp', 'Circle', 'CircleAlert', 'CircleCheck', 'CircleX', 'Clock', 'CloudOff',
-  'FileSearch', 'FileText', 'Folder', 'Globe2', 'Image', 'Laptop', 'Lightbulb', 'ListChecks', 'ListTodo', 'LoaderCircle', 'LogOut', 'MessageSquare', 'MoreHorizontal', 'NotebookText', 'Paperclip',
-  'PanelLeft', 'Pencil', 'Plug', 'Plus', 'RefreshCw', 'Search', 'Settings', 'ShieldCheck', 'Smartphone', 'Square', 'SquarePen', 'SquareTerminal', 'Trash2', 'Users', 'UsersRound', 'Wrench', 'X', 'Zap'];
+const NAMES = ['AlignLeft', 'AppWindow', 'ArrowLeft', 'ArrowUp', 'Bell', 'Bot', 'Brain', 'Chat', 'Check', 'ChevronDown', 'ChevronLeft', 'ChevronRight', 'ChevronUp', 'Circle', 'CircleAlert', 'CircleCheck', 'CircleX', 'Clock', 'CloudOff', 'Copy',
+  'FileSearch', 'FileText', 'Folder', 'Globe2', 'Image', 'Laptop', 'Lightbulb', 'Link', 'ListChecks', 'ListTodo', 'LoaderCircle', 'LogOut', 'MessageSquare', 'MoreHorizontal', 'NotebookText', 'Paperclip',
+  'PanelLeft', 'Pencil', 'Plug', 'Plus', 'RefreshCw', 'RobotHead', 'Search', 'Settings', 'Share', 'ShieldCheck', 'Smartphone', 'Square', 'SquarePen', 'SquareTerminal', 'Trash2', 'Users', 'UsersRound', 'Wrench', 'X', 'Zap'];
 const pick = (names, from) => Object.fromEntries(names.map((name) => { if (!from[name]) throw new Error('missing icon: ' + name); return [name, from[name]]; }));
 const license = '// OpenAI apps-sdk-ui icons, MIT License, Copyright 2025 OpenAI; three drawings from lucide, ISC License (THIRD_PARTY_NOTICES.md).\n';
 fs.writeFileSync(new URL('../icon-glyphs.ts', O), `${head}${license}export const iconGlyphs = ${JSON.stringify(pick(NAMES, byName), null, 2)} as const;\n`);
@@ -46,4 +46,4 @@ fs.writeFileSync(new URL('../icon-glyphs.ts', O), `${head}${license}export const
 const trial = ['SidebarLeft', 'Search', 'Plus', 'ArrowUp', 'Chat', 'Folder', 'RobotHead', 'Clock', 'ComposeEditSquare', 'DotsHorizontal', 'SettingsCog', 'Members', 'Notebook', 'Brain'];
 fs.writeFileSync(new URL('icons.ts', TRIAL), `${head}${license}export const ICONS = ${JSON.stringify(pick(trial, glyphs), null, 2)} as const;\nexport type IconName = keyof typeof ICONS;\n`);
 const logo = fs.readFileSync(new URL('../assets/icon-src/icon.svg', import.meta.url), 'utf8').replace(/<!--[\s\S]*?-->/g, '').replace(/\s*\n\s*/g, '');
-fs.writeFileSync(new URL('logo.ts', TRIAL), `${head}export const LOGO = ${JSON.stringify(logo)};\n`);
+for (const where of [new URL('logo.ts', TRIAL), new URL('../logo.ts', O)]) fs.writeFileSync(where, `${head}export const LOGO = ${JSON.stringify(logo)};\n`);

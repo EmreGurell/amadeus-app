@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { FontGate } from '../src/presentation/components/FontGate.tsx';
+import { Splash } from '../src/presentation/components/Splash.tsx';
 import { themeChoice } from '../src/presentation/container.ts';
 import { configureNotifications, useNotificationOpen } from '../src/presentation/notifications.ts';
 import { colors } from '../src/presentation/theme.ts';
@@ -25,6 +26,7 @@ export default function RootLayout() {
           <Stack.Screen name="tasks/[id]" />
         </Stack>}
       </FontGate>
+      {themed && <Splash />}
     </SafeAreaProvider>
   </GestureHandlerRootView>;
 }

@@ -1,24 +1,29 @@
-import { StyleSheet, TextInput, View } from 'react-native';
-import { font } from '../font.ts';
+import { StyleSheet, Text, TextInput, useColorScheme, View } from 'react-native';
+import { font, sans } from '../font.ts';
 import { icons } from '../navigation.ts';
-import { colors, radius, spacing, typography } from '../theme.ts';
-import { IconButton } from './IconButton.tsx';
+import { colors, typography, tokenHex } from '../theme.ts';
+import { Icon } from './Icon.tsx';
+import { Beam, Press } from './Motion.tsx';
 
-const SEND_SIZE = 36;
-const MAX_INPUT_HEIGHT = 120;
+const MAX_INPUT_HEIGHT = 140;
 
-// Pill input with a round send button, like the ChatGPT iOS composer.
-export function Composer({ value, onChangeText, onSubmit, onStop, onAttach, planMode = false, onPlanMode, sendBlocked = false, streaming = false, disabled = false, placeholder = 'Mesaj yaz' }: {
+export interface ComposerModel { name: string; effort?: string; onPress?: () => void }
+
+// The message box (Penpot 2.1): the text above, its tools below; a light circles it while a turn runs.
+export function Composer({ value, onChangeText, onSubmit, onStop, onPlus, plusOpen = false, model, planMode = false, onPlanOff, sendBlocked = false, streaming = false, disabled = false, placeholder = 'Mesaj yaz' }: {
   value: string;
   onChangeText: (text: string) => void;
   onSubmit: () => void;
   // While a turn runs an empty draft shows a stop button; a typed draft still sends (queued behind the turn).
   onStop?: () => void;
-  // Shows the "+" that opens the file picker.
-  onAttach?: () => void;
-  // The "Plan modu" switch; passed only where plan mode exists (a Claude target).
+  // Shows the "+" that opens the menu (files, skills, plan mode).
+  onPlus?: () => void;
+  plusOpen?: boolean;
+  // Who answers; without `onPress` it can no longer be changed.
+  model?: ComposerModel;
+  // Plan mode is on: the chip says so and a touch turns it off.
   planMode?: boolean;
-  onPlanMode?: (on: boolean) => void;
+  onPlanOff?: () => void;
   // A file is still uploading: the message waits for it.
   sendBlocked?: boolean;
   streaming?: boolean;
@@ -26,28 +31,47 @@ export function Composer({ value, onChangeText, onSubmit, onStop, onAttach, plan
   placeholder?: string;
 }) {
   const stopping = streaming && onStop !== undefined && value.trim().length === 0;
-  return <View style={styles.pill}>
-    {onAttach && <IconButton icon="Plus" label="Dosya ekle" variant="plain" size={SEND_SIZE} disabled={disabled} onPress={onAttach} />}
-    {onPlanMode && <IconButton icon="ListChecks" strokeWidth={2} label="Plan modu" variant="plain" size={SEND_SIZE} active={planMode} disabled={disabled}
-      onPress={() => onPlanMode(!planMode)} />}
-    <TextInput selectionColor={colors.foreground}
-      multiline editable={!disabled} value={value} onChangeText={onChangeText} placeholder={placeholder}
-      placeholderTextColor={colors.placeholder} style={styles.input} accessibilityLabel={placeholder}
-    />
-    {stopping
-      ? <IconButton icon={icons.stop} label="Durdur" variant="primary" shape="circle" size={SEND_SIZE} onPress={onStop} />
-      : <IconButton icon={icons.send} label="Gönder" variant="primary" shape="circle" size={SEND_SIZE}
-        disabled={disabled || sendBlocked || value.trim().length === 0} onPress={onSubmit} />}
-  </View>;
+  const blocked = !stopping && (disabled || sendBlocked || value.trim().length === 0);
+  const label = model && <>
+    <Text numberOfLines={1} style={styles.modelName}>{model.name}</Text>
+    {model.effort ? <Text numberOfLines={1} style={styles.effort}>{model.effort}</Text> : null}
+  </>;
+  // A field of several lines ignores a colour that changes with the theme and draws the system's blue caret.
+  const ink = tokenHex('foreground', useColorScheme() === 'light' ? 'light' : 'dark');
+  return <Beam on={streaming}>
+    <View style={styles.box}>
+      <TextInput selectionColor={ink}
+        multiline editable={!disabled} value={value} onChangeText={onChangeText} placeholder={placeholder}
+        placeholderTextColor={colors.mutedForeground} style={styles.input} accessibilityLabel={placeholder}
+      />
+      <View style={styles.row}>
+        {onPlus && <Press label="Ekle" state={{ expanded: plusOpen }} disabled={disabled} onPress={onPlus} style={styles.round}><Icon name="Plus" size={24} color={colors.foreground} /></Press>}
+        {planMode && onPlanOff && <Press label="Plan modunu kapat" onPress={onPlanOff} style={styles.plan}>
+          <Icon name="ListChecks" size={18} color={colors.foreground} /><Text style={styles.planText}>Plan</Text>
+        </Press>}
+        <View style={styles.model}>
+          {model?.onPress ? <Press label={`Model: ${[model.name, model.effort].filter(Boolean).join(', ')}`} onPress={model.onPress} style={styles.modelPress}>{label}</Press>
+            : model && <View style={styles.modelPress}>{label}</View>}
+        </View>
+        <Press label={stopping ? 'Durdur' : 'Gönder'} disabled={blocked} onPress={stopping ? onStop : onSubmit} style={[styles.round, blocked ? styles.sendRest : styles.send]}>
+          <Icon name={stopping ? icons.stop : icons.send} size={22} color={blocked ? colors.mutedForeground : colors.primaryForeground} />
+        </Press>
+      </View>
+    </View>
+  </Beam>;
 }
 
 const styles = StyleSheet.create({
-  pill: {
-    flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm, backgroundColor: colors.composerSurface, borderWidth: 1, borderColor: colors.border,
-    borderRadius: radius['2xl'] + spacing.sm, paddingLeft: spacing.sm, paddingRight: spacing.sm, paddingVertical: spacing.sm,
-  },
-  input: {
-    flex: 1, maxHeight: MAX_INPUT_HEIGHT, color: colors.foreground, fontFamily: font.sans,
-    fontSize: typography.fontSize.md, paddingTop: spacing.sm, paddingBottom: spacing.sm,
-  },
+  box: { paddingTop: 14, paddingBottom: 9, paddingLeft: 17, paddingRight: 9 },
+  input: { maxHeight: MAX_INPUT_HEIGHT, minHeight: 26, color: colors.foreground, fontFamily: font.sans, fontSize: typography.fontSize.base, lineHeight: 24, padding: 0, paddingTop: 0, paddingBottom: 0, paddingRight: 8 },
+  row: { flexDirection: 'row', alignItems: 'center', marginTop: 11, marginLeft: -8 },
+  round: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  send: { backgroundColor: colors.primary },
+  sendRest: { backgroundColor: colors.pickerSelected },
+  plan: { height: 34, borderRadius: 17, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, backgroundColor: colors.pickerSelected },
+  planText: { color: colors.foreground, ...sans('500'), fontSize: typography.fontSize.sm },
+  model: { flex: 1, minWidth: 0, flexDirection: 'row' },
+  modelPress: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 10 },
+  modelName: { flexShrink: 1, color: colors.foreground, fontFamily: font.sans, fontSize: typography.fontSize.sm },
+  effort: { flexShrink: 0, color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm },
 });

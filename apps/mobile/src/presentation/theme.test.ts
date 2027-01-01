@@ -77,10 +77,10 @@ test('legacy color keys keep their semantic palette aliases', () => {
 });
 
 test('the radius, spacing and typography scales', () => {
-  assert.deepEqual(radius, { sm: 6, md: 8, lg: 10, xl: 14, '2xl': 18 });
+  assert.deepEqual(radius, { sm: 8, md: 10, lg: 16, xl: 20, '2xl': 24 });
   assert.deepEqual(Object.values(spacing), [4, 8, 12, 16, 20, 24, 32]);
-  assert.deepEqual(typography.fontSize, { xs: 11, sm: 12, base: 14, md: 15, lg: 17, xl: 20 });
-  assert.deepEqual(typography.fontWeight, { regular: '400', medium: '500', semibold: '600' });
+  assert.deepEqual(typography.fontSize, { xs: 13, sm: 15, base: 17, md: 17, lg: 20, xl: 28 });
+  assert.deepEqual(typography.fontWeight, { regular: '400', medium: '500', semibold: '600', bold: '700' });
   for (const key of Object.keys(typography.fontSize) as (keyof typeof typography.fontSize)[]) {
     assert.ok(typography.lineHeight[key] >= typography.fontSize[key], `${key} line height`);
   }

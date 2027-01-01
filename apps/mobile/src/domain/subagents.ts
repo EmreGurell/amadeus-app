@@ -80,8 +80,6 @@ export interface RoomMessage {
 }
 
 export interface RoomsRepository {
-  // Where the data comes from, so the screen can say so when it is not the live gateway.
-  readonly source: 'live' | 'fixture';
   list(config: MobileConnectionConfig, signal?: AbortSignal): Promise<RoomSummary[]>;
   messages(config: MobileConnectionConfig, roomId: string, signal?: AbortSignal): Promise<RoomMessage[]>;
 }

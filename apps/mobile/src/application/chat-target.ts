@@ -84,6 +84,13 @@ export function targetLabel(target: ChatTarget, catalog: ModelCatalog | null): s
   return [brandTitle(target.brand), model, target.effort ? effortTitle(target.effort) : null].filter(Boolean).join(' · ');
 }
 
+/** The two words the message box shows: who or which model answers, and how hard it thinks. */
+export function targetWords(target: ChatTarget, catalog: ModelCatalog | null): { name: string; effort?: string } {
+  const effort = target.kind === 'agent' ? agentEffort(target.agent, target.effort) : target.effort;
+  const model = target.kind === 'brand' && target.model ? catalog?.models.find((entry) => entry.id === target.model)?.label ?? target.model : null;
+  return { name: target.kind === 'agent' ? target.agent.name : model ?? brandTitle(target.brand), ...(effort ? { effort: effortTitle(effort) } : {}) };
+}
+
 type TurnDefaults = Omit<ChatTurnRequest, 'prompt' | 'cli_session_id' | 'session_id'>;
 
 export function requestForTarget(target: ChatTarget): TurnDefaults {

@@ -10,6 +10,10 @@ import { characterColors, EYES, FRAGMENT, MOUTHS, UNIFORMS, VERTEX } from '../ch
 // (EXPO_PUBLIC_SIM=1) draws few pixels.
 const SIM = process.env.EXPO_PUBLIC_SIM === '1';
 const OVER = SIM ? 0.3 : 1.25;
+// The first picture makes the GL side stop for a moment, so it waits for the opening animation or the page's own entrance;
+// until then the flat face stands there.
+const OPENED = Date.now();
+const firstWait = () => Math.max(350, OPENED + 1500 - Date.now());
 const FRAME_MS = SIM ? 1500 : 1000 / 30;
 
 /** The desktop's live 3D character (bot-character-gl.ts), same shader, on the phone's GL surface. */
@@ -20,6 +24,8 @@ export const Character = memo(function Character({ character, size, moving = tru
   const now = useRef({ made, moving, onFrames });
   now.current = { made, moving, onFrames };
   const [shown, setShown] = useState(false);
+  const [ready, setReady] = useState(false);
+  useEffect(() => { const wait = setTimeout(() => setReady(true), firstWait()); return () => clearTimeout(wait); }, []);
   const frame = useRef(0);
   const gone = useRef(false);
   useEffect(() => { gone.current = false; return () => { gone.current = true; cancelAnimationFrame(frame.current); }; }, []);
@@ -76,7 +82,8 @@ export const Character = memo(function Character({ character, size, moving = tru
         first = false;
         // Drawing is queued on another thread; reading a pixel back waits for it, so the flat face stays until this one is there.
         gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
-        setShown(true);
+        // The surface itself comes on the screen a frame or two later.
+        setTimeout(() => { if (!gone.current) setShown(true); }, 120);
       }
       count++;
       if (time - since > 2000) { tell?.(Math.round(count * 1000 / (time - since))); count = 0; since = time; }
@@ -90,6 +97,6 @@ export const Character = memo(function Character({ character, size, moving = tru
       <Circle r="1" fill={character.colors.body} />
       {[-1, 1].map((side) => <Ellipse key={side} cx={side * character.eyes.gap} cy={-character.eyes.y} rx={character.eyes.width} ry={character.eyes.height} fill={character.colors.eyes} />)}
     </Svg>}
-    <GLView msaaSamples={0} onContextCreate={start} style={{ width: side, height: side, transform: [{ scale: 1 / OVER }], backgroundColor: 'transparent' }} />
+    {ready && <GLView msaaSamples={0} onContextCreate={start} style={{ width: side, height: side, transform: [{ scale: 1 / OVER }], backgroundColor: 'transparent' }} />}
   </View>;
 });

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { DecideApproval } from '../../domain/chat-transport.ts';
 import { font, sans } from '../font.ts';
 import {
@@ -9,11 +9,12 @@ import { colors, radius, spacing, typography } from '../theme.ts';
 import { BottomSheet } from './BottomSheet.tsx';
 import { Button } from './Button.tsx';
 import { MarkdownText } from './MarkdownText.tsx';
-import { SheetRow } from './SheetRow.tsx';
+import { Press } from './Motion.tsx';
+import { SheetGroup, SheetRow } from './SheetRow.tsx';
 import { Icon } from './Icon.tsx';
 
 // Desktop components/app/plan-approval-card.tsx: the plan Claude proposed, waiting for a yes or no.
-// Order and texts as there: header "Plan" + outcome; plan body (max-h 420); [Onayla | v] [Reddet] "Devam kipi: ...";
+// Order and texts as there: header "Plan" + outcome; plan body (max-h 420); how to go on after a yes; [Reddet] [Onayla];
 // "Reddet" opens an optional note with [Reddet] [Vazgeç]. `card.outcome` comes from the transcript once the
 // answer is recorded; until then the buttons stay (a failed send shows `card.error` and can be retried).
 const PLAN_MAX_HEIGHT = 420; // desktop :83 max-h-[420px]
@@ -49,7 +50,7 @@ export function PlanApprovalCard({ card, onDecide, onReveal }: {
     <View style={styles.head}>
       <Text style={styles.headLabel}>Plan</Text>
       {card.outcomeText && <View accessibilityRole="text" accessibilityLiveRegion="polite" style={styles.outcome}>
-        {outcomeColor && <Icon name={card.outcome === 'approved' ? 'Check' : 'X'} size={13} color={outcomeColor} strokeWidth={2} />}
+        {outcomeColor && <Icon name={card.outcome === 'approved' ? 'Check' : 'X'} size={18} color={outcomeColor} />}
         <Text style={styles.headLabel}>{card.outcomeText}</Text>
       </View>}
     </View>
@@ -63,53 +64,45 @@ export function PlanApprovalCard({ card, onDecide, onReveal }: {
         placeholderTextColor={colors.placeholder} style={styles.note}
         onFocus={() => { if (onReveal) setTimeout(onReveal, REVEAL_DELAY_MS); }} />}
       {card.error && <Text accessibilityRole="alert" style={styles.error}>{card.error}</Text>}
+      {!rejecting && hasPlan && <Press label={`Devam kipi: ${modeLabel}`} disabled={busy} onPress={() => setModeOpen(true)} style={styles.mode}>
+        <Text style={styles.hint}>Onaydan sonra</Text>
+        <Text style={styles.modeName}>{modeLabel}</Text>
+        <Icon name="ChevronDown" size={18} color={colors.mutedForeground} />
+      </Press>}
       <View style={styles.buttons}>
         {rejecting ? <>
-          <Button label="Reddet" disabled={busy} onPress={() => answer('deny', { message: note })} />
-          <Button label="Vazgeç" variant="outline" disabled={busy} onPress={() => { setRejecting(false); setNote(''); }} />
+          <Button label="Vazgeç" variant="outline" style={styles.second} disabled={busy} onPress={() => { setRejecting(false); setNote(''); }} />
+          <Button label="Reddet" style={styles.first} disabled={busy} onPress={() => answer('deny', { message: note })} />
         </> : <>
-          <View style={styles.group}>
-            <Button label="Onayla" disabled={busy || !hasPlan} style={styles.groupStart} onPress={() => answer('once', { mode })} />
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Devam kipi" disabled={busy || !hasPlan}
-              style={[styles.modeButton, styles.primary, styles.groupEnd, (busy || !hasPlan) && styles.disabled]}
-              onPress={() => setModeOpen(true)}>
-              <Icon name="ChevronDown" size={14} color={colors.primaryForeground} strokeWidth={2} />
-            </TouchableOpacity>
-          </View>
-          <Button label="Reddet" variant="outline" disabled={busy} onPress={() => setRejecting(true)} />
-          {hasPlan && <Text style={styles.hint}>Devam kipi: {modeLabel}</Text>}
+          <Button label="Reddet" variant="outline" style={styles.second} disabled={busy} onPress={() => setRejecting(true)} />
+          <Button label="Onayla" style={styles.first} disabled={busy || !hasPlan} onPress={() => answer('once', { mode })} />
         </>}
       </View>
     </View>}
     <BottomSheet visible={modeOpen} title="Devam kipi" onClose={() => setModeOpen(false)}>
-      {PLAN_CONTINUE_MODES.map((option) => <SheetRow key={option.id} label={option.label} selected={option.id === mode}
-        onPress={() => { setMode(option.id); setModeOpen(false); }} />)}
+      <SheetGroup>{PLAN_CONTINUE_MODES.map((option) => <SheetRow key={option.id} label={option.label} selected={option.id === mode}
+        onPress={() => { setMode(option.id); setModeOpen(false); }} />)}</SheetGroup>
     </BottomSheet>
   </View>;
 }
 
-// Desktop :74 rounded-[10px] border-panel-border bg-surface-raised; :75 px-4 pt-3 11px medium text-text-dim;
-// :83 px-4 py-2; :87 space-y-2 px-4 pb-3; :92 gap-2; :88/:111 11px text-text-dim; :91 12px text-error.
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.surfaceRaised, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.panelBorder },
-  head: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, paddingTop: spacing.md },
-  headLabel: { color: colors.textDim, ...sans(typography.fontWeight.medium), fontSize: 11 },
-  outcome: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  plan: { maxHeight: PLAN_MAX_HEIGHT, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
-  missing: { color: colors.textDim, fontFamily: font.sans, fontSize: typography.fontSize.base },
-  actions: { gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
-  hint: { color: colors.textDim, fontFamily: font.sans, fontSize: 11, lineHeight: 16 },
-  error: { color: colors.error, fontFamily: font.sans, fontSize: typography.fontSize.sm, lineHeight: 16 },
+  card: { backgroundColor: colors.surface, borderRadius: radius['2xl'], padding: spacing.lg, gap: spacing.md },
+  head: { flexDirection: 'row', alignItems: 'center' },
+  headLabel: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm, lineHeight: typography.lineHeight.sm },
+  outcome: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 6 },
+  plan: { maxHeight: PLAN_MAX_HEIGHT },
+  missing: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.base },
+  actions: { gap: spacing.md },
+  hint: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm, lineHeight: typography.lineHeight.sm },
+  error: { color: colors.error, fontFamily: font.sans, fontSize: typography.fontSize.sm, lineHeight: typography.lineHeight.sm },
   note: {
-    minHeight: 64, textAlignVertical: 'top', color: colors.foreground, backgroundColor: colors.pickerInput, borderWidth: 1,
-    borderColor: colors.pickerBorder, borderRadius: radius.lg, paddingHorizontal: spacing.md, paddingVertical: spacing.md,
-    fontFamily: font.sans, fontSize: typography.fontSize.base,
+    minHeight: 76, textAlignVertical: 'top', color: colors.foreground, backgroundColor: colors.background, borderRadius: radius.lg,
+    paddingHorizontal: 14, paddingVertical: spacing.md, fontFamily: font.sans, fontSize: typography.fontSize.base,
   },
-  buttons: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
-  group: { flexDirection: 'row' },
-  modeButton: { minHeight: 40, minWidth: 40, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.primary },
-  groupStart: { borderTopRightRadius: 0, borderBottomRightRadius: 0 },
-  groupEnd: { borderTopLeftRadius: 0, borderBottomLeftRadius: 0, borderLeftColor: colors.primaryForeground, borderTopRightRadius: radius.lg, borderBottomRightRadius: radius.lg },
-  primary: { backgroundColor: colors.primary, borderColor: colors.primary },
-  disabled: { opacity: 0.5 },
+  mode: { minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  modeName: { color: colors.foreground, ...sans('500'), fontSize: typography.fontSize.sm, lineHeight: typography.lineHeight.sm },
+  buttons: { flexDirection: 'row', gap: 10 },
+  second: { flex: 1 },
+  first: { flex: 1.7 },
 });

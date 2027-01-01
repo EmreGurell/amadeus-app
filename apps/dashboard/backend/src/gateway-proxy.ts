@@ -67,6 +67,10 @@ const DEVICE_ALLOWLIST: ReadonlyArray<readonly [string, RegExp]> = [
   // Stopping one sub-agent from the phone: scoped to a sub-agent room and its invited agent (the gateway
   // answers 404 for anything else). The general turn interrupt route stays owner-only.
   ['POST', /^\/v1\/rooms\/[^/]+\/agents\/[^/]+\/interrupt$/],
+  // Group chats, read-only: the list and one room's messages. Writing into a
+  // room, inviting and closing stay owner-only.
+  ['GET', /^\/v1\/rooms$/],
+  ['GET', /^\/v1\/rooms\/[^/]+\/messages$/],
   ['GET', /^\/v1\/chat\/attachment-capabilities$/],
   // Version and capability discovery (G8 compatibility gate); carries no user data.
   ['GET', /^\/v1\/meta$/],

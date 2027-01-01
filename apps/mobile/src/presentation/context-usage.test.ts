@@ -100,7 +100,6 @@ test('native gauge renders desktop dimensions, theme colors, warning text and ac
     assert.equal(root.props.accessibilityValue.now, percent);
     assert.equal(root.props.accessibilityLabel, `Bağlam ${percent}% dolu`);
     assert.equal(root.props.accessibilityHint, `${percent} / 100 token`);
-    assert.ok(root.props.style.minHeight >= 40);
     const [track, label] = root.props.children;
     assert.equal(track.props.style.width, 40);
     assert.equal(track.props.style.height, 5);
@@ -108,7 +107,7 @@ test('native gauge renders desktop dimensions, theme colors, warning text and ac
     assert.equal(track.props.children.props.style[1].backgroundColor, fill);
     assert.equal(track.props.children.props.style[1].width, `${percent}%`);
     assert.equal(label.props.style[1].color, ink);
-    assert.equal(label.props.style[0].fontSize, 12);
+    assert.equal(label.props.style[0].fontSize, 15);
     assert.equal(label.props.children, model.contextUsageLabel(usage));
   }
 });

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
+export type LoadStatus = 'loading' | 'ready' | 'error';
 export type Loaded<T> = { status: 'loading' } | { status: 'ready'; data: T } | { status: 'error'; error: unknown };
 
 // One read, again when deps change or on retry. An answer to an older question is dropped; a retry keeps what is shown

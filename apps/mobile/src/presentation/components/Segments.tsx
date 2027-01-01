@@ -19,6 +19,6 @@ const styles = StyleSheet.create({
   track: { flexDirection: 'row', borderRadius: 24, padding: 4, backgroundColor: colors.surface },
   option: { flex: 1, minHeight: 40, borderRadius: 20, paddingHorizontal: spacing.md, alignItems: 'center', justifyContent: 'center' },
   selected: { backgroundColor: colors.pickerSelected },
-  text: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.base },
+  text: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm },
   selectedText: { color: colors.foreground, ...sans(typography.fontWeight.medium) },
 });

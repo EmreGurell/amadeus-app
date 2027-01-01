@@ -8,6 +8,7 @@ import { sans } from './font-family.ts';
 import * as activity from '../application/chat-activity.ts';
 import * as places from '../domain/places.ts';
 import * as theme from './theme.ts';
+import * as navigation from './navigation.ts';
 import * as sidebarModel from './sidebar-model.ts';
 import * as providerBrand from '../application/provider-brand.ts';
 import * as chatListModel from './chat-list-row-model.ts';
@@ -33,35 +34,24 @@ function nodes(root: any): Element[] {
   if (Array.isArray(root)) return root.flatMap(nodes);
   return [root, ...nodes(root.props?.children)];
 }
-let activitySubscriptions = 0;
 const sections = renderModule('./components/sidebar/SidebarSections.tsx', {
-  react: { useState: () => [{}, () => {}], useSyncExternalStore: (_subscribe: unknown, snapshot: () => unknown) => { activitySubscriptions++; return snapshot(); } },
-  'react-native': native, '../Icon.tsx': { Icon: 'Icon' },
+  react: { useSyncExternalStore: (_subscribe: unknown, snapshot: () => unknown) => snapshot() },
+  'react-native': native, '../Icon.tsx': { Icon: 'Icon' }, '../Section.tsx': { Section: 'Section' },
   '../../../application/chat-activity.ts': activity, '../../../domain/places.ts': places,
-  '../../font.ts': { font: {}, sans }, '../../theme.ts': theme, '../../navigation.ts': { icons: { expanded: 'ChevronDown', collapsed: 'ChevronRight' } },
-  '../../sidebar-model.ts': { snippetParts: () => null }, '../IconButton.tsx': { IconButton: 'IconButton' },
-  '../ProviderLogo.tsx': { ProviderLogo: 'ProviderLogo' },
-  '../../agent-avatar-model.ts': { chatRowAvatar: () => null }, '../AgentAvatar.tsx': { AgentAvatar: 'AgentAvatar' },
+  '../../font.ts': { font: {}, sans }, '../../theme.ts': theme, '../../navigation.ts': { icons: { computer: 'Laptop' } },
+  '../../sidebar-model.ts': sidebarModel,
   './ChatActivity.tsx': { ChatStatusIndicator: 'Indicator', ProjectActivityBadge: 'Badge' },
 });
 
-test('SessionRow always reserves the same 12px slot and 4px gap, with accessible status and navigation', () => {
-  const { SessionRow } = sections;
+test('a chat row is its title with what goes on in it on the right; the label says the same', () => {
   for (const status of ['idle', 'running', 'awaiting'] as const) {
     activity.chatActivity.set(7, status);
     let href = '';
-    const row = SessionRow({ session: { id: 7, title: 'Sohbet', brand: 'codex' }, active: true, onOpen: (value: string) => { href = value; } });
-    assert.equal(flatten(row.props.style).gap, 4);
-    const slot = row.props.children[0];
-    assert.equal(slot.props.testID, 'chat-status-slot');
-    assert.equal(flatten(slot.props.style).width, 12);
-    assert.equal(flatten(slot.props.style).height, 12);
-    assert.equal(flatten(slot.props.style).flexShrink, 0);
-    assert.equal(slot.props.children.props.status, status);
-    assert.equal(row.props.children[1].type, 'ProviderLogo');
-    assert.equal(row.props.children[1].props.brand, 'codex');
-    assert.equal(row.props.children[2].type, 'Text');
-    assert.equal(row.props.children[2].props.children, 'Sohbet');
+    const row = sections.SessionRow({ session: { id: 7, title: 'Sohbet', brand: 'codex' }, active: true, onOpen: (value: string) => { href = value; } });
+    assert.ok(flatten(row.props.style).minHeight >= 44);
+    assert.equal(flatten(row.props.style).backgroundColor, theme.colors.sidebarActive);
+    assert.equal(nodes(row).find((node) => node.type === 'Text')!.props.children, 'Sohbet');
+    assert.equal(nodes(row).find((node) => node.type === 'Indicator')!.props.status, status);
     assert.equal(row.props.accessibilityLabel, status === 'idle' ? 'Sohbet' : `Sohbet, ${status === 'running' ? 'Çalışıyor' : 'Onay bekliyor'}`);
     row.props.onPress();
     assert.equal(href, '/sohbet/7?title=Sohbet');
@@ -78,14 +68,16 @@ test('a chat on the computer is marked and says so; one on the server is not', (
   assert.ok(!marks(row(7)).includes('Icon'));
 });
 
-test('collapsed project counts all its chats once and includes the activity in its button label', () => {
+test('a project row counts all its chats once and includes the activity in its label', () => {
   activity.chatActivity.set(1, 'running');
   activity.chatActivity.set(2, 'awaiting');
   activity.chatActivity.set(99, 'running');
-  const tree = sections.ProjectsSection({ projects: [{ project: { id: 4, name: 'Proje' }, sessions: [{ id: 1 }, { id: 2 }, { id: 2 }] }], pathname: '/', onOpen() {}, onCreate() {} });
-  const badge = nodes(tree).find((node) => node.type === 'Badge')!;
-  assert.deepEqual(badge.props.counts, { working: 1, awaitingApproval: 1 });
-  assert.ok(nodes(tree).some((node) => node.props.accessibilityLabel === 'Proje, 1 çalışıyor, 1 onay bekliyor'));
+  let href = '';
+  const row = sections.ProjectRow({ group: { project: { id: 4, name: 'Proje' }, sessions: [{ id: 1 }, { id: 2 }, { id: 2 }] }, active: false, onOpen: (value: string) => { href = value; } });
+  assert.deepEqual(nodes(row).find((node) => node.type === 'Badge')!.props.counts, { working: 1, awaitingApproval: 1 });
+  assert.equal(row.props.accessibilityLabel, 'Proje, 1 çalışıyor, 1 onay bekliyor');
+  row.props.onPress();
+  assert.equal(href, '/proje/4?name=Proje');
   for (const id of [1, 2, 99]) activity.chatActivity.set(id, 'idle');
 });
 
@@ -120,7 +112,7 @@ test('indicator has desktop dimensions and labels; reduced motion keeps it still
       assert.equal(tree.props.accessibilityLabel, status === 'running' ? 'Çalışıyor' : 'Onay bekliyor');
       if (status === 'awaiting') {
         const dot = flatten(tree.props.children.props.style);
-        assert.equal(dot.width, 7);
+        assert.equal(dot.width, 10);
         assert.equal(dot.backgroundColor, theme.colors.warning);
       }
     }
@@ -230,102 +222,79 @@ test('all eight native SVGs retain desktop paths, viewBox, colors, masks and fil
 });
 
 
-function sidebarHarness() {
+function sidebarHarness(loose: object[] = []) {
   const state: any[] = [];
   let cursor = 0;
-  // The real hook reads/writes AsyncStorage through the container; here it is a state-backed stand-in that records saves.
-  const saved: boolean[] = [];
-  const navigation = { drawerItems: [{ name: 'home', href: '/', title: 'Ana Sayfa', icon: 'home' }], icons: { closeSidebar: 'sidebar' }, newChatItem: { title: 'Yeni sohbet', href: '/sohbet/yeni' }, settingsItem: { title: 'Ayarlar', href: '/ayarlar' } };
   const { Sidebar } = renderModule('./components/sidebar/Sidebar.tsx', {
-    react: { useMemo: (compute: () => unknown) => compute(), useState: (initial: any) => {
-      const index = cursor++;
-      if (!(index in state)) state[index] = initial;
-      return [state[index], (value: any) => { state[index] = typeof value === 'function' ? value(state[index]) : value; }];
-    } },
-    'react-native': { ...native, ScrollView: 'ScrollView', TextInput: 'TextInput' },
-    'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView', useSafeAreaInsets: () => ({ bottom: 0 }) },
-    '../Icon.tsx': { Icon: 'Icon' },
-    '../../font.ts': { font: {}, sans }, '../../theme.ts': theme, '../../navigation.ts': navigation,
-    '../../sidebar-model.ts': sidebarModel, '../IconButton.tsx': { IconButton: 'IconButton' },
-    '../../hooks/use-conversations-collapse.ts': { useConversationsCollapse: () => {
-      const index = cursor++;
-      if (!(index in state)) state[index] = true;
-      return { expanded: state[index], toggle: () => { saved.push(state[index]); state[index] = !state[index]; } };
-    } },
-    '../../hooks/use-chat-search.ts': { useChatSearch: () => ({ status: 'ready', hits: [] }) },
-    '../../hooks/use-vault-search.ts': { useVaultSearch: () => ({ status: 'unavailable' }) },
-    './SidebarSections.tsx': sections, '../Segments.tsx': { Segments: 'Segments' },
+    react: { useState: (initial: any) => { const index = cursor++; if (!(index in state)) state[index] = initial; return [state[index], (value: any) => { state[index] = value; }]; } },
+    'react-native': { ...native, ScrollView: 'ScrollView' },
+    'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 50, bottom: 34 }) },
+    '../Icon.tsx': { Icon: 'Icon' }, '../Floating.tsx': { FloatingButtons: 'FloatingButtons' }, '../Motion.tsx': { Press: 'Press' },
+    '../Section.tsx': { Section: 'Section' }, '../Segments.tsx': { Segments: 'Segments' },
+    '../../font.ts': { font: {}, sans }, '../../theme.ts': theme, '../../navigation.ts': navigation, './SidebarSections.tsx': { SessionRow: 'SessionRow', ProjectRow: 'ProjectRow' },
   });
-  const props = { pathname: '/', groups: { projects: [{ project: { id: 4, name: 'Proje' }, sessions: [] }], loose: [] }, status: 'ready', onClose() {}, onNavigate() {}, onRetry() {}, onCreateProject() {}, onSearch: async () => [], onVaultSearch: async () => null };
-  const render = () => { cursor = 0; return Sidebar(props); };
-  return { render, props, saved };
+  const went: string[] = [];
+  const props: Record<string, any> = { pathname: '/', groups: { projects: [{ project: { id: 4, name: 'Proje' }, sessions: [] }], loose }, status: 'ready', onClose() {}, onNavigate: (href: string) => went.push(href), onRetry() {}, onCreateProject() {} };
+  return { props, went, render: () => { cursor = 0; return nodes(Sidebar(props)); } };
 }
+const pressOf = (all: Element[], label: string) => all.find((node) => (node.props.label ?? node.props.accessibilityLabel) === label)!;
 
-test('only section headings pin as direct scroll children; project creation stays accessible and bodies keep rows', () => {
+test('the menu leads to settings, search, a new chat and the other pages; its button stands where the opening one does', () => {
   const h = sidebarHarness();
-  let created = 0;
-  h.props.onCreateProject = () => { created++; };
-  const scroll = nodes(h.render()).find((node) => node.type === 'ScrollView')!;
-  const children = scroll.props.children;
-  assert.deepEqual(Array.from(scroll.props.stickyHeaderIndices), [2, 5]);
-  assert.equal(children[2].type, sections.ProjectsHeading);
-  assert.equal(children[5].type, sections.ConversationsHeading);
-  assert.equal(children[5].props.expanded, true);
-  assert.equal(children[0].type, 'View');
-  assert.equal(flatten(children[0].props.children[0].props.style).height >= 40, true);
-  for (const index of scroll.props.stickyHeaderIndices) {
-    const header = children[index].type(children[index].props);
-    assert.equal(flatten(header.props.style).backgroundColor, theme.colors.sidebar);
-  }
-  const projectHeading = children[2].type(children[2].props);
-  const create = nodes(projectHeading).find((node) => node.props.label === 'Yeni proje')!;
-  assert.ok(create.props.size >= 40);
-  create.props.onPress();
-  assert.equal(created, 1);
-  for (const index of [3, 6]) {
-    assert.equal(children[index].props.showHeading, false);
-    const body = children[index].type(children[index].props);
-    assert.equal(flatten(body.props.style)?.marginTop, undefined);
-    assert.ok(!nodes(body).some((node) => node.type === sections.SectionHeading || node.type === sections.ProjectsHeading));
-  }
-  const projectBody = children[3].type(children[3].props);
-  assert.ok(nodes(projectBody).some((node) => node.props.accessibilityLabel === 'Proje'));
+  let closed = 0;
+  h.props.onClose = () => { closed += 1; };
+  const all = h.render();
+  for (const label of ['Ayarlar', 'Ara', 'Yeni sohbet', 'Odalar', 'Notlar', 'Bellek']) pressOf(all, label).props.onPress();
+  assert.deepEqual(h.went, ['/ayarlar', '/ara', '/', '/odalar', '/notlar', '/bellek']);
+  const [close] = all.find((node) => node.type === 'FloatingButtons')!.props.actions;
+  assert.equal(close.label, 'Kenar çubuğunu kapat');
+  close.onPress();
+  assert.equal(closed, 1);
+  assert.equal(all.find((node) => node.type === 'Section')!.props.action.label, 'Yeni proje');
+});
+
+test('a long list shows its first chats, and all of them when asked', () => {
+  const h = sidebarHarness(Array.from({ length: 60 }, (_, id) => ({ id: id + 1, title: `S${id}` })));
+  const count = () => h.render().filter((node) => node.type === 'SessionRow').length;
+  const first = count();
+  assert.ok(first > 0 && first < 60);
+  const more = h.render().find((node) => typeof node.type === 'function' && /Tüm sohbetler/.test(node.props.label))!;
+  more.props.onPress();
+  assert.equal(count(), 60);
+});
+
+test('nothing to show is said once it is known, and a failed load can be tried again', () => {
+  const h = sidebarHarness();
+  const says = (text: string) => h.render().some((node) => node.type === 'Text' && node.props.children === text);
+  assert.ok(says('Henüz sohbet yok'));
+  h.props.status = 'loading';
+  assert.ok(!says('Henüz sohbet yok'));
+  h.props.status = 'error';
+  let tried = 0;
+  h.props.onRetry = () => { tried += 1; };
+  assert.ok(says('Bağlanılamadı'));
+  pressOf(h.render(), 'Tekrar dene').props.onPress();
+  assert.equal(tried, 1);
 });
 
 test('the place switch is there only with a paired computer; one that is away is said, and a tap tries again', () => {
   const h = sidebarHarness();
-  assert.ok(!nodes(h.render()).some((node) => node.type === 'Segments'));
+  assert.ok(!h.render().some((node) => node.type === 'Segments'));
   let tried = 0;
-  Object.assign(h.props, { onRetry: () => { tried++; }, places: { active: 'mac', computerName: 'Mac', computerAway: true, onChange() {} } });
-  const all = nodes(h.render());
-  const places = all.find((node) => node.type === 'Segments')!;
-  assert.equal(places.props.value, 'mac');
-  assert.equal(places.props.options[1].label, 'Mac');
-  all.find((node) => nodes(node.props.children).some((child) => child.props?.name === 'CloudOff') && node.type === 'TouchableOpacity')!.props.onPress();
+  Object.assign(h.props, { onRetry: () => { tried += 1; }, places: { active: 'mac', computerName: 'Mac', computerAway: true, onChange() {} } });
+  const all = h.render();
+  const shown = all.find((node) => node.type === 'Segments')!;
+  assert.equal(shown.props.value, 'mac');
+  assert.equal(shown.props.options[1].label, 'Mac');
+  pressOf(all, 'Tekrar dene').props.onPress();
   assert.equal(tried, 1);
-});
-
-test('top row starts with a 40px close button (desktop "Kenar çubuğunu kapat") before the search, and it calls onClose', () => {
-  const h = sidebarHarness();
-  let closed = 0;
-  h.props.onClose = () => { closed++; };
-  const tree = h.render();
-  const topRow = nodes(tree).find((node) => Array.isArray(node.props.children) && node.props.children.some((child: any) => child?.type === 'IconButton'))!;
-  const [close, search] = topRow.props.children as Element[];
-  assert.equal(close!.type, 'IconButton');
-  assert.equal(close!.props.label, 'Kenar çubuğunu kapat');
-  assert.equal(close!.props.icon, 'sidebar');
-  assert.equal(close!.props.size ?? 40, 40); // IconButton default is 40
-  assert.ok(flatten(search!.props.style).flex === 1 && nodes(search).some((node) => node.type === 'TextInput'));
-  close!.props.onPress();
-  assert.equal(closed, 1);
 });
 
 test('AppDrawer is as wide as the window and tracks size changes', () => {
   for (const width of [390, 844]) {
     const { AppDrawer } = renderModule('./components/AppDrawer.tsx', {
       react: { useCallback: (fn: unknown) => fn, useEffect() {}, useMemo: (fn: () => unknown) => fn(), useRef: () => ({ current: null }), useState: (initial: unknown) => [initial, () => {}] },
-      'react-native': { BackHandler: {}, useWindowDimensions: () => ({ width, height: 800 }) },
+      'react-native': { BackHandler: {}, Keyboard: { dismiss() {} }, useWindowDimensions: () => ({ width, height: 800 }) },
       'react-native-gesture-handler/DrawerLayout': { default: 'DrawerLayout' },
       '../drawer-context.ts': { DrawerContext: { Provider: 'Provider' } },
       '../theme.ts': theme,
@@ -337,154 +306,27 @@ test('AppDrawer is as wide as the window and tracks size changes', () => {
   }
 });
 
-test('search disables pinning with or without projects; clearing it restores the normal headings', () => {
-  const h = sidebarHarness();
-  const input = () => nodes(h.render()).find((node) => node.type === 'TextInput')!;
-  for (const query of ['Proje', 'eşleşmeyen']) {
-    input().props.onChangeText(query);
-    const tree = h.render();
-    const scroll = nodes(tree).find((node) => node.type === 'ScrollView')!;
-    assert.equal(scroll.props.stickyHeaderIndices.length, 0);
-    assert.ok(!nodes(scroll).some((node) => node.type === sections.ProjectsHeading || node.type === sections.ConversationsSection));
-    assert.equal(nodes(scroll).filter((node) => node.type === sections.ProjectsSection).length, query === 'Proje' ? 1 : 0);
-    assert.ok(nodes(scroll).some((node) => node.type === sections.SearchResultsSection));
-    assert.ok(nodes(scroll).some((node) => node.type === sections.VaultResultsSection));
-    nodes(tree).find((node) => node.props.accessibilityLabel === 'Aramayı temizle')!.props.onPress();
-    const normal = nodes(h.render()).find((node) => node.type === 'ScrollView')!;
-    assert.deepEqual(Array.from(normal.props.stickyHeaderIndices), [2, 5]);
-  }
-  input().props.onChangeText('   ');
-  assert.deepEqual(Array.from(nodes(h.render()).find((node) => node.type === 'ScrollView')!.props.stickyHeaderIndices), [2, 5]);
-});
-
-
-test('conversations heading only toggles, without activity counts or subscriptions, and matches desktop typography', () => {
-  activity.chatActivity.set(1, 'running');
-  activity.chatActivity.set(2, 'awaiting');
-  const subscriptionsBefore = activitySubscriptions;
-  let toggled = 0;
-  try {
-    for (const expanded of [true, false]) {
-      const tree = sections.ConversationsHeading({ expanded, onToggle() { toggled++; } });
-      assert.equal(tree.props.accessibilityRole, 'button');
-      assert.equal(tree.props.accessibilityLabel, 'Sohbetler');
-      assert.equal(tree.props.accessibilityHint, undefined);
-      assert.equal(tree.props.accessibilityState.expanded, expanded);
-      assert.ok(flatten(tree.props.style).minHeight >= 40);
-      assert.equal(flatten(tree.props.style).gap, 4);
-      const texts = nodes(tree).filter((node) => node.type === 'Text');
-      assert.equal(texts.length, 1);
-      assert.equal(texts[0]!.props.children, 'Sohbetler');
-      const titleStyle = flatten(texts[0]!.props.style);
-      assert.equal(titleStyle.fontSize, 12);
-      assert.equal(titleStyle.lineHeight, 16);
-      assert.equal(titleStyle.fontFamily, 'Inter_500Medium');
-      assert.equal(titleStyle.fontWeight, undefined);
-      assert.equal(titleStyle.color, theme.colors.sidebarHeading);
-      const chevron = nodes(tree).find((node) => node.type === 'Icon')!;
-      assert.equal(chevron.props.name, expanded ? 'ChevronDown' : 'ChevronRight');
-      assert.equal(chevron.props.size, 12);
-      assert.equal(chevron.props.color, titleStyle.color);
-      tree.props.onPress();
-    }
-    assert.equal(toggled, 2);
-    assert.equal(activitySubscriptions, subscriptionsBefore);
-  } finally {
-    for (const id of [1, 2]) activity.chatActivity.set(id, 'idle');
-  }
-});
-
-test('collapsing conversations hides rows, errors and empty state; expansion restores retry and navigation', () => {
-  let retried = 0;
-  const props = { loose: [{ id: 7, title: 'Sohbet' }], pathname: '/sohbet/7', onOpen() {}, onRetry() { retried++; }, showHeading: false };
-  for (const status of ['loading', 'error', 'ready']) {
-    for (const loose of [props.loose, []]) {
-      const body = sections.ConversationsSection({ ...props, loose, status, expanded: false });
-      assert.equal(nodes(body).length, 1);
-    }
-  }
-  const error = sections.ConversationsSection({ ...props, status: 'error', expanded: true });
-  nodes(error).find((node) => node.props.label === 'Tekrar dene')!.props.onPress();
-  assert.equal(retried, 1);
-  const ready = sections.ConversationsSection({ ...props, status: 'ready', expanded: true });
-  const row = nodes(ready).find((node) => node.type === sections.SessionRow)!;
-  assert.equal(row.props.session.id, 7);
-  assert.equal(row.props.active, true);
-  const empty = sections.ConversationsSection({ ...props, loose: [], status: 'ready', expanded: true });
-  assert.ok(nodes(empty).some((node) => node.props.children === 'Henüz sohbet yok'));
-});
-
-test('sticky conversations heading toggles its body and keeps the preference through search', () => {
-  const h = sidebarHarness();
-  const children = () => nodes(h.render()).find((node) => node.type === 'ScrollView')!.props.children;
-  const heading = () => { const node = children()[5]; return node.type(node.props); };
-  assert.equal(children()[6].props.expanded, true);
-  heading().props.onPress();
-  assert.equal(children()[6].props.expanded, false);
-  assert.equal(heading().props.accessibilityState.expanded, false);
-  nodes(h.render()).find((node) => node.type === 'TextInput')!.props.onChangeText('Sohbet');
-  assert.ok(nodes(h.render()).some((node) => node.type === sections.SearchResultsSection));
-  nodes(h.render()).find((node) => node.props.accessibilityLabel === 'Aramayı temizle')!.props.onPress();
-  assert.equal(children()[6].props.expanded, false);
-  heading().props.onPress();
-  assert.equal(children()[6].props.expanded, true);
-  // Each toggle goes through the persisting hook (the value it passes is the one before the toggle).
-  assert.deepEqual(h.saved, [true, false]);
-});
-
 const chatRows = renderModule('./components/ChatListRow.tsx', {
-  react: { useSyncExternalStore: (_subscribe: unknown, snapshot: () => unknown) => snapshot() },
-  'react-native': native, '../../application/chat-activity.ts': activity,
-  '../../application/provider-brand.ts': providerBrand,
-  '../chat-list-row-model.ts': chatListModel, '../font.ts': { font: {}, sans }, '../theme.ts': theme,
-  '../agent-avatar-model.ts': { chatRowAvatar: () => null }, './AgentAvatar.tsx': { AgentAvatar: 'AgentAvatar' },
-  './ProviderLogo.tsx': { ProviderLogo: 'ProviderLogo' },
+  react: { useSyncExternalStore: (_subscribe: unknown, snapshot: () => unknown) => snapshot() }, 'react-native': native,
+  '../../application/chat-activity.ts': activity, '../chat-list-row-model.ts': chatListModel,
+  '../font.ts': { font: {}, sans }, '../theme.ts': theme, './SheetRow.tsx': { SheetRow: 'SheetRow' },
   './sidebar/ChatActivity.tsx': { ChatStatusIndicator: 'Indicator' },
 });
 
-test('large chat rows preserve status slots, desktop typography, metadata, preview and navigation', () => {
-  const session = { id: 42, title: 'Proje sohbeti', brand: 'codex', agentId: 'registered', createdAt: '2026-10-31T10:00:00Z' };
-  const now = new Date('2026-10-31T11:00:00Z');
-  for (const status of ['idle', 'running', 'awaiting'] as const) {
-    for (const active of [false, true]) {
-      activity.chatActivity.set(42, status);
-      let opened = 0;
-      const row = chatRows.ChatListRow({ session, now, active, preview: 'Son mesaj', onOpen: (id: number) => { opened = id; } });
-      const style = flatten(row.props.style);
-      assert.equal(style.minHeight, 56);
-      assert.equal(style.gap, 14);
-      assert.equal(style.paddingHorizontal, 12);
-      assert.equal(style.paddingVertical, 8);
-      assert.equal(style.backgroundColor, active ? theme.colors.surface : undefined);
-      assert.equal(row.props.accessibilityState.selected, active);
-      assert.equal(row.props.accessibilityLabel, status === 'idle' ? session.title : `${session.title}, ${status === 'running' ? 'Çalışıyor' : 'Onay bekliyor'}`);
-      const slot = nodes(row).find((node) => node.props.testID === 'chat-status-slot')!;
-      assert.equal(flatten(slot.props.style).width, 12);
-      assert.equal(flatten(slot.props.style).height, 12);
-      assert.equal(slot.props.children.props.status, status);
-      assert.equal(flatten(row.props.children[0].props.style).gap, 4);
-      const logo = nodes(row).find((node) => node.type === 'ProviderLogo')!;
-      assert.equal(logo.props.size, 36);
-      assert.equal(logo.props.brand, 'codex');
-      const texts = nodes(row).filter((node) => node.type === 'Text');
-      assert.deepEqual(texts.map((node) => node.props.children), ['Proje sohbeti', 'Codex · 1s', 'Son mesaj']);
-      for (const [index, size, height, color] of [[0, 15, 20, theme.colors.foreground], [1, 12, 16, theme.colors.textDim], [2, 12, 16, theme.colors.mutedForeground]] as const) {
-        assert.equal(texts[index]!.props.numberOfLines, 1);
-        assert.equal(flatten(texts[index]!.props.style).fontSize, size);
-        assert.equal(flatten(texts[index]!.props.style).lineHeight, height);
-        assert.equal(flatten(texts[index]!.props.style).color, color);
-      }
-      row.props.onPress();
-      assert.equal(opened, 42);
-    }
-  }
-  activity.chatActivity.set(42, 'idle');
-  for (const preview of [undefined, null, '']) {
-    const row = chatRows.ChatListRow({ session: { ...session, brand: 'unknown' }, now, preview, onOpen() {} });
-    assert.deepEqual(nodes(row).filter((node) => node.type === 'Text').map((node) => node.props.children), [session.title, '1s']);
-  }
-  const registered = chatRows.ChatListRow({ session, now, agents: [{ id: 'registered', name: 'Ajan' }], onOpen() {} });
-  assert.ok(nodes(registered).some((node) => node.props.children === 'Ajan · 1s'));
+test('a listed chat shows its last words and their time; what runs in it takes the place of the time', () => {
+  const now = new Date('2026-10-31T12:00:00Z');
+  const opened: number[] = [];
+  const draw = () => chatRows.ChatListRow({ session: { id: 7, title: 'Sohbet', createdAt: '2026-10-31T10:00:00Z' }, now, preview: 'Son söz', onOpen: (id: number) => opened.push(id) });
+  activity.chatActivity.set(7, 'idle');
+  const row = draw();
+  assert.equal(row.props.label, 'Sohbet');
+  assert.equal(row.props.detail, 'Son söz');
+  assert.ok(nodes(row.props.trailing).some((node) => node.props.children === '2s'));
+  row.props.onPress();
+  assert.deepEqual(opened, [7]);
+  activity.chatActivity.set(7, 'running');
+  assert.equal(draw().props.trailing.type, 'Indicator');
+  activity.chatActivity.set(7, 'idle');
 });
 
 test('chat row relative time matches desktop boundaries, future dates and invalid timestamps', () => {
@@ -497,9 +339,8 @@ test('chat row relative time matches desktop boundaries, future dates and invali
   assert.equal(chatListModel.formatRelativeTime('invalid', now), 'şimdi');
 });
 
-test('project chat list uses shared rows with server previews and preserves chat navigation', () => {
+test('the project page lists its chats with their last words; editing and deleting stand in its menu', () => {
   const session = { id: 8, title: 'Test sohbeti', brand: 'claude', createdAt: '2026-10-31T10:00:00Z', lastMessagePreview: 'Önizleme' };
-  const agents = [{ id: 'a1', name: 'Ajan' }];
   const routes: string[] = [];
   const mocks: Record<string, unknown> = {
     react: { useState: (initial: unknown) => [initial, () => {}] },
@@ -508,23 +349,16 @@ test('project chat list uses shared rows with server previews and preserves chat
     '../font.ts': { font: {}, sans }, '../theme.ts': theme, '../navigation.ts': { icons: {} },
     '../sidebar-context.ts': { useSidebarActions: () => ({}) }, '../container.ts': { container: {} },
     '../hooks/use-project-detail.ts': { useProjectDetail: () => ({ status: 'ready', project: { id: 4, name: 'Proje', instructions: '' }, sessions: [session] }) },
-    '../hooks/use-agents.ts': { useAgents: () => ({ agents }) },
-    '../agent-avatar-model.ts': { avatarFor: () => ({ kind: 'initial', name: 'Ajan' }) },
+    './SheetRow.tsx': { SheetRow: 'SheetRow', SheetGroup: 'SheetGroup' }, './Motion.tsx': { lift: {}, Press: 'Press' }, './LoadState.tsx': { LoadFailed: 'LoadFailed' },
+    '../../domain/places.ts': places,
   };
-  for (const name of ['BottomSheet', 'Button', 'EmptyState', 'IconButton', 'ProjectSourcesSection', 'ProjectFormSheet', 'Screen', 'ScreenHeader', 'SheetRow', 'ChatListRow']) {
-    mocks[`./${name}.tsx`] = { [name]: name };
-  }
-  mocks['../../domain/places.ts'] = places;
+  for (const name of ['BottomSheet', 'Button', 'ProjectSourcesSection', 'ProjectFormSheet', 'Screen', 'ScreenHeader', 'Section', 'ChatListRow']) mocks[`./${name}.tsx`] = { [name]: name };
   const { ProjectView } = renderModule('./components/ProjectView.tsx', mocks);
-  const tree = ProjectView({ config: {}, projectId: 4, title: 'Proje' });
-  const row = nodes(tree).find((node) => node.type === 'ChatListRow')!;
-  assert.deepEqual({ ...row.props.session }, { ...session });
+  const all = nodes(ProjectView({ config: {}, projectId: 4, title: 'Proje' }));
+  const row = all.find((node) => node.type === 'ChatListRow')!;
   assert.equal(row.props.preview, session.lastMessagePreview);
-  assert.equal(row.props.agents, agents);
-  assert.equal(flatten(nodes(tree).find((node) => node.props.children?.includes?.(row))!.props.style).gap, 4);
   row.props.onOpen(session.id);
-  assert.deepEqual(routes, [`/sohbet/8?title=${encodeURIComponent(session.title)}`]);
-  const sheetRows = nodes(tree).filter((node) => node.type === 'SheetRow');
-  assert.equal(sheetRows.length, 1);
-  assert.equal(sheetRows[0]!.props.label, 'Yeni sohbet');
+  all.find((node) => node.type === 'Press')!.props.onPress();
+  assert.deepEqual(routes, [`/sohbet/8?title=${encodeURIComponent(session.title)}`, '/?project=4&name=Proje']);
+  assert.deepEqual(all.filter((node) => node.type === 'SheetRow').map((node) => node.props.label), ['Projeyi düzenle', 'Projeyi sil']);
 });

@@ -21,6 +21,7 @@
     "@react-native-async-storage/async-storage": "2.2.0",
     "@ronradtke/react-native-markdown-display": "9.0.3",
     "expo": "~55.0.31",
+    "expo-clipboard": "~55.0.0",
     "expo-constants": "~55.0.17",
     "expo-crypto": "~55.0.19",
     "expo-document-picker": "~55.0.17",

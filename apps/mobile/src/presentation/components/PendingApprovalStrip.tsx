@@ -1,6 +1,6 @@
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { font, sans } from '../font.ts';
-import { colors, radius, spacing, typography } from '../theme.ts';
+import { colors, typography } from '../theme.ts';
 
 // A reminder above the composer while permission cards wait for an answer, so a
 // card scrolled out of sight (or a turn stuck on it) is never a mystery.
@@ -16,11 +16,8 @@ export function PendingApprovalStrip({ count, onView }: { count: number; onView:
 }
 
 const styles = StyleSheet.create({
-  strip: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderRadius: radius.lg, borderWidth: 1,
-    borderColor: colors.warning, paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
-  },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.warning },
-  label: { flex: 1, color: colors.warning, fontFamily: font.sans, fontSize: typography.fontSize.sm },
-  view: { color: colors.foreground, ...sans(typography.fontWeight.medium), fontSize: typography.fontSize.sm },
+  strip: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 22, backgroundColor: colors.surface, paddingHorizontal: 16 },
+  dot: { width: 9, height: 9, borderRadius: 4.5, backgroundColor: colors.foreground },
+  label: { flex: 1, color: colors.foreground, fontFamily: font.sans, fontSize: typography.fontSize.sm },
+  view: { color: colors.foreground, ...sans('500'), fontSize: typography.fontSize.sm },
 });

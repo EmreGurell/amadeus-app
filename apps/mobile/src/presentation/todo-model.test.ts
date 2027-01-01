@@ -9,7 +9,6 @@ import { sans } from './font-family.ts';
 import { toChatRows, type ChatRow } from './chat-view-model.ts';
 import { hiddenTodoIds, isTodoWrite, isTurnStart, todoEntries } from './todo-model.ts';
 import * as theme from './theme.ts';
-import * as commandResult from './command-result.ts';
 
 const item = (id: string, kind: TranscriptItem['kind'], extra: Partial<TranscriptItem> = {}): TranscriptItem => ({ id, kind, ...extra });
 const list = (...todos: [string, string, string?][]) => ({
@@ -130,7 +129,7 @@ function render(row: ChatRow) {
     './ContextGauge.tsx': { ContextGauge: 'ContextGauge' }, './PlanApprovalCard.tsx': { PlanApprovalCard: 'PlanApprovalCard' },
     './QuestionCard.tsx': { QuestionCard: 'QuestionCard' },
     './PluginInstallCard.tsx': { PluginInstallCard: 'PluginInstallCard' },
-    '../command-result.ts': commandResult,
+    './Steps.tsx': { Steps: 'Steps' },
   };
   const code = ts.transpileModule(readFileSync(new URL('./components/MessageRow.tsx', import.meta.url), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },

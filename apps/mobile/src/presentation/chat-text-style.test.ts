@@ -6,7 +6,6 @@ import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { sans } from './font-family.ts';
 import * as theme from './theme.ts';
-import * as commandResult from './command-result.ts';
 
 interface Element { type: any; props: Record<string, any> }
 const jsx = (type: any, props: Element['props']) => ({ type, props });
@@ -31,7 +30,7 @@ function load(file: string, mocks: Record<string, unknown>) {
 
 const fonts = { font: { mono: 'Menlo', sans: 'System' }, sans };
 
-test('user bubble is mono 14px, radius.lg and 95% of the column (user decision 1 Nov; desktop message.tsx:57-58)', () => {
+test('what the person wrote stands in a soft bubble in the reading size (Penpot 3.1)', () => {
   const { MessageRow } = load('./components/MessageRow.tsx', {
     'react/jsx-runtime': { jsx, jsxs: jsx },
     react: { useState: () => [false, () => {}], useEffect: () => {}, useRef: (current: unknown) => ({ current }) },
@@ -44,22 +43,19 @@ test('user bubble is mono 14px, radius.lg and 95% of the column (user decision 1
     './ContextGauge.tsx': { ContextGauge: 'ContextGauge' }, './PlanApprovalCard.tsx': { PlanApprovalCard: 'PlanApprovalCard' },
     './QuestionCard.tsx': { QuestionCard: 'QuestionCard' },
     './PluginInstallCard.tsx': { PluginInstallCard: 'PluginInstallCard' },
-    '../command-result.ts': commandResult,
+    './Steps.tsx': { Steps: 'Steps' },
   });
-  const bubble = nodes(MessageRow({ row: { key: 'u', kind: 'user', text: 'selam' } }))
-    .find((n) => n.type === 'Text' && n.props.children === 'selam')!;
-  const style = flatten(bubble.props.style);
-  assert.equal(style.fontFamily, 'Menlo');
-  assert.equal(style.fontSize, 14);
-  assert.equal(style.lineHeight, 20);
-  assert.equal(style.borderRadius, theme.radius.lg);
-  assert.equal(style.borderRadius, 10);
-  assert.equal(style.maxWidth, '95%');
-  assert.equal(style.paddingHorizontal, 16);
-  assert.equal(style.paddingVertical, 12);
+  const all = nodes(MessageRow({ row: { key: 'u', kind: 'user', text: 'selam' } }));
+  const words = all.find((n) => n.type === 'Text' && n.props.children === 'selam')!;
+  const bubble = all.find((n) => n.type === 'View' && n.props.children === words)!;
+  assert.equal(flatten(words.props.style).fontFamily, 'System');
+  assert.equal(flatten(words.props.style).fontSize, 17);
+  assert.equal(flatten(words.props.style).lineHeight, 25);
+  assert.equal(flatten(bubble.props.style).borderRadius, 24);
+  assert.equal(flatten(bubble.props.style).maxWidth, '82%');
 });
 
-test('assistant Markdown body is mono 14px with a 24px line; headings and inline code stay mono', () => {
+test('an answer is read in Inter 17 on 25; only code is mono', () => {
   const { markdownStyle } = load('./components/MarkdownText.tsx', {
     'react/jsx-runtime': { jsx, jsxs: jsx },
     react: { memo: (c: unknown) => c, useMemo: (f: () => unknown) => f() },
@@ -69,19 +65,9 @@ test('assistant Markdown body is mono 14px with a 24px line; headings and inline
     '../markdown-model.ts': { imagePlaceholder: () => '', safeLinkUrl: () => null },
     '../theme.ts': theme,
   });
-  assert.equal(markdownStyle.body.fontFamily, 'Menlo');
-  assert.equal(markdownStyle.body.fontSize, 14);
-  assert.equal(markdownStyle.body.lineHeight, 24);
-  assert.equal(markdownStyle.heading3.fontSize, 14);
-  assert.equal(markdownStyle.heading3.fontFamily, 'Menlo');
+  assert.equal(markdownStyle.body.fontFamily, 'System');
+  assert.equal(markdownStyle.body.fontSize, 17);
+  assert.equal(markdownStyle.body.lineHeight, 25);
+  assert.notEqual(markdownStyle.heading3.fontFamily, 'Menlo');
   assert.equal(markdownStyle.code_inline.fontFamily, 'Menlo');
-});
-
-test('message list spaces rows by 20 and the chat screen uses a 16 horizontal padding (desktop chat-messages.tsx:100)', () => {
-  const list = readFileSync(new URL('./components/MessageList.tsx', import.meta.url), 'utf8');
-  assert.match(list, /content: \{ gap: spacing\.xl,/);
-  assert.equal(theme.spacing.xl, 20);
-  const chat = readFileSync(new URL('./components/ChatView.tsx', import.meta.url), 'utf8');
-  assert.match(chat, /<Screen padding=\{spacing\.lg\}>/);
-  assert.equal(theme.spacing.lg, 16);
 });

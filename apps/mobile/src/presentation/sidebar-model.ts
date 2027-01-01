@@ -61,3 +61,9 @@ export function snippetParts(snippet: string, matchStart: number, matchLength: n
   }
   return { before: snippet.slice(0, matchStart), match: snippet.slice(matchStart, matchStart + matchLength), after: snippet.slice(matchStart + matchLength) };
 }
+
+/** A project's second line: "8 sohbet, 1 tanesi çalışıyor". */
+export function projectLine(chats: number, counts: { working: number; awaitingApproval: number }): string {
+  const now = counts.awaitingApproval > 0 ? `${counts.awaitingApproval} tanesi onay bekliyor` : counts.working > 0 ? `${counts.working} tanesi çalışıyor` : null;
+  return [chats === 0 ? 'Henüz sohbet yok' : `${chats} sohbet`, now].filter(Boolean).join(', ');
+}

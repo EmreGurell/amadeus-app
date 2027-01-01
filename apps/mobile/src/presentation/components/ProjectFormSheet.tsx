@@ -33,7 +33,7 @@ export function ProjectFormSheet({ visible, title, submitLabel, initial, onClose
     <View style={styles.form}>
       <Field label="Ad" value={values.name} onChangeText={(name) => setValues({ ...values, name })} maxLength={80} />
       <Field label="Talimat" value={values.instructions} onChangeText={(instructions) => setValues({ ...values, instructions })}
-        multiline style={styles.instructions} textAlignVertical="top" />
+        multiline style={styles.instructions} textAlignVertical="top" placeholder="Botların bu projede bilmesi gerekenler" />
       {error !== '' && <Text style={styles.error}>{error}</Text>}
       <Button label={busy ? 'Kaydediliyor' : submitLabel} disabled={!canSubmit} onPress={() => void submit()} />
     </View>
@@ -41,7 +41,7 @@ export function ProjectFormSheet({ visible, title, submitLabel, initial, onClose
 }
 
 const styles = StyleSheet.create({
-  form: { gap: spacing.md, paddingBottom: spacing.sm },
+  form: { gap: 18, paddingBottom: spacing.sm },
   instructions: { minHeight: 120, maxHeight: 220 },
   error: { color: colors.errorSoft, fontFamily: font.sans, fontSize: typography.fontSize.sm },
 });

@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -9,6 +10,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
   Req,
 } from '@nestjs/common';
@@ -66,6 +68,24 @@ export class RulesController {
     return this.rules.patch(
       parseRuleId(id),
       body,
+      new Date(),
+      requestIdentity(request),
+    );
+  }
+
+  /** Only the switch: the one edit a phone may make over the link to a computer. */
+  @Put(':id/enabled')
+  setEnabled(
+    @Param('id') id: string,
+    @Body() body: { enabled?: unknown } | null,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    if (typeof body?.enabled !== 'boolean') {
+      throw new BadRequestException('enabled true ya da false olmalı');
+    }
+    return this.rules.patch(
+      parseRuleId(id),
+      { enabled: body.enabled },
       new Date(),
       requestIdentity(request),
     );

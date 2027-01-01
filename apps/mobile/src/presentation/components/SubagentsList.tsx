@@ -45,7 +45,7 @@ function Row({ subagent, name, avatar, now, onOpen }: { subagent: Subagent; name
   // The avatar's name is also right for a raw brand participant.
   const notice = subagent.lastNotice && subagentNoticeLine(avatar.name, subagent.lastNotice.kind);
   return <TouchableOpacity accessibilityRole="button" accessibilityLabel={[name, status.label, ...(notice ? [notice] : [])].join(', ')} style={styles.row} onPress={() => onOpen(subagent)}>
-    <AgentAvatar avatar={avatar} />
+    <AgentAvatar avatar={avatar} size={40} shape="circle" />
     <View style={styles.body}>
       <Text numberOfLines={2} style={styles.task}>{displayTask(subagent.task, name)}</Text>
       <Text style={[styles.status, { color: toneColor[status.tone] }]}>{name} · {status.label}</Text>
@@ -56,17 +56,14 @@ function Row({ subagent, name, avatar, now, onOpen }: { subagent: Subagent; name
 }
 
 const styles = StyleSheet.create({
-  content: { gap: spacing.xl, paddingBottom: spacing['3xl'] },
-  section: { gap: spacing.sm },
-  heading: { color: colors.mutedForeground, ...sans(typography.fontWeight.medium), fontSize: typography.fontSize.sm },
-  empty: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm },
-  row: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.card, borderWidth: 1,
-    borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md,
-  },
-  body: { flex: 1, gap: spacing.xs },
-  task: { color: colors.foreground, fontFamily: font.sans, fontSize: typography.fontSize.base, lineHeight: typography.lineHeight.base },
+  content: { gap: spacing['2xl'], paddingBottom: spacing['3xl'] },
+  section: { gap: spacing.xs },
+  heading: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm, lineHeight: typography.lineHeight.sm },
+  empty: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm, lineHeight: typography.lineHeight.sm },
+  row: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: spacing.sm },
+  body: { flex: 1, minWidth: 0 },
+  task: { color: colors.foreground, ...sans('500'), fontSize: typography.fontSize.base, lineHeight: typography.lineHeight.base },
   status: { fontFamily: font.sans, fontSize: typography.fontSize.sm, lineHeight: typography.lineHeight.sm },
   notice: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm, lineHeight: typography.lineHeight.sm },
-  time: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm, fontVariant: ['tabular-nums'] },
+  time: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm, lineHeight: typography.lineHeight.sm, fontVariant: ['tabular-nums'] },
 });

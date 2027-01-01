@@ -4,10 +4,10 @@ import test from 'node:test';
 import { URL } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
+import { sans } from './font-family.ts';
 import * as theme from './theme.ts';
 
-// Light render test of components/Composer.tsx: the "Plan modu" switch exists only when a handler is passed
-// (ChatView passes one only for a Claude target; see application/chat-plan-mode.test.ts for that rule).
+// Light render test of components/Composer.tsx.
 interface Element { type: any; props: Record<string, any> }
 const jsx = (type: any, props: Element['props']) => ({ type, props });
 function nodes(root: any): Element[] {
@@ -19,11 +19,11 @@ function renderComposer(props: Record<string, unknown>): Element[] {
   const exports: Record<string, any> = {};
   const mocks: Record<string, unknown> = {
     'react/jsx-runtime': { jsx, jsxs: jsx },
-    'react-native': { StyleSheet: { create: (s: unknown) => s }, TextInput: 'TextInput', View: 'View' },
-    '../font.ts': { font: { sans: 'System' } },
+    'react-native': { StyleSheet: { create: (s: unknown) => s }, Text: 'Text', TextInput: 'TextInput', View: 'View', useColorScheme: () => 'dark' },
+    '../font.ts': { font: { sans: 'System' }, sans },
     '../navigation.ts': { icons: { send: 'arrow-up', stop: 'square' } },
     '../theme.ts': theme,
-    './IconButton.tsx': { IconButton: 'IconButton' },
+    './Icon.tsx': { Icon: 'Icon' }, './Motion.tsx': { Beam: 'Beam', Press: 'Press' },
   };
   const code = ts.transpileModule(readFileSync(new URL('./components/Composer.tsx', import.meta.url), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
@@ -34,29 +34,30 @@ function renderComposer(props: Record<string, unknown>): Element[] {
   } });
   return nodes(exports.Composer({ value: '', onChangeText() {}, onSubmit() {}, ...props }));
 }
-const planButton = (all: Element[]) => all.find((n) => n.type === 'IconButton' && n.props.label === 'Plan modu');
+const pressed = (all: Element[], label: string) => all.find((n) => n.type === 'Press' && n.props.label === label);
 
-test('no plan switch without a handler (non-Claude target)', () => {
-  assert.equal(planButton(renderComposer({ onAttach() {} })), undefined);
+test('the plan chip is there only while plan mode is on, and a touch turns it off', () => {
+  let off = 0;
+  assert.equal(pressed(renderComposer({ onPlanOff() {} }), 'Plan modunu kapat'), undefined);
+  pressed(renderComposer({ planMode: true, onPlanOff: () => { off += 1; } }), 'Plan modunu kapat')!.props.onPress();
+  assert.equal(off, 1);
 });
 
-test('send and stop are round like desktop (chat-screen.tsx:152); attach and plan are rounded squares', () => {
-  const all = renderComposer({ onAttach() {}, onPlanMode() {}, onStop() {}, streaming: true });
-  const named = (label: string) => all.find((n) => n.type === 'IconButton' && n.props.label === label)!;
-  assert.equal(named('Durdur').props.shape, 'circle');
-  assert.equal(named('Dosya ekle').props.shape, undefined);
-  assert.equal(named('Plan modu').props.shape, undefined);
-  assert.equal(renderComposer({ value: 'x' }).find((n) => n.props.label === 'Gönder')!.props.shape, 'circle');
+test('"+" needs something to open, and the model is a button only while it can be changed', () => {
+  assert.equal(pressed(renderComposer({}), 'Ekle'), undefined);
+  assert.ok(pressed(renderComposer({ onPlus() {} }), 'Ekle'));
+  const model = { name: 'Opus', effort: 'Yüksek' };
+  assert.ok(pressed(renderComposer({ model: { ...model, onPress() {} } }), 'Model: Opus, Yüksek'));
+  const fixed = renderComposer({ model });
+  assert.equal(pressed(fixed, 'Model: Opus, Yüksek'), undefined);
+  assert.ok(fixed.some((n) => n.type === 'Text' && n.props.children === 'Opus'));
 });
 
-test('the switch shows its state and toggles it', () => {
-  const calls: boolean[] = [];
-  const off = planButton(renderComposer({ onPlanMode: (on: boolean) => calls.push(on) }))!;
-  assert.equal(off.props.active, false);
-  off.props.onPress();
-  const on = planButton(renderComposer({ planMode: true, onPlanMode: (v: boolean) => calls.push(v) }))!;
-  assert.equal(on.props.active, true);
-  on.props.onPress();
-  assert.deepEqual(calls, [true, false]);
-  assert.ok(on.props.size >= 36);
+test('an empty draft offers to stop a running turn, a typed one is sent; without text there is nothing to send', () => {
+  const running = renderComposer({ onStop() {}, streaming: true });
+  assert.equal(pressed(running, 'Durdur')!.props.disabled, false);
+  assert.equal(running.find((n) => n.type === 'Beam')!.props.on, true);
+  assert.equal(pressed(renderComposer({ value: 'x', onStop() {}, streaming: true }), 'Gönder')!.props.disabled, false);
+  assert.equal(pressed(renderComposer({}), 'Gönder')!.props.disabled, true);
+  assert.equal(pressed(renderComposer({ value: 'x', sendBlocked: true }), 'Gönder')!.props.disabled, true);
 });

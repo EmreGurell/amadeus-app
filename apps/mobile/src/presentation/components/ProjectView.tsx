@@ -3,46 +3,45 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { MobileConnectionConfig } from '../../domain/entities.ts';
 import { appChatIdFor } from '../../domain/places.ts';
-import { font, sans } from '../font.ts';
+import { font } from '../font.ts';
 import { useProjectDetail } from '../hooks/use-project-detail.ts';
-import { useAgents } from '../hooks/use-agents.ts';
 import { icons } from '../navigation.ts';
 import { useSidebarActions } from '../sidebar-context.ts';
 import { colors, spacing, typography } from '../theme.ts';
 import { container } from '../container.ts';
 import { BottomSheet } from './BottomSheet.tsx';
 import { Button } from './Button.tsx';
-import { EmptyState } from './EmptyState.tsx';
-import { IconButton } from './IconButton.tsx';
+import { LoadFailed } from './LoadState.tsx';
+import { lift, Press } from './Motion.tsx';
 import { ProjectSourcesSection } from './ProjectSourcesSection.tsx';
 import { ProjectFormSheet } from './ProjectFormSheet.tsx';
 import { Screen } from './Screen.tsx';
 import { ScreenHeader } from './ScreenHeader.tsx';
-import { SheetRow } from './SheetRow.tsx';
-import { avatarFor } from '../agent-avatar-model.ts';
+import { Section } from './Section.tsx';
+import { SheetGroup, SheetRow } from './SheetRow.tsx';
 import { ChatListRow } from './ChatListRow.tsx';
 import { Icon } from './Icon.tsx';
+
+// The time iOS needs to put one sheet away before the next may come.
+const SHEET_SWAP_MS = 400;
 
 // One chat project: its instructions, the chats inside it, and edit/delete.
 export function ProjectView({ config, projectId, title }: { config: MobileConnectionConfig; projectId: number; title: string }) {
   const router = useRouter();
   const sidebar = useSidebarActions();
   const detail = useProjectDetail(config, projectId);
-  const { agents } = useAgents(config);
+  const [menu, setMenu] = useState(false);
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
   const now = new Date();
 
-  if (detail.status === 'loading') return <Screen><ScreenHeader title={title} /><View style={styles.fill} /></Screen>;
+  if (detail.status === 'loading') return <Screen><ScreenHeader title={title} back="/projeler" /></Screen>;
   const project = detail.project;
   if (detail.status !== 'ready' || !project) {
     return <Screen>
-      <ScreenHeader title={title} />
-      <View style={styles.center}>
-        <EmptyState icon="CloudOff" title={detail.status === 'missing' ? 'Proje bulunamadı' : 'Yüklenemedi'} />
-        <IconButton icon={icons.refresh} label="Tekrar dene" onPress={detail.retry} />
-      </View>
+      <ScreenHeader title={title} back="/projeler" />
+      <LoadFailed title={detail.status === 'missing' ? 'Proje bulunamadı' : 'Yüklenemedi'} onRetry={detail.retry} />
     </Screen>;
   }
 
@@ -58,26 +57,29 @@ export function ProjectView({ config, projectId, title }: { config: MobileConnec
     }
   };
 
+  const newChat = () => router.push(`/?project=${projectId}&name=${encodeURIComponent(project.name)}${project.repoPath ? `&repo=${encodeURIComponent(project.repoPath)}` : ''}` as never);
   return <Screen>
-    <ScreenHeader title={project.name} subtitle={project.repoName ?? undefined}
-      right={<IconButton icon="MoreHorizontal" strokeWidth={1.7} label="Projeyi düzenle" onPress={() => setEditing(true)} />} />
-    <ScrollView contentContainerStyle={styles.content}>
-      <Text style={styles.heading}>Talimat</Text>
-      <Text selectable style={project.instructions ? styles.body : styles.muted}>
-        {project.instructions || 'Bu projede talimat yok.'}
-      </Text>
-      <Text style={styles.heading}>Sohbetler</Text>
-      <SheetRow label="Yeni sohbet" detail="Bu projenin talimatı ve kaynaklarıyla" chevron
-        onPress={() => router.push(`/?project=${projectId}&name=${encodeURIComponent(project.name)}${project.repoPath ? `&repo=${encodeURIComponent(project.repoPath)}` : ''}` as never)} />
-      {detail.sessions.length === 0 && <Text style={styles.muted}>Henüz sohbet yok</Text>}
-      <View style={styles.chats}>
-        {detail.sessions.map((row) => ({ ...row, id: appChatIdFor(config, row.id) })).map((session) => <ChatListRow key={session.id} session={session} now={now} agents={agents}
-          avatarOf={(agentId) => avatarFor({ agents, config, agentId })}
+    <ScreenHeader title={project.name} subtitle={project.repoName ?? undefined} back="/projeler" actions={[{ icon: icons.more, label: 'Diğer', onPress: () => setMenu(true) }]} />
+    <ScrollView style={styles.list} contentContainerStyle={styles.content}>
+      <Section title="Talimat"><Text selectable style={project.instructions ? styles.body : styles.muted}>{project.instructions || 'Bu projede talimat yok.'}</Text></Section>
+      <Section title="Sohbetler">
+        {detail.sessions.length === 0 && <Text style={styles.muted}>Henüz sohbet yok</Text>}
+        {detail.sessions.map((row) => ({ ...row, id: appChatIdFor(config, row.id) })).map((session) => <ChatListRow key={session.id} session={session} now={now}
           preview={session.lastMessagePreview}
           onOpen={() => router.push(`/sohbet/${session.id}?title=${encodeURIComponent(session.title)}` as never)} />)}
-      </View>
+      </Section>
       <ProjectSourcesSection config={config} projectId={projectId} />
     </ScrollView>
+    <View style={styles.dock}><Press label="Bu projede yeni sohbet" onPress={newChat} style={[styles.newChat, lift]}>
+      <Text style={styles.newChatText}>Bu projede yeni sohbet</Text>
+      <View style={styles.newChatIcon}><Icon name="SquarePen" size={20} color={colors.primaryForeground} /></View>
+    </Press></View>
+    <BottomSheet visible={menu} title={project.name} onClose={() => setMenu(false)}>
+      <SheetGroup>
+        <SheetRow icon="Pencil" label="Projeyi düzenle" onPress={() => { setMenu(false); setTimeout(() => setEditing(true), SHEET_SWAP_MS); }} />
+        <SheetRow icon="Trash2" label="Projeyi sil" danger onPress={() => { setMenu(false); setDeleteError(''); setTimeout(() => setDeleting(true), SHEET_SWAP_MS); }} />
+      </SheetGroup>
+    </BottomSheet>
     <ProjectFormSheet visible={editing} title="Projeyi düzenle" submitLabel="Kaydet" initial={{ name: project.name, instructions: project.instructions }}
       onClose={() => setEditing(false)}
       onSubmit={async (values) => {
@@ -90,19 +92,18 @@ export function ProjectView({ config, projectId, title }: { config: MobileConnec
       {deleteError !== '' && <Text style={styles.error}>{deleteError}</Text>}
       <Button label="Sil" variant="destructive" style={styles.danger} onPress={() => void remove()} />
     </BottomSheet>
-    <Button label="Projeyi sil" variant="ghost" icon={<Icon name="Trash2" size={14} color={colors.mutedForeground} strokeWidth={1.7} />}
-      onPress={() => { setDeleteError(''); setDeleting(true); }} />
   </Screen>;
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
-  chats: { gap: 4 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md },
-  content: { gap: spacing.sm, paddingVertical: spacing.lg },
-  heading: { color: colors.mutedForeground, ...sans(typography.fontWeight.medium), fontSize: typography.fontSize.sm, marginTop: spacing.md },
-  body: { color: colors.foreground, fontFamily: font.sans, fontSize: typography.fontSize.base, lineHeight: 21 },
-  muted: { color: colors.textDim, fontFamily: font.sans, fontSize: typography.fontSize.base },
+  list: { marginTop: -spacing.lg },
+  content: { paddingBottom: spacing.xl },
+  body: { color: colors.foreground, fontFamily: font.sans, fontSize: typography.fontSize.base, lineHeight: typography.lineHeight.base },
+  muted: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm, lineHeight: typography.lineHeight.sm },
   error: { color: colors.errorSoft, fontFamily: font.sans, fontSize: typography.fontSize.sm, paddingTop: spacing.sm },
   danger: { marginTop: spacing.lg },
+  dock: { marginHorizontal: -10 },
+  newChat: { minHeight: 56, borderRadius: 28, flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 8, backgroundColor: colors.composerSurface, borderWidth: 1, borderColor: colors.border },
+  newChatText: { flex: 1, color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.base },
+  newChatIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
 });

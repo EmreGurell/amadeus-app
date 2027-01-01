@@ -24,13 +24,13 @@ function Line({ line }: { line: SubagentLine }) {
     case 'tool': {
       const icon = line.failed ? 'CircleX' : line.completed ? 'Check' : 'LoaderCircle';
       return <View style={styles.tool}>
-        <Icon name={icon} size={14} color={line.failed ? colors.error : line.completed ? colors.success : colors.warning} />
+        <Icon name={icon} size={18} color={line.failed ? colors.error : line.completed ? colors.success : colors.warning} />
         <Text numberOfLines={2} style={styles.toolText}>{line.text}</Text>
       </View>;
     }
     case 'approval':
       return <View style={styles.tool}>
-        <Icon name="ShieldCheck" size={14} color={line.failed ? colors.error : line.completed ? colors.success : colors.warning} />
+        <Icon name="ShieldCheck" size={18} color={line.failed ? colors.error : line.completed ? colors.success : colors.warning} />
         <Text numberOfLines={3} style={styles.toolText}>{line.completed ? line.text : `${line.text} — onay bekliyor`}</Text>
       </View>;
     // Its notices, files and pages to the person (H7.3e-1): the main chat's own rows.
@@ -46,13 +46,13 @@ function Line({ line }: { line: SubagentLine }) {
 }
 
 const styles = StyleSheet.create({
-  content: { gap: spacing.md, paddingBottom: spacing['3xl'] },
-  task: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.panelBorder, borderRadius: radius.md, padding: spacing.md, gap: spacing.xs },
-  taskLabel: { color: colors.textDim, fontFamily: font.sans, fontSize: typography.fontSize.xs },
-  taskText: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm, lineHeight: typography.lineHeight.base },
-  text: { color: colors.foreground, fontFamily: font.sans, fontSize: typography.fontSize.base, lineHeight: typography.lineHeight.md },
-  tool: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.secondary, borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
-  toolText: { flex: 1, color: colors.mutedForeground, fontFamily: font.mono, fontSize: typography.fontSize.sm },
-  error: { color: colors.errorSoft, fontFamily: font.sans, fontSize: typography.fontSize.sm },
-  note: { color: colors.textDim, fontFamily: font.sans, fontSize: typography.fontSize.xs, textAlign: 'center' },
+  content: { gap: spacing.lg, paddingBottom: spacing['3xl'] },
+  task: { backgroundColor: colors.pickerSelected, borderRadius: radius['2xl'], paddingHorizontal: 17, paddingVertical: spacing.md, gap: 2 },
+  taskLabel: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm, lineHeight: typography.lineHeight.sm },
+  taskText: { color: colors.foreground, fontFamily: font.sans, fontSize: typography.fontSize.base, lineHeight: typography.lineHeight.base },
+  text: { color: colors.foreground, fontFamily: font.sans, fontSize: typography.fontSize.base, lineHeight: typography.lineHeight.base },
+  tool: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 32 },
+  toolText: { flex: 1, color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm, lineHeight: typography.lineHeight.sm },
+  error: { color: colors.errorSoft, fontFamily: font.sans, fontSize: typography.fontSize.sm, lineHeight: typography.lineHeight.sm },
+  note: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm, lineHeight: typography.lineHeight.sm, textAlign: 'center' },
 });

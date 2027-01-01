@@ -3,9 +3,8 @@ import type { MobileConnectionConfig } from '../domain/entities.ts';
 import type { RoomMessage, RoomsRepository, RoomSummary } from '../domain/subagents.ts';
 import { authorizedGet } from './http-client.ts';
 
-// GET /v1/rooms and /v1/rooms/{id}/messages. NOT wired in the container yet: the backend's device allowlist
-// (gateway-proxy.ts DEVICE_ALLOWLIST) does not let a paired device call them, so the app uses the fixture
-// repository until that allowlist grows two read-only entries. The mapping below is ready for that day.
+// GET /v1/rooms and /v1/rooms/{id}/messages; a server older than the phone's permission for them answers 403.
+const PAGE = 500;
 interface RoomParticipantDto { agent_id: string; running?: boolean; left_at?: string | null }
 interface RoomDto {
   id: string;
@@ -50,13 +49,19 @@ export function mapRoomMessage(dto: RoomMessageDto): RoomMessage {
 
 export function createHttpRoomsRepository(fetcher: typeof fetch = appFetch, basePath = '/gateway/v1'): RoomsRepository {
   return {
-    source: 'live',
     async list(config: MobileConnectionConfig, signal?: AbortSignal): Promise<RoomSummary[]> {
       return (await authorizedGet<RoomDto[]>(config, `${basePath}/rooms`, fetcher, signal)).map(mapRoom);
     },
     async messages(config: MobileConnectionConfig, roomId: string, signal?: AbortSignal): Promise<RoomMessage[]> {
-      const dto = await authorizedGet<{ messages?: RoomMessageDto[] }>(config, `${basePath}/rooms/${encodeURIComponent(roomId)}/messages?limit=500`, fetcher, signal);
-      return (dto.messages ?? []).map(mapRoomMessage);
+      // Oldest first, a page at a time, up to the newest.
+      const all: RoomMessageDto[] = [];
+      for (;;) {
+        const after = all.length > 0 ? `&after_seq=${all.at(-1)!.seq}` : '';
+        const page = (await authorizedGet<{ messages?: RoomMessageDto[] | null }>(config,
+          `${basePath}/rooms/${encodeURIComponent(roomId)}/messages?limit=${PAGE}${after}`, fetcher, signal)).messages ?? [];
+        all.push(...page);
+        if (page.length < PAGE) return all.map(mapRoomMessage);
+      }
     },
   };
 }

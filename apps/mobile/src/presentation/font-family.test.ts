@@ -11,6 +11,7 @@ test('every theme weight maps to its own Inter family and never carries fontWeig
   assert.deepEqual(sans(typography.fontWeight.regular), { fontFamily: 'Inter_400Regular' });
   assert.deepEqual(sans(typography.fontWeight.medium), { fontFamily: 'Inter_500Medium' });
   assert.deepEqual(sans(typography.fontWeight.semibold), { fontFamily: 'Inter_600SemiBold' });
+  assert.deepEqual(sans(typography.fontWeight.bold), { fontFamily: 'Inter_700Bold' });
   assert.deepEqual(sans(), { fontFamily: 'Inter_400Regular' });
   assert.deepEqual(Object.keys(sansFamilies).sort(), Object.values(typography.fontWeight).sort());
 });
@@ -29,9 +30,9 @@ function renderGate(useFontsResult: [boolean, Error | null]) {
   const mocks: Record<string, unknown> = {
     'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'Fragment' },
     '@expo-google-fonts/inter': {
-      Inter_400Regular: 1, Inter_500Medium: 2, Inter_600SemiBold: 3,
+      Inter_400Regular: 1, Inter_500Medium: 2, Inter_600SemiBold: 3, Inter_700Bold: 4,
       useFonts(map: Record<string, number>) {
-        assert.deepEqual(Object.keys(map), ['Inter_400Regular', 'Inter_500Medium', 'Inter_600SemiBold']);
+        assert.deepEqual(Object.keys(map), ['Inter_400Regular', 'Inter_500Medium', 'Inter_600SemiBold', 'Inter_700Bold']);
         return useFontsResult;
       },
     },

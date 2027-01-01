@@ -119,7 +119,7 @@ test('fixed sheet has horizontal tabs and search in the pinned header; unsupport
   const h = harness();
   const tree = h.render();
   assert.equal(tree.props.fixedHeight, true);
-  assert.deepEqual(tabs(tree).map((node) => nodes(node).find((child) => child.type === 'Text')!.props.children), ['Claude', 'Codex', 'Ollama', 'Agents']);
+  assert.deepEqual(tabs(tree).map((node) => nodes(node).find((child) => child.type === 'Text')!.props.children), ['Claude', 'Codex', 'Ollama', 'Ajanlar']);
   assert.deepEqual(tabs(tree).map((node) => node.props.accessibilityState.disabled), [false, true, true, false]);
   assert.equal(tabs(tree)[3]!.props.accessibilityState.selected, true);
   assert.ok(nodes(tree.props.header).some((node) => node.type === 'ScrollView' && node.props.horizontal));
@@ -373,7 +373,7 @@ test('catalog hook keeps accounts and lists per paired server and drops a late a
   assert.deepEqual({ ...render().catalogs }, {});
 });
 
-test('fixed sheet keeps the 70 percent frame and scrolls internally with safe-area and keyboard handling', () => {
+test('fixed sheet keeps the 78 percent frame and scrolls internally with safe-area and keyboard handling', () => {
   for (const fixedHeight of [false, true]) for (const scenario of [
     { os: 'ios', rootHeight: 800, keyboard: 0, lift: 0 },
     { os: 'ios', rootHeight: 800, keyboard: 300, lift: 300 },
@@ -381,8 +381,8 @@ test('fixed sheet keeps the 70 percent frame and scrolls internally with safe-ar
     { os: 'android', rootHeight: 500, keyboard: 300, lift: 0 },
   ]) {
     const { BottomSheet } = renderModule('./components/BottomSheet.tsx', {
-      react: { useState: () => [scenario.rootHeight, () => {}] },
-      'react-native': { ...native, Platform: { OS: scenario.os } },
+      react: { useState: () => [scenario.rootHeight, () => {}], useEffect: () => {}, useRef: (current: unknown) => ({ current }) },
+      'react-native': { ...native, Animated: { View: 'Animated.View', Value: class { interpolate() { return 0; } } }, useWindowDimensions: () => ({ height: 800 }), Platform: { OS: scenario.os } },
       'react-native-safe-area-context': { useSafeAreaInsets: () => ({ bottom: 34 }) },
       '../hooks/use-keyboard-height.ts': { useKeyboardHeight: () => scenario.keyboard },
       '../font.ts': { font: {}, sans }, '../theme.ts': theme,
@@ -396,9 +396,9 @@ test('fixed sheet keeps the 70 percent frame and scrolls internally with safe-ar
     assert.equal(flatten(root.props.style).paddingBottom, scenario.lift);
     const sheet: Element = root.props.children[1];
     const style = flatten(sheet.props.style);
-    assert.equal(style.maxHeight, '70%');
-    assert.equal(style.height, fixedHeight ? '70%' : undefined);
-    assert.equal(style.paddingBottom, 34 + theme.spacing.lg);
+    assert.equal(style.maxHeight, '78%');
+    assert.equal(style.height, fixedHeight ? '78%' : undefined);
+    assert.equal(style.paddingBottom, 34 + theme.spacing.md);
     assert.equal(sheet.props.children.at(-2), header);
     const scroll: Element = sheet.props.children.at(-1);
     assert.equal(scroll.props.ref, scrollRef);

@@ -40,16 +40,16 @@ export function RoomsList({ rooms, nameOf, avatarFor, now, onOpen }: {
 }
 
 const styles = StyleSheet.create({
-  content: { gap: spacing.sm, paddingBottom: spacing['3xl'] },
-  row: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
+  content: { paddingBottom: spacing['3xl'] },
+  row: { paddingVertical: 14, gap: 6 },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
-  title: { flex: 1, color: colors.foreground, ...sans(typography.fontWeight.medium), fontSize: typography.fontSize.md },
-  status: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm },
-  preview: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.base, lineHeight: typography.lineHeight.base },
+  title: { flex: 1, color: colors.foreground, ...sans('500'), fontSize: typography.fontSize.base, lineHeight: typography.lineHeight.base },
+  status: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm, lineHeight: typography.lineHeight.sm },
+  preview: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm, lineHeight: typography.lineHeight.sm },
   bottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  time: { color: colors.textDim, fontFamily: font.sans, fontSize: typography.fontSize.sm },
+  time: { color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm, lineHeight: typography.lineHeight.sm },
   avatars: { flexDirection: 'row', alignItems: 'center' },
-  // The card-coloured ring around each overlapping square: avatar radius (md) plus the 2px ring.
-  avatar: { borderRadius: radius.lg, borderWidth: 2, borderColor: colors.card },
-  extra: { marginLeft: spacing.sm, color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm },
+  // The page-coloured ring around each overlapping square.
+  avatar: { borderRadius: radius.md + 2, borderWidth: 2, borderColor: colors.background },
+  extra: { marginLeft: spacing.sm, color: colors.mutedForeground, fontFamily: font.sans, fontSize: typography.fontSize.sm, lineHeight: typography.lineHeight.sm },
 });

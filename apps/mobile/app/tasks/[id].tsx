@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { StyleSheet, Text } from 'react-native';
 import { colors, typography } from '../../src/presentation/theme.ts';
 import { font } from '../../src/presentation/font.ts';
@@ -8,7 +8,6 @@ import { useConnectionConfig } from '../../src/presentation/hooks/use-connection
 import { useTaskDetail } from '../../src/presentation/hooks/use-task-detail.ts';
 
 export default function TaskDetailRoute() {
-  const router = useRouter();
   const { id, agentName } = useLocalSearchParams<{ id: string; agentName?: string }>();
   const taskId = Number(id);
   const { config } = useConnectionConfig();
@@ -24,7 +23,6 @@ export default function TaskDetailRoute() {
       loading={detail.loading}
       error={detail.error}
       agentName={agentName}
-      onBack={() => router.back()}
       onRefresh={() => void detail.refresh()}
       onReview={detail.review}
       reviewBusy={detail.reviewBusy}

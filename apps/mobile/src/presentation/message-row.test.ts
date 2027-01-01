@@ -7,7 +7,6 @@ import ts from 'typescript';
 import { sans } from './font-family.ts';
 import { toChatRows, type ToolEntry } from './chat-view-model.ts';
 import * as theme from './theme.ts';
-import * as commandResult from './command-result.ts';
 
 interface Element { type: any; props: Record<string, any> }
 const jsx = (type: any, props: Element['props']) => ({ type, props });
@@ -32,7 +31,7 @@ function toolHarness(entry: ToolEntry) {
     '../theme.ts': theme, './MarkdownText.tsx': { MarkdownText: 'MarkdownText' },
     './ContextGauge.tsx': { ContextGauge: 'ContextGauge' }, './PlanApprovalCard.tsx': { PlanApprovalCard: 'PlanApprovalCard' },
     './QuestionCard.tsx': { QuestionCard: 'QuestionCard' }, './PluginInstallCard.tsx': { PluginInstallCard: 'PluginInstallCard' },
-    '../command-result.ts': commandResult,
+    './Steps.tsx': { Steps: 'Steps' },
   };
   const code = ts.transpileModule(readFileSync(new URL('./components/MessageRow.tsx', import.meta.url), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
@@ -132,98 +131,13 @@ test('a page row shows title, version, size, time and where it can be seen, as p
   assert.deepEqual(bare.filter((node) => node.type === 'Text').map((node) => node.props.children), ['Rapor', 'Açılacak sayfa yok']);
 });
 
-test('command rows show label and purpose instead of the raw command; details hold tool, parameters and the complete selectable command', () => {
-  const command = `  printf 'hello'\n\t${'x'.repeat(5000)} `;
-  const input = { command, description: 'Selam yaz' };
-  const row = toChatRows([{ id: 'a', kind: 'tool', tool: 'Bash', input }], true)[0]!;
-  assert.ok(row.kind === 'tool');
-  const render = toolHarness(row.entry);
-  const button = () => render().find(n => n.type === 'TouchableOpacity')!;
-  const fullCommand = () => render().find(n => n.props.accessibilityLabel === 'Komut');
-  assert.equal(render().find(n => n.type === 'Icon')!.props.name, 'SquareTerminal');
-  assert.ok(render().some(n => n.type === 'Text' && n.props.children === 'Komut çalıştır'));
-  const description = render().find(n => n.type === 'Text' && n.props.children === '| Selam yaz')!;
-  assert.equal(description.props.numberOfLines, 1);
-  assert.equal(description.props.ellipsizeMode, 'tail');
-  assert.equal(flatten(description.props.style).flex, 1);
-  assert.equal(flatten(description.props.style).color, theme.colors.textDim);
-  assert.ok(render().some(n => n.type === 'Text' && n.props.children === 'Çalışıyor'));
-  assert.equal(render().some(n => n.props.children === command), false);
-  assert.ok(flatten(button().props.style).minHeight >= 40);
-  assert.equal(button().props.disabled, false);
-  assert.equal(fullCommand(), undefined);
-  button().props.onPress();
-  assert.equal(button().props.accessibilityState.expanded, true);
-  assert.equal(fullCommand()!.props.children, command);
-  assert.equal(fullCommand()!.props.selectable, true);
-  assert.equal(fullCommand()!.props.numberOfLines, undefined);
-  assert.equal(render().find(n => n.props.accessibilityLabel === 'Araç')!.props.children, 'Bash');
-  assert.equal(render().find(n => n.props.accessibilityLabel === 'Parametreler')!.props.children, JSON.stringify(input, null, 2));
-  button().props.onPress();
-  assert.equal(fullCommand(), undefined);
-});
-
-test('a parameter-only tool row is expandable and shows the kind icon; failures turn label, icon and status red', () => {
-  const row = toChatRows([{ id: 'a', kind: 'tool', tool: 'mcp__docs__read', input: { id: 7 }, isError: true, completed: true }], false)[0]!;
-  assert.ok(row.kind === 'tool');
-  const render = toolHarness(row.entry);
-  const button = () => render().find(n => n.type === 'TouchableOpacity')!;
-  assert.equal(button().props.disabled, false);
-  assert.equal(render().find(n => n.type === 'Icon')!.props.name, 'FileSearch');
-  assert.equal(render().find(n => n.type === 'Icon')!.props.color, theme.colors.error);
-  const label = render().find(n => n.type === 'Text' && n.props.children === 'İçeriği oku')!;
-  assert.equal(flatten(label.props.style).color, theme.colors.error);
-  const status = render().find(n => n.type === 'Text' && n.props.children === 'Hata')!;
-  assert.equal(flatten(status.props.style).color, theme.colors.error);
-  assert.equal(render().some(n => n.props.accessibilityLabel === 'Parametreler'), false);
-  button().props.onPress();
-  assert.equal(render().find(n => n.props.accessibilityLabel === 'Parametreler')!.props.children, JSON.stringify({ id: 7 }, null, 2));
-});
-
-test('each activity kind maps to its lucide icon (desktop message-parts.tsx:813-819, strokeWidth 1.75)', () => {
-  for (const [tool, icon] of [['Bash', 'SquareTerminal'], ['Read', 'FileSearch'], ['Grep', 'Search'], ['Edit', 'Pencil'],
-    ['WebFetch', 'Globe2'], ['mcp__x__y', 'Plug'], ['custom', 'Wrench']] as const) {
-    const row = toChatRows([{ id: 'a', kind: 'tool', tool }], false)[0]!;
-    assert.ok(row.kind === 'tool');
-    const mark = toolHarness(row.entry)().find(n => n.type === 'Icon')!;
-    assert.equal(mark.props.name, icon, tool);
-    assert.equal(mark.props.strokeWidth, 1.75, tool);
-  }
-});
-
-test('command expansion keeps output and refusal notes; output-only rows still expand and empty rows stay disabled', () => {
-  for (const command of [undefined, 'printf done']) {
-    const entry: ToolEntry = { key: 'a', name: 'Bash', status: 'error', detail: 'output', note: 'denied',
-      kind: 'command', label: 'Komut çalıştır', ...(command ? { command } : {}) };
-    const render = toolHarness(entry);
-    assert.ok(render().some(n => n.props.children === 'denied'));
-    render().find(n => n.type === 'TouchableOpacity')!.props.onPress();
-    assert.ok(render().some(n => n.props.children === 'output' && n.props.selectable));
-    assert.equal(render().some(n => n.props.accessibilityLabel === 'Komut'), Boolean(command));
-  }
-  const render = toolHarness({ key: 'empty', name: 'Bash', status: 'running', detail: '', kind: 'command', label: 'Komut çalıştır' });
-  assert.equal(render().find(n => n.type === 'TouchableOpacity')!.props.disabled, true);
-});
-
-test('finished command summaries sit beside the preview in text-dim, failures in the error color (desktop message-parts.tsx:829)', () => {
-  for (const [command, output, expected, color] of [
-    ['git commit -m x', '[main abc1234] x\n 1 file changed, 2 insertions(+)\n', 'abc1234 · 1 dosya · +2 −0', theme.colors.textDim],
-    ['npm test', 'ℹ pass 5\nℹ fail 0\n', '5 geçti', theme.colors.textDim],
-    ['npm test', 'ℹ pass 3\nℹ fail 2\n', '2 test başarısız · 3 geçti', theme.colors.error],
-  ]) {
-    const row = toChatRows([{ id: 'a', kind: 'tool', tool: 'Bash', completed: true,
-      input: { command }, output }], false)[0]!;
-    assert.ok(row.kind === 'tool');
-    const render = toolHarness(row.entry);
-    const result = render().find(n => n.type === 'Text' && n.props.children === expected)!;
-    assert.ok(result);
-    assert.equal(result.props.numberOfLines, 1);
-    assert.equal(flatten(result.props.style).color, color);
-    assert.equal(flatten(result.props.style).fontSize, 11);
-    const children = render().find(n => n.type === 'TouchableOpacity')!.props.children;
-    assert.equal(children[3].props.children, expected);
-    assert.ok(flatten(render().find(n => n.type === 'TouchableOpacity')!.props.style).minHeight >= 40);
-    render().find(n => n.type === 'TouchableOpacity')!.props.onPress();
-    assert.ok(render().some(n => n.props.children === output && n.props.selectable));
-  }
+test('a tool, a run of tools and a thought all go to the one-line steps', () => {
+  const items = [{ id: 'a', kind: 'tool', tool: 'Read', input: {}, completed: true }, { id: 'b', kind: 'tool', tool: 'Bash', input: {}, completed: true }] as const;
+  const one = toChatRows([...items.slice(0, 1)], true)[0]!, run = toChatRows([...items], true)[0]!;
+  assert.ok(one.kind === 'tool' && run.kind === 'tools');
+  const { MessageRow } = toolHarness(one.entry);
+  assert.equal(MessageRow({ row: one }).type, 'Steps');
+  assert.equal(MessageRow({ row: run }).type, 'Steps');
+  assert.equal(MessageRow({ row: run }).props.parts, run.parts);
+  assert.equal(MessageRow({ row: { key: 't', kind: 'thinking', text: 'x', streaming: true } }).type, 'Steps');
 });

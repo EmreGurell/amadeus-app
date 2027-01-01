@@ -60,7 +60,7 @@ export function ProjectActivityBadge({ counts }: { counts: SessionActivityCounts
   if (!label) return null;
   return <View accessible accessibilityRole="image" accessibilityLabel={label} style={styles.badge}>
     {counts.working > 0 && <View style={styles.working}>
-      <ChatStatusIndicator status="running" size={10} decorative />
+      <ChatStatusIndicator status="running" size={18} decorative />
       <Text style={[styles.count, { color: colors.primary }]}>{counts.working}</Text>
     </View>}
     {counts.awaitingApproval > 0 && <Text style={[styles.count, styles.awaiting]}>{counts.awaitingApproval}</Text>}
@@ -69,9 +69,9 @@ export function ProjectActivityBadge({ counts }: { counts: SessionActivityCounts
 
 const styles = StyleSheet.create({
   ring: { position: 'absolute' },
-  dot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: colors.warning },
+  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.warning },
   badge: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 },
   working: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  count: { ...sans('500'), fontSize: 11, lineHeight: 14, fontVariant: ['tabular-nums'] },
+  count: { ...sans('500'), fontSize: 15, lineHeight: 20, fontVariant: ['tabular-nums'] },
   awaiting: { minWidth: 16, borderRadius: 999, paddingHorizontal: 4, textAlign: 'center', color: colors.warning, backgroundColor: faded('warning', 0.15) },
 });
