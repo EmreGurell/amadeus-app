@@ -1,0 +1,61 @@
+# Amadeus on a server that Dokploy manages, next to other projects. Dokploy's
+# Traefik is the way in, so there is no proxy here and nothing publishes a port.
+# The services are prod.compose.yml's; this file adds what a shared server
+# needs: limits, so a busy bot does not slow the neighbours down.
+#
+# In Dokploy: a Compose service, compose path ./deploy/docker/dokploy.compose.yml,
+# the environment from `./prod.sh dokploy-env`, and a domain on service `net`,
+# port 3100. README.md, "Dokploy ile kurulum".
+#
+# Dokploy rewrites this file (it adds the domain's labels and its network), so:
+# no compose-only YAML tags, and `net` is written out in full.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  volume-init:
+    extends: {file: prod.compose.yml, service: volume-init}
+
+  net:
+    image: caddy:2-alpine
+    user: "1000:1000"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging: *logging
+    read_only: true
+    init: true
+    entrypoint: ["sleep", "infinity"]
+    networks:
+      default:
+        aliases: [backend]
+    expose: ["3100"]
+    mem_limit: 32m
+    restart: unless-stopped
+
+  backend:
+    extends: {file: prod.compose.yml, service: backend}
+    mem_limit: ${AMADEUS_BACKEND_MEMORY:-768m}
+    cpus: ${AMADEUS_BACKEND_CPUS:-1}
+    pids_limit: 256
+
+  gateway:
+    extends: {file: prod.compose.yml, service: gateway}
+    build:
+      args:
+        # One package at a time: a build must not take the server's memory.
+        GO_BUILD_FLAGS: ${AMADEUS_GO_BUILD_FLAGS:--p=1}
+    # The bots, their commands and their browser all run in here.
+    mem_limit: ${AMADEUS_GATEWAY_MEMORY:-3g}
+    cpus: ${AMADEUS_GATEWAY_CPUS:-2}
+    pids_limit: 1024
+
+volumes:
+  backend-data:
+  gateway-data:
+  gateway-accounts:
+  gateway-secrets:
+  caddy-data:
+  caddy-config:

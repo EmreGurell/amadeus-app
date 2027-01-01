@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { BotCharacterView } from "@/components/app/bot-character-view";
+import { useBotEnvironment } from "@/components/app/customize/bot-environment";
 import type { Agent, StoredAvatar } from "@/lib/api";
+import { LOCAL_ENV } from "@/lib/connection-client";
 import { parseCharacter } from "@/lib/bot-character";
 import { botPortrait } from "@/lib/bot-portraits";
 import { Search } from "@/components/icons";
@@ -61,7 +63,9 @@ export function AgentAvatar({ agent, size = 28, avatarOverride, animated = false
 }) {
   const brand = rawBrandForAgent(agent);
   const searchWorker = isSearchWorkerAgent(agent);
-  const stored = useAgentAvatar(agent.id, avatarOverride === undefined && !brand && !searchWorker);
+  // Stored avatars are files of this computer, keyed by the bot's id; a server's bot with the same id is not that bot.
+  const { env } = useBotEnvironment();
+  const stored = useAgentAvatar(agent.id, avatarOverride === undefined && !brand && !searchWorker && env === LOCAL_ENV);
   const avatar = avatarOverride === undefined ? stored : avatarOverride;
   const definition = avatar?.kind === "character" ? avatar.definition : null;
   const character = useMemo(() => parseCharacter(definition), [definition]);

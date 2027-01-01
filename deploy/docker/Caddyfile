@@ -29,6 +29,10 @@
 		transport http {
 			# Long turns: the answer may be silent for minutes.
 			response_header_timeout 15m
+			# The backend (Node) closes an idle connection after 5 s; one it is
+			# just closing would fail a message with 502, and a POST is not
+			# sent again. So this side lets go first.
+			keepalive 3s
 		}
 	}
 }

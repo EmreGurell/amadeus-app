@@ -28,6 +28,7 @@ export function linkedNote(url: string, links: NoteLink[]): string | null {
 }
 
 export function memoryTitle(file: MemoryFile, projects: Pick<ChatProject, 'id' | 'name'>[]): string {
+  if (file.file === 'ARCHIVE') return `${memoryTitle({ ...file, file: 'MEMORY' }, projects)} · uzun süreli`;
   if (file.layer === 'shared') return file.file === 'USER' ? 'Senin hakkında' : 'Bütün botlar';
   if (file.layer === 'agent') return file.name || file.id;
   return projects.find((project) => String(project.id) === file.id)?.name ?? `Proje ${file.id}`;

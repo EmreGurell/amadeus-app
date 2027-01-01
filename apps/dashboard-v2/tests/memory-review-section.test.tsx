@@ -41,7 +41,7 @@ describe("Bellek → Kendini geliştirme", () => {
   it("shows the switch row, the empty state and no status line before any review", async () => {
     await render();
     expect(container.textContent).toContain("Sohbetlerden öğren");
-    expect(container.textContent).toContain("Bir sohbette 10 mesajdan sonra kalıcı bilgileri belleğe kendisi yazar, bellek dolarken benzer kayıtları birleştirir. Sık istediğin işleri beceri olarak önerir. Claude, Codex ve yerel modellerde çalışır.");
+    expect(container.textContent).toContain("Bir sohbette 10 mesajdan sonra kalıcı bilgileri belleğe kendisi yazar, bellek dolarken benzer kayıtları birleştirir, eskileri uzun süreli belleğe taşır. Sık istediğin işleri beceri olarak önerir. Claude, Codex ve yerel modellerde çalışır.");
     expect(container.textContent).toContain("Henüz değişiklik yok.");
     expect(container.querySelector('[role="status"]')).toBeNull();
     expect(container.querySelector('[role="switch"]')?.getAttribute("aria-checked")).toBe("true");

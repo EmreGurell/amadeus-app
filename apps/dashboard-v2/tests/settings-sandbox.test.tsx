@@ -140,6 +140,50 @@ describe("Ayarlar → Güvenlik kafesi", () => {
     expect(statusText()).toBe("Kapalı");
   });
 
+  it("shows nothing about the internet of commands when the gateway does not send it", async () => {
+    await render();
+    expect(container.textContent).not.toContain("Komutların interneti");
+  });
+
+  it("limits the commands to a list the person adds to and takes from", async () => {
+    current = setting({ network: "open", sites: [], default_sites: ["github.com"] });
+    mocks.apiJson.mockImplementation(async (_service: string, method: string, _path: string, body?: { network?: "open" | "sites"; site?: string; allowed?: boolean }) => {
+      if (method === "PUT" && body?.network) current = { ...current, network: body.network };
+      if (method === "PUT" && body?.site) {
+        if (body.site === "yok") throw Object.assign(new Error("409"), { status: 409, body: '{"error":"Geçerli bir site yaz, örneğin ornek.com."}' });
+        current = { ...current, sites: body.allowed ? [body.site] : [] };
+      }
+      return structuredClone(current);
+    });
+    await render();
+    const networkLine = () => container.querySelector("[data-sandbox-network-line]")?.textContent;
+    const field = () => container.querySelector<HTMLInputElement>('input[aria-label="Eklenecek site"]')!;
+    const type = async (text: string) => {
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field(), text);
+        field().dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await act(async () => { field().form!.requestSubmit(); });
+    };
+    expect(networkLine()).toBe("Komutlar her siteye bağlanabilir. Bu seçim kafes açıkken geçerlidir.");
+    expect(field()).toBeNull();
+    expect(container.textContent).toContain("İnternet serbest");
+    await act(async () => { choice("Yalnız liste").click(); });
+    expect(puts().at(-1)![3]).toEqual({ network: "sites" });
+    expect(container.textContent).not.toContain("İnternet serbest");
+    expect(container.textContent).toContain("Komutlar listedeki bir siteye veri gönderebilir.");
+    expect(container.querySelector("details:not([data-things-to-know])")?.textContent).toContain("github.com");
+    await type("ornek.com");
+    expect(puts().at(-1)![3]).toEqual({ site: "ornek.com", allowed: true });
+    expect(field().value).toBe("");
+    await type("yok");
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe("Geçerli bir site yaz, örneğin ornek.com.");
+    expect(field().value).toBe("yok");
+    await act(async () => { container.querySelector<HTMLButtonElement>('button[aria-label="ornek.com sitesini listeden çıkar"]')!.click(); });
+    expect(puts().at(-1)![3]).toEqual({ site: "ornek.com", allowed: false });
+    expect(container.querySelector('button[aria-label^="ornek.com"]')).toBeNull();
+  });
+
   it("keeps the five things to know in a fold, plainly worded", async () => {
     await render();
     const fold = container.querySelector("[data-things-to-know]")!;

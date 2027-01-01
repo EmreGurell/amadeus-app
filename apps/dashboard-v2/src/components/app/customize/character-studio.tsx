@@ -97,7 +97,8 @@ export function CharacterStudio({ character, saving, onChange, onCancel, onDone,
   onChange: (character: BotCharacter) => void;
   onCancel: () => void;
   onDone: () => void;
-  onSaveToLibrary: () => void;
+  // Absent where the library of this computer must not be touched (a server's bot).
+  onSaveToLibrary?: () => void;
 }) {
   const [tab, setTab] = useState<Tab>("body");
   const { body, eyes, mouth, colors, extras, ears, top, nose } = character;
@@ -130,7 +131,7 @@ export function CharacterStudio({ character, saving, onChange, onCancel, onDone,
         maxLength={60} onChange={(event) => set({ name: event.currentTarget.value })} placeholder={t("Karakterin adı")} value={character.name} />
       <div className="mt-3 grid gap-2 [&>button]:justify-center">
         <button className={BUTTON} onClick={() => onChange(randomCharacter(character.name))} type="button"><Shuffle aria-hidden="true" className="size-3.5" />{t("Rastgele")}</button>
-        <button className={BUTTON} disabled={saving} onClick={onSaveToLibrary} type="button">{saving ? t("Kaydediliyor…") : t("Kitaplığa kaydet")}</button>
+        {onSaveToLibrary && <button className={BUTTON} disabled={saving} onClick={onSaveToLibrary} type="button">{saving ? t("Kaydediliyor…") : t("Kitaplığa kaydet")}</button>}
         <button className="inline-flex h-8 items-center rounded-lg bg-[var(--customize-primary)] px-3.5 text-[13px] font-semibold text-[var(--customize-primary-ink)] hover:opacity-90" onClick={onDone} type="button">{t("Bitti")}</button>
         <button className="h-7 text-[13px] text-muted-foreground hover:text-foreground" onClick={onCancel} type="button">{t("Değişiklikleri geri al")}</button>
       </div>

@@ -1,6 +1,7 @@
 package browser
 
 import (
+	"amadeus/internal/guardproxy"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -78,7 +79,7 @@ type Service struct {
 type browserProc struct {
 	p     *process
 	c     *conn
-	proxy *guardProxy
+	proxy *guardproxy.Proxy
 }
 
 // page is one chat's page, in a browser process of its own (H9.1e): cookies
@@ -193,13 +194,13 @@ func (s *Service) start(ctx context.Context) (*browserProc, error) {
 	if err != nil {
 		return nil, err
 	}
-	proxy, err := startProxy(s.cfg.BlockedIP, s.rules.blocks)
+	proxy, err := guardproxy.Start(guardproxy.Config{BlockedIP: s.cfg.BlockedIP, Off: s.rules.blocks, Ports: guardproxy.BrowserPorts})
 	if err != nil {
 		return nil, err
 	}
-	p, err := launch(s.cfg.Cage, m, s.cfg.Dir, proxy.port())
+	p, err := launch(s.cfg.Cage, m, s.cfg.Dir, proxy.Port())
 	if err != nil {
-		proxy.close()
+		proxy.Close()
 		return nil, err
 	}
 	br := &browserProc{p: p, proxy: proxy}
@@ -217,7 +218,7 @@ func (s *Service) start(ctx context.Context) (*browserProc, error) {
 			br.c.close()
 		}
 		p.kill()
-		proxy.close()
+		proxy.Close()
 		s.mu.Lock()
 		s.dropLocked(br)
 		s.mu.Unlock()
@@ -782,10 +783,10 @@ func (s *Service) navigate(ctx context.Context, chat string, p *page, target str
 		case nav.Download:
 			return View{}, ErrDownload
 		case nav.Err != "":
-			if u, uerr := url.Parse(target); uerr == nil && p.br.proxy.wasBlocked(u.Host, began) {
+			if u, uerr := url.Parse(target); uerr == nil && p.br.proxy.WasBlocked(u.Host, began) {
 				return View{}, ErrBlocked
 			}
-			if p.br.proxy.refusedSince(began) && strings.Contains(nav.Err, "TUNNEL") { // led to one
+			if p.br.proxy.RefusedSince(began) && strings.Contains(nav.Err, "TUNNEL") { // led to one
 				return View{}, ErrOffLimits
 			}
 			return View{}, &LoadError{Reason: nav.Err}
@@ -932,10 +933,10 @@ func (p *page) info(ctx context.Context, since time.Time) (pageInfo, error) {
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
 		return in, &LoadError{Reason: "sayfa web dışı bir adrese gitti"}
 	}
-	if err := p.br.proxy.refuses(u.Host); err != nil {
+	if err := p.br.proxy.Refuses(u.Host); err != nil {
 		return in, err
 	}
-	if in.Status == 403 && p.br.proxy.wasBlocked(u.Host, since) {
+	if in.Status == 403 && p.br.proxy.WasBlocked(u.Host, since) {
 		return in, ErrBlocked
 	}
 	return in, nil

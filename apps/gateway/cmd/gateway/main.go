@@ -94,6 +94,9 @@ const (
 var bashSandboxProtect stringList
 
 func main() {
+	// The Linux cage starts this program as its launcher; nothing may run before.
+	sandbox.RunHelper(os.Args)
+
 	// The Workflow tool's script runs in this: an interpreter talking over
 	// stdin and stdout, started with an empty environment. Before anything
 	// else, so it loads nothing and never re-execs.
@@ -246,6 +249,11 @@ func main() {
 	if err != nil {
 		log.Fatalf("gateway: %v", err)
 	}
+	networkFile := ""
+	if *harnessDir != "" {
+		networkFile = filepath.Join(*harnessDir, sandbox.NetworkSettingFileName)
+	}
+	bashSandboxSettings.startNetwork(networkFile, log.Printf)
 	if line := bashSandboxStartupLine(); line != "" {
 		log.Print(line)
 	}

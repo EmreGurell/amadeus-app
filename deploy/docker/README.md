@@ -8,9 +8,12 @@ internet ──443──> Caddy (proxy) ──> backend :3100 ──(aynı ağ a
 ```
 
 - Dışarı yalnız `proxy` port yayımlar (80/443). Backend'in yayımlanmış portu yoktur;
-  gateway yalnız backend'in loopback'inde dinler (`-behind-tls-proxy`) ve hiçbir yerden
+  gateway yalnız ortak loopback'te dinler (`-behind-tls-proxy`) ve hiçbir yerden
   doğrudan erişilemez. İstemciler gateway'e backend'in `/gateway` vekiliyle, oturum
   (giriş) açarak ulaşır.
+- Backend ile gateway'in ortak ağ alanının sahibi `net` servisidir; başka işi yoktur.
+  Böylece ikisinden biri tek başına yeniden başlayınca bağlantı kopmaz.
+  `net`'i tek başına yeniden başlatma; gerekirse hepsini (`./prod.sh restart`).
 - Hiçbir servis root çalışmaz (uid 1000). Tek istisna `volume-init`: volume'leri uid 1000'e
   verip çıkan bir kerelik kap. Kök dosya sistemi salt okunur, tüm Linux yetenekleri
   düşürülmüş (Caddy'de yalnız `NET_BIND_SERVICE`).
@@ -18,8 +21,60 @@ internet ──443──> Caddy (proxy) ──> backend :3100 ──(aynı ağ a
   `chat-journal.db`, `history.db`, `events.db`, `rooms.db`; `state/`, `receipts/`, ...),
   `gateway-accounts` (hesap CLI girişleri), `gateway-secrets` (skill sırları),
   `caddy-data` (TLS sertifikaları).
-- `claude`/`codex` CLI'ları imajda yok (S1 kararı). Sohbet turu bu yüzden "no available
-  account" ile düşer; gerekirse `gateway.Dockerfile` içindeki `AGENT_CLIS` build arg'ı.
+- Gateway imajında `claude` ve `codex` programları, ripgrep, PDF okuma araçları ve botların
+  tarayıcısı (chromium-headless-shell) vardır. Programların listesi `AMADEUS_AGENT_CLIS`;
+  sürümleri imaj derlenirken alınır. Yalnız onları yenilemek için
+  `./prod.sh build --no-cache gateway`, ardından `./prod.sh up`.
+
+## Dokploy ile kurulum
+
+Sunucuyu Dokploy yönetiyorsa 80/443 onun Traefik'indedir; `dokploy.compose.yml` kullanılır
+(proxy yok, port yayımlamaz, bellek ve işlemci sınırlı). `prod.sh up` kullanılmaz.
+
+1. Bilgisayarında: `./prod.sh init --domain <alan-adı> --username <ad>` (parolayı sorar), sonra
+   `./prod.sh dokploy-env | pbcopy`. Panoda sır vardır.
+2. Dokploy'da bir Compose servisi: kaynak bu depo, yol `./deploy/docker/dokploy.compose.yml`,
+   Environment kutusuna panoyu yapıştır. "Isolated deployment" ve "randomize" kapalı kalsın.
+3. Domains: servis `net`, port `3100`, HTTPS açık (Let's Encrypt).
+4. Deploy. Sınırlar `AMADEUS_GATEWAY_MEMORY` (3g), `AMADEUS_GATEWAY_CPUS` (2),
+   `AMADEUS_BACKEND_MEMORY` (768m), `AMADEUS_BACKEND_CPUS` (1) ile değişir.
+
+Dokploy'un ve sunucunun yöneticileri ortam değerlerini, hesap girişlerini ve sohbetleri
+okuyabilir. `backup.sh` bu kurulumla konuşmaz; yedek ayrıca kurulmalıdır.
+
+## Hesap girişi (Claude, Codex)
+
+Masaüstü uygulamasında Hesaplar sayfasında ortam olarak sunucuyu seç ve girişi başlat.
+
+- **Claude:** açılan sayfada izin verince bir kod gösterilir; kodun tamamını (ortasındaki `#`
+  dahil) uygulamadaki alana yapıştır.
+- **Codex:** uygulamanın gösterdiği kodu açılan sayfaya yaz.
+
+Girişler `gateway-accounts` volume'ünde durur ve yedeğe girer.
+
+## Komut koruması
+
+Botların komutları ve tarayıcısı Landlock ile kapatılır; ek yetki istemez. Linux 6.2 ister,
+tarayıcı ve ağı kapalı komutlar 6.7 (Ubuntu 24.04 uygundur, Debian 12'nin 6.1 çekirdeği
+değildir). `AMADEUS_BASH_SANDBOX=strict` (varsayılan) koruma kurulamıyorsa komutu
+çalıştırmaz. Korumadaki komut hesap girişlerini, sırları, gateway'in veritabanlarını ve başka
+sohbetlerin dosyalarını okuyamaz; yalnız kendi çalışma klasörüne, `/tmp`'ye ve önbelleklere yazar.
+
+macOS'a göre eksikleri:
+
+- Ada göre kurallar yoktur: çalışma klasörünün içindeki `.git/hooks`, `.git/config` ve
+  anahtar adlı dosyalar komutlara açıktır.
+- "Yalnız şu siteler" ağ ayarı kurulamaz; o ayar seçiliyken komut çalışmaz.
+- Ağ kapalıyken UDP (DNS dahil) ancak çok yeni çekirdeklerde (Landlock 10) kapanır.
+- Dosya yollu yerel soketler Landlock 9'dan önce kapanmaz. Pakette böyle bir soket yoktur;
+  gateway'e dışarıdan soket (ör. `docker.sock`) bağlama.
+
+## Bildirimler
+
+Telefona "onay bekliyor" ve "haber var" bildirimi için bir gönderici gerekir: Telegram botu ya
+da Apple push anahtarı. Uygulamada sunucuya bağlıyken bildirim ayarlarından girilir ve
+`gateway-secrets` volume'ünde durur. Gönderici kurulunca bildirimler kendiliğinden açılır;
+`AMADEUS_PUSH_APPROVALS=0` ve `AMADEUS_PUSH_NOTICES=0` kapalı tutar.
 
 ## Zamanlanmış sunucu görevleri
 
@@ -37,7 +92,7 @@ hatalar görevde açıkça görünür. Oda tur/maliyet limitlerinin mevcut varsa
 
 Görev çalışma kökü `/gateway/workspaces`, yeni worktree'ler bunun altındaki
 `worktrees` dizinindedir. Proje deposu ve gerekli erişim bilgileri bu ortamda bulunmalıdır;
-CLI'lar ve provider hesapları imaja otomatik eklenmez. Gerçek uzak kurulum ve smoke testi
+hesap girişleri imajda bulunmaz. Gerçek uzak kurulum ve smoke testi
 ayrıca doğrulanmalıdır.
 
 ## Gereksinimler
@@ -102,7 +157,7 @@ yedek geri dönüş yoludur. Geri dönmek için: eski commit'e geç, `./restore.
 - Saklama: en yeni `AMADEUS_BACKUP_KEEP` (varsayılan 14) yedek kalır, eskiler silinir.
   Konum `AMADEUS_BACKUP_DIR` (varsayılan `deploy/docker/backups`, mod 700/600).
 - Yedeğe girmeyenler: `work/` (görev worktree'leri) ve `vault-clone/` (git'ten yeniden
-  kurulur); `caddy-data` (sertifikalar yeniden alınır).
+  kurulur); tarayıcı ve indirme önbellekleri (`browser/`, `home/.cache`, `home/.npm`, `home/go`); `caddy-data` (sertifikalar yeniden alınır).
 - Zamanlama (günlük 03:17):
   `17 3 * * * /yol/deploy/docker/backup.sh >>/var/log/amadeus-backup.log 2>&1`
 - **Yedek sunucuda kalırsa yedek değildir.** Dışarı kopyala ve şifrele, ör.
@@ -132,7 +187,9 @@ Tatbikat yap: yedeğin değeri geri yüklenebildiğinde vardır.
 | Gateway logu: `skills: ... status 400` | Backend `Host` reddediyor; compose `127.0.0.1`'i otomatik ekler, `AMADEUS_PUBLIC_HOSTS`'u elle bozma. |
 | İstemci "invalid host" / 400 | İstemcinin yazdığı ad `AMADEUS_PUBLIC_HOSTS`'ta yok (port yazılmaz). |
 | Sertifika alınamıyor | `./prod.sh logs proxy`; DNS sunucuya bakıyor mu, 80/443 dışarıdan açık mı? Tekrar tekrar denemek Let's Encrypt hız sınırına takılır; denemeyi Caddy'nin `acme_ca` staging adresiyle yap. |
-| Sohbette "no available account" | Beklenen: imajda CLI yok / hesap girişi yapılmamış. |
+| Sohbette "no available account" | Sunucuda hesap girişi yapılmamış (yukarıda "Hesap girişi"). |
+| "command not found" (`claude`, `codex`) | `AMADEUS_AGENT_CLIS` boş derlenmiş; doldur, `./prod.sh up`. |
+| Bot komut çalıştıramıyor, koruma kurulamadı diyor | `uname -r`: 6.2'den eski çekirdek. Sistemi yükselt; `AMADEUS_BASH_SANDBOX=auto` korumasız çalıştırır. |
 | `permission denied` volume'de | `./prod.sh run --rm volume-init` (sahipliği uid 1000'e verir; `up` zaten çalıştırır). |
 | Hepsini sıfırdan | `./prod.sh down -v` **tüm veriyi siler**; önce `./backup.sh`. |
 

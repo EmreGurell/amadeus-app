@@ -3,7 +3,11 @@ import { createRoot, type Root } from "react-dom/client";
 import { PhoneNotificationsSection } from "@/components/app/settings-phone-notifications";
 import { ApiError } from "@/lib/api";
 
-const mocks = vi.hoisted(() => ({ apiJson: vi.fn() }));
+const mocks = vi.hoisted(() => ({ apiJson: vi.fn(), servers: [] as Array<{ id: string; name: string; signed_in: boolean }> }));
+vi.mock("@/lib/connection-client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/connection-client")>()),
+  useServers: () => ({ list: { default_env: "local", servers: mocks.servers }, error: false }),
+}));
 vi.mock("@/lib/api", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/api")>()), apiJson: mocks.apiJson }));
 
 const SECRET_KEY = "-----BEGIN PRIVATE KEY-----\nSECRETKEYBODY\n-----END PRIVATE KEY-----\n";
@@ -230,5 +234,25 @@ describe("Settings → Telefon bildirimleri", () => {
     expect(details.querySelector("summary")?.textContent).toBe("Nasıl kurulur?");
     expect(details.querySelectorAll("li")).toHaveLength(4);
     expect(card(APPLE).querySelector("details summary")?.textContent).toBe("Nasıl kurulur?");
+  });
+
+  it("reads and writes the chosen server's channels, with nothing typed for this computer carried over", async () => {
+    mocks.servers = [{ id: "remote", name: "Test sunucu", signed_in: true }];
+    try {
+      await render();
+      await type(field(card("Telegram"), "Bot anahtarı"), BOT_TOKEN);
+      const select = container.querySelector<HTMLSelectElement>('[aria-label="Bildirim ortamı"]')!;
+      mocks.apiJson.mockClear();
+      await act(async () => { select.value = "remote"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+      expect(mocks.apiJson.mock.calls.map((call) => call[call.length - 1])).toEqual(["remote", "remote"]);
+      await render();
+      expect(field(card("Telegram"), "Bot anahtarı").value).toBe("");
+      await type(field(card("Telegram"), "Bot anahtarı"), BOT_TOKEN);
+      await type(field(card("Telegram"), "Sohbet numarası"), CHAT);
+      handler = (method) => method === "PUT" ? { configured: true, chat_label: "…321" } : undefined;
+      await click(button(card("Telegram"), /Kaydet/));
+      const put = mocks.apiJson.mock.calls.find((call) => call[1] === "PUT")!;
+      expect(put[put.length - 1]).toBe("remote");
+    } finally { mocks.servers = []; }
   });
 });

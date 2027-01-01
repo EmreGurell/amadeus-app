@@ -9,7 +9,8 @@
 // win over them: Seatbelt applies the LAST matching rule, which is why the
 // order of Policy.Rules is part of its meaning.
 //
-// Network is not restricted (H5.2c). This is not a security boundary against
+// The network is open unless the person limits it to a list of sites (H5.2c,
+// network.go). This is not a security boundary against
 // a hostile user; it stops accidents and a model that reads a secret or
 // rewrites a hook because a web page told it to.
 package sandbox

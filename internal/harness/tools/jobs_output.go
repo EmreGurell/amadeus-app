@@ -55,6 +55,8 @@ type jobOutput struct {
 	// bypassed: the person let this job out of the cage (H5.2e); a denial in
 	// its output is not the cage's.
 	bypassed bool
+	// net: the command under the list of sites; nil when it is not.
+	net *commandNet
 	// onCageFail runs when a job that ran inside the cage ends with a non-zero
 	// exit; denied: the cage's refusal showed in its output (H5.2e).
 	onCageFail func(denied bool)

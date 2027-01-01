@@ -29,6 +29,14 @@ var nonSecretNames = map[string]string{
 	"AMADEUS_PUBLIC_URL":             "address",
 	"AMADEUS_PUBLIC_HOSTS":           "host names",
 	"AMADEUS_SITE_ADDRESS":           "host name",
+	"AMADEUS_BACKEND_CPUS":           "container limit",
+	"AMADEUS_BACKEND_MEMORY":         "container limit",
+	"AMADEUS_GATEWAY_CPUS":           "container limit",
+	"AMADEUS_GATEWAY_MEMORY":         "container limit",
+	"AMADEUS_GO_BUILD_FLAGS":         "build option",
+	"AMADEUS_AGENT_CLIS":             "npm package names",
+	"AMADEUS_PUSH_APPROVALS":         "feature switch",
+	"AMADEUS_PUSH_NOTICES":           "feature switch",
 	"AMADEUS_GATEWAY_PROXY":          "address of the gateway upstream in compose",
 	"AMADEUS_CHAT_JOURNAL":           "feature switch",
 	"AMADEUS_CHAT_WAKEUP":            "feature switch",
@@ -247,10 +255,11 @@ var execExceptions = map[string]struct {
 
 // environExceptions are the files allowed to read os.Environ directly.
 var environExceptions = map[string]string{
-	"internal/envfilter/envfilter.go":      "the filter reads it to filter it",
-	"internal/mcpexec/mcpexec.go":          "exec shim started by the CLI child, which already has the narrow env",
-	"internal/cliupdate/cliupdate.go":      "default source for the npm allowlist, which cuts it",
-	"internal/secretenv/secretenv_unix.go": "re-executes this very process: it must split the whole environment into secrets and the rest, not start a child",
+	"internal/envfilter/envfilter.go":        "the filter reads it to filter it",
+	"internal/mcpexec/mcpexec.go":            "exec shim started by the CLI child, which already has the narrow env",
+	"internal/cliupdate/cliupdate.go":        "default source for the npm allowlist, which cuts it",
+	"internal/harness/sandbox/cage_linux.go": "the cage's launcher becomes the command: its environment is the one the caller already narrowed for it",
+	"internal/secretenv/secretenv_unix.go":   "re-executes this very process: it must split the whole environment into secrets and the rest, not start a child",
 }
 
 func TestChildProcessesGetAFilteredEnvironment(t *testing.T) {

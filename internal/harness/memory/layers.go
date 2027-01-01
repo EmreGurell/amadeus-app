@@ -62,7 +62,8 @@ func ProjectScope(id int) (Scope, bool) {
 	return Scope{Layer: LayerProject, Key: strconv.Itoa(id)}, true
 }
 
-// Files lists the layer's files in block order. Only the shared layer has
+// Files lists the layer's pinned files in block order (FileArchive is not
+// one). Only the shared layer has
 // USER.md: the user profile is one per user, not per agent or project.
 func (sc Scope) Files() []File {
 	if sc.Layer == LayerShared {
@@ -79,6 +80,8 @@ func (sc Scope) KeyFor(f File) string { return string(sc.Layer) + "/" + string(f
 // LayerBudget returns the character budget of f in layer.
 func LayerBudget(layer Layer, f File) (int, error) {
 	switch {
+	case f == FileArchive:
+		return BudgetArchive, nil
 	case f == FileMemory && layer == LayerShared:
 		return BudgetMemory, nil
 	case f == FileUser && layer == LayerShared:

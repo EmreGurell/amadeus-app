@@ -189,6 +189,10 @@ func (c *Changes) undoneTexts() (map[string]bool, error) {
 				out[mergeKey(l)] = true
 			}
 		}
+		// A move that was undone: the line stays in every chat.
+		if r.Status == StatusUndone && r.Action == ActionMove {
+			out[moveKey(r.Old)] = true
+		}
 		// A removal that was undone: the person wants the line kept.
 		if r.Status == StatusUndone && r.Action == string(memory.ActionRemove) && r.Old != "" {
 			out[removalKey(r.Old)] = true
@@ -214,6 +218,7 @@ func (c *Changes) reconcile(store Memory) error {
 		return err
 	}
 	changed := false
+	var failed error
 	for i := range c.body.Records {
 		r := &c.body.Records[i]
 		if r.Status != StatusPending {
@@ -231,6 +236,17 @@ func (c *Changes) reconcile(store Memory) error {
 			r.Status = statusIf(n == 1 && lineCount(content, r.Old) == 0)
 		case memory.ActionRemove:
 			r.Status = statusIf(lineCount(content, r.Old) == 0)
+		case ActionMove:
+			gone := lineCount(content, r.Old) == 0
+			if !gone {
+				// Half way: the copy in the long-term memory is the move's. One
+				// that cannot go now keeps the record pending for the next start.
+				if err := store.Forget(r.scope(), r.Old); err != nil && !errors.Is(err, memory.ErrNoMatch) {
+					failed = errors.Join(failed, err)
+					continue
+				}
+			}
+			r.Status = statusIf(gone)
 		case ActionMerge:
 			applied := n == 1
 			for _, l := range strings.Split(r.Old, "\n") {
@@ -243,9 +259,9 @@ func (c *Changes) reconcile(store Memory) error {
 		changed = true
 	}
 	if !changed {
-		return nil
+		return failed
 	}
-	return c.save()
+	return errors.Join(failed, c.save())
 }
 
 func statusIf(applied bool) string {
@@ -274,6 +290,7 @@ type Memory interface {
 	ReadScope(memory.Scope, memory.File) (string, error)
 	ApplyIn(memory.View, memory.Layer, memory.File, memory.Edit) (memory.Change, error)
 	Apply(memory.Scope, memory.File, memory.Edit) (memory.Change, error)
+	Forget(memory.Scope, string) error
 }
 
 // Undo reverses one change with the inverse edit, under the store's lock: an
@@ -322,6 +339,22 @@ func (c *Changes) undo(store Memory, id string) error {
 		default:
 			return ErrChanged
 		}
+	case ActionMove:
+		archive, err := store.ReadScope(sc, memory.FileArchive)
+		if err != nil {
+			return err
+		}
+		switch there, back := hasArchived(archive, rec.Old), lineCount(content, rec.Old) > 0; {
+		case back:
+			// An undo that did not get to the end, or someone wrote it again.
+			if err := store.Forget(sc, rec.Old); err != nil && !errors.Is(err, memory.ErrNoMatch) {
+				return err
+			}
+			return c.markUndone(id)
+		case !there:
+			return ErrChanged // deleted from the long-term memory since
+		}
+		edit = memory.Edit{Action: memory.ActionAdd, Content: rec.Old}
 	case ActionMerge:
 		next, ok := swapLines(content, []string{rec.New}, strings.Split(rec.Old, "\n"))
 		if !ok {
@@ -340,6 +373,13 @@ func (c *Changes) undo(store Memory, id string) error {
 		return ErrChanged
 	default:
 		return err
+	}
+	if rec.Action == ActionMove {
+		// The line is back. A copy that cannot be removed now keeps the
+		// record open: undoing again finishes it.
+		if err := store.Forget(sc, rec.Old); err != nil && !errors.Is(err, memory.ErrNoMatch) {
+			return err
+		}
 	}
 	return c.markUndone(id)
 }

@@ -20,6 +20,7 @@ interface WorkflowResult {
   logs: string[];
   calls: number | null;
   explores: number;
+  agents: number;
   note: string;
 }
 
@@ -32,9 +33,10 @@ function parseResult(output: unknown): WorkflowResult | null {
   const record = parsed as Record<string, unknown>;
   if (typeof record.status !== "string" || record.status === "") return null;
   const calls = record.calls;
-  const explores = record.explores;
+  const count = (value: unknown) => typeof value === "number" && Number.isInteger(value) && value > 0 ? value : 0;
   return {
-    explores: typeof explores === "number" && Number.isInteger(explores) && explores > 0 ? explores : 0,
+    explores: count(record.explores),
+    agents: count(record.agents),
     status: record.status,
     result: record.result,
     logs: Array.isArray(record.logs) ? record.logs.filter((line): line is string => typeof line === "string") : [],
@@ -58,12 +60,15 @@ export function workflowActivity(item: { input?: unknown; output?: unknown; comp
     ? item.input as Record<string, unknown> : null;
   const title = clean(input?.title);
   const result = item.completed ? parseResult(item.output) : null;
+  // Started in the background (H7.4d): the answer comes later.
+  const goesOn = result?.status === "running";
   const fell = result ? result.status !== "ok" : item.isError === true;
-  const head = !item.completed ? t("İş akışı çalışıyor") : fell ? t("İş akışı yarım kaldı") : t("İş akışı çalıştı");
+  const head = !item.completed ? t("İş akışı çalışıyor") : goesOn ? t("İş akışı arka planda sürüyor") : fell ? t("İş akışı yarım kaldı") : t("İş akışı çalıştı");
   const label = title ? `${head}: ${title}` : head;
   if (!result || result.calls === null) return { label };
   const searches = result.explores > 0 ? t(", {n} arama", { n: result.explores }) : "";
-  return { label, description: t("{calls} araç çağrısı{searches}", { calls: result.calls, searches }) };
+  const helpers = result.agents > 0 ? t(", {n} yardımcı bot işi", { n: result.agents }) : "";
+  return { label, description: t("{calls} araç çağrısı{searches}", { calls: result.calls, searches: searches + helpers }) };
 }
 
 export function isWorkflowResult(output: unknown): boolean {

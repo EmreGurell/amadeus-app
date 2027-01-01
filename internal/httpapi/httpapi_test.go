@@ -456,9 +456,16 @@ func TestReceiptsTodayAttemptsExposeOnlyOrderedAttemptFields(t *testing.T) {
 	if bytes.Contains(legacyJSON, []byte(`"model"`)) {
 		t.Fatalf("legacy receipt unexpectedly writes an empty model: %s", legacyJSON)
 	}
+	// Just after midnight "three minutes ago" is yesterday, which is rightly
+	// left out: the rows are spread over what today has so far.
 	now := time.Now()
+	earliest := now.Add(-3 * time.Minute)
+	if midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()); earliest.Before(midnight) {
+		earliest = midnight
+	}
+	step := now.Sub(earliest) / 3
 	if err := r.Receipts().Write(receipt.Receipt{
-		Timestamp:    now.Add(-3 * time.Minute),
+		Timestamp:    earliest,
 		AccountID:    "legacy-account",
 		Brand:        "claude",
 		Result:       receipt.ResultSuccess,
@@ -470,7 +477,7 @@ func TestReceiptsTodayAttemptsExposeOnlyOrderedAttemptFields(t *testing.T) {
 		t.Fatalf("write legacy receipt: %v", err)
 	}
 	if err := r.Receipts().Write(receipt.Receipt{
-		Timestamp: now.Add(-2 * time.Minute),
+		Timestamp: earliest.Add(step),
 		AccountID: "tool-account",
 		Brand:     "claude",
 		Result:    receipt.ResultToolCall,
@@ -482,7 +489,7 @@ func TestReceiptsTodayAttemptsExposeOnlyOrderedAttemptFields(t *testing.T) {
 	}
 	cost := 0.05
 	if err := r.Receipts().Write(receipt.Receipt{
-		Timestamp:    now.Add(-time.Minute),
+		Timestamp:    earliest.Add(2 * step),
 		AccountID:    "codex-account",
 		Brand:        "codex",
 		Model:        "gpt-5-codex",
@@ -1434,6 +1441,52 @@ func TestAccountLoginCancel(t *testing.T) {
 	}
 	if cancelled.Status != "cancelled" {
 		t.Fatalf("Status = %q, want cancelled", cancelled.Status)
+	}
+}
+
+func TestAccountLoginCodeReachesTheWaitingLogin(t *testing.T) {
+	build := func(ctx context.Context, brand, configDir string) (*exec.Cmd, error) {
+		return exec.CommandContext(ctx, "sh", "-c", `echo "https://claude.ai/oauth/authorize?abc"; read code; test "$code" = "abcd#efgh"`), nil
+	}
+	deps := &AccountAuthDeps{Jobs: accountauth.NewJobTable(build, 5*time.Second), ConfigBaseDir: filepath.Join(t.TempDir(), "accounts")}
+	h := NewHandler(testRouter(t, &fakeExecutor{}), testVaultStore(t), "", testMemDeps(t), nil, testRoomsDeps(t), testSkillsDeps(t), testAccountsTable(t), deps, nil)
+
+	var job accountLoginJobResponse
+	read := func(rec *httptest.ResponseRecorder) {
+		t.Helper()
+		if err := json.Unmarshal(rec.Body.Bytes(), &job); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read(doRequest(t, h, http.MethodPost, "/v1/accounts/login", `{"account_id":"claude-3","brand":"claude"}`, nil))
+	at := "/v1/accounts/login/" + job.SessionID
+	for end := time.Now().Add(3 * time.Second); !job.NeedsCode; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("needs_code never came")
+		}
+		read(doRequest(t, h, http.MethodGet, at, "", nil))
+	}
+	for _, c := range []struct {
+		path, body string
+		want       int
+	}{
+		{at, `{"code":"abcd"}`, http.StatusBadRequest},
+		{at, `nope`, http.StatusBadRequest},
+		{"/v1/accounts/login/other", `{"code":"abcd#efgh"}`, http.StatusNotFound},
+		{at, `{"code":"abcd#efgh"}`, http.StatusOK},
+	} {
+		if rec := doRequest(t, h, http.MethodPost, c.path+"/code", c.body, nil); rec.Code != c.want {
+			t.Fatalf("%s: status %d, want %d: %s", c.body, rec.Code, c.want, rec.Body.String())
+		}
+	}
+	for end := time.Now().Add(3 * time.Second); job.Status != "done"; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatalf("status %q", job.Status)
+		}
+		read(doRequest(t, h, http.MethodGet, at, "", nil))
+	}
+	if rec := doRequest(t, h, http.MethodPost, at+"/code", `{"code":"abcd#efgh"}`, nil); rec.Code != http.StatusConflict {
+		t.Fatalf("after the end: %d", rec.Code)
 	}
 }
 

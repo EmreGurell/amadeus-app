@@ -1,3 +1,4 @@
+import { useBotEnvironment } from "@/components/app/customize/bot-environment";
 import { permissionLabel } from "@/lib/permission-label";
 import { useConfirm } from "@/components/app/confirm-dialog";
 import { Spinner } from "@/components/ui/spinner";
@@ -37,7 +38,7 @@ function Group({ title, hint, entries, revoking, onRevoke }: {
 }
 
 export function AgentPermissionsList({ agentId, agentName }: { agentId: string | null; agentName: string }) {
-  const permissions = useAgentPermissions(agentId);
+  const permissions = useAgentPermissions(agentId, useBotEnvironment().env);
   const confirm = useConfirm();
   if (!agentId) return null;
 

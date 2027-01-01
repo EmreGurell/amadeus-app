@@ -276,8 +276,8 @@ func TestIsolationReachesTheBridgeTools(t *testing.T) {
 	}
 
 	props, url = memorySchema("salt")
-	if got := props["action"].Enum; !reflect.DeepEqual(got, []string{"read"}) {
-		t.Fatalf("write_policy none bridge action enum = %v, want [read]", got)
+	if got := props["action"].Enum; !reflect.DeepEqual(got, []string{"read", "search"}) {
+		t.Fatalf("write_policy none bridge action enum = %v, want [read search]", got)
 	}
 	// The bridge gate has no asker here: had it asked, the call would come
 	// back as an approval refusal, not the tool's own.

@@ -403,6 +403,15 @@ export const routineNoticeLog = sqliteTable('routine_notice_log', {
   at: integer('at', { mode: 'timestamp_ms' }).notNull(),
 });
 
+// When each run of an agent's rule was started; the agents' shared hourly
+// ceiling counts these rows. Kept apart from rule_runs because deleting a rule
+// deletes its runs, and that must not give the agents new runs. Rows that left
+// the window are removed on write.
+export const agentRuleFireLog = sqliteTable('agent_rule_fire_log', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  at: integer('at', { mode: 'timestamp_ms' }).notNull(),
+});
+
 // Device identity must remain attributable even when an operation deletes
 // its target. This deliberately small audit table records privileged rule
 // mutations without changing the public rule response contract.

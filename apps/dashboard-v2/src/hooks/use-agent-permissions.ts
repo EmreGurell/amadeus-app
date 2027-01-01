@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { apiJson } from "@/lib/api";
+import { bodylessTargetTail } from "@/lib/session-ref";
 import { t } from "@amadeus/chat-core/i18n";
 
 export interface AgentPermission {
@@ -31,7 +32,7 @@ function errorMessage(error: unknown): string {
 // The standing "always allow" permissions the gateway keeps for one agent, plus
 // the global ones that apply to every agent. Revoking is exact to the
 // (agent_id, signature) pair the gate matches on.
-export function useAgentPermissions(agentId: string | null): AgentPermissionsState {
+export function useAgentPermissions(agentId: string | null, env = "local"): AgentPermissionsState {
   const [entries, setEntries] = useState<AgentPermission[]>([]);
   const [loading, setLoading] = useState(Boolean(agentId));
   const [error, setError] = useState<string | null>(null);
@@ -48,7 +49,7 @@ export function useAgentPermissions(agentId: string | null): AgentPermissionsSta
     }
     setLoading(true);
     setError(null);
-    apiJson<AllowlistResponse>("gateway", "GET", `/v1/harness/allowlist?agent_id=${encodeURIComponent(agentId)}`)
+    apiJson<AllowlistResponse>("gateway", "GET", `/v1/harness/allowlist?agent_id=${encodeURIComponent(agentId)}`, ...bodylessTargetTail(env))
       .then((response) => {
         if (current !== requestId.current) return;
         setEntries(Array.isArray(response.entries) ? response.entries : []);
@@ -60,7 +61,7 @@ export function useAgentPermissions(agentId: string | null): AgentPermissionsSta
         setLoading(false);
       });
     return () => { requestId.current += 1; };
-  }, [agentId]);
+  }, [agentId, env]);
 
   const revoke = useCallback(async (entry: AgentPermission): Promise<boolean> => {
     const key = permissionKey(entry);
@@ -68,7 +69,7 @@ export function useAgentPermissions(agentId: string | null): AgentPermissionsSta
     setError(null);
     try {
       await apiJson<void>("gateway", "DELETE",
-        `/v1/harness/allowlist?agent_id=${encodeURIComponent(entry.agent_id)}&signature=${encodeURIComponent(entry.signature)}`);
+        `/v1/harness/allowlist?agent_id=${encodeURIComponent(entry.agent_id)}&signature=${encodeURIComponent(entry.signature)}`, ...bodylessTargetTail(env));
       setEntries((current) => current.filter((item) => permissionKey(item) !== key));
       return true;
     } catch (cause) {
@@ -77,7 +78,7 @@ export function useAgentPermissions(agentId: string | null): AgentPermissionsSta
     } finally {
       setRevoking(null);
     }
-  }, []);
+  }, [env]);
 
   return { entries, loading, error, revoking, revoke };
 }

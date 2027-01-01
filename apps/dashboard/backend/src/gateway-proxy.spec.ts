@@ -315,6 +315,7 @@ describe('gateway proxy', () => {
       ['GET', '/gateway/v1/notes/location'],
       ['PUT', '/gateway/v1/notes/location'],
       ['PUT', '/gateway/v1/harness/memory'],
+      ['POST', '/gateway/v1/harness/memory/forget'],
       ['GET', '/gateway/v1/harness/memory-review'],
       ['GET', '/gateway/v1/memory/pending'],
       ['POST', '/gateway/v1/vault/sync'],

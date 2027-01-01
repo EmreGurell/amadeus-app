@@ -5,6 +5,8 @@ import { AgentAvatarStep } from "@/components/app/customize/agent-avatar-step";
 import { CREATE_STEPS, CreateStepFooter, CreateStepHeading, CreateStepper, CreateSummary, createStepIndex, type AgentEditorTab } from "@/components/app/customize/agent-create-steps";
 import { AgentIdentityStep } from "@/components/app/customize/agent-identity-step";
 import { AgentPermissionsList } from "@/components/app/customize/agent-permissions-list";
+import { useBotEnvironment } from "@/components/app/customize/bot-environment";
+import { LOCAL_ENV } from "@/lib/connection-client";
 import { AgentApprovalMode } from "@/components/app/customize/agent-approval-mode";
 import { AgentNotice } from "@/components/app/customize/agent-dialog-ui";
 import { AgentPolicyStep } from "@/components/app/customize/agent-policy-step";
@@ -104,16 +106,18 @@ export function AgentEditorPage({ editor, onNavigateToList, onDirtyChange, sideb
   const agentId = create ? undefined : editor.id;
   const template = create ? botTemplateById(editor.template) : undefined;
   const carried = create ? editor.detailed : undefined;
-  const editorKey = create ? `create:${editor.template ?? ""}` : `edit:${editor.id}`;
-  const { agents, status: agentsStatus, refresh } = useAgentsAdmin();
+  const { env, available } = useBotEnvironment();
+  const remote = env !== LOCAL_ENV;
+  const editorKey = create ? `create:${env}:${editor.template ?? ""}` : `edit:${env}:${editor.id}`;
+  const { agents, status: agentsStatus, refresh } = useAgentsAdmin(env);
   const agent = agentId === undefined ? undefined : agents.find((row) => row.id === agentId);
   // A template's id must not collide with a bot that exists, so it waits for the list.
   const resolved = agentsStatus !== "loading";
   const agentMissing = !create && resolved && !agent;
   // A new bot needs the list too (its id must not be taken); a later failed refresh must not hide a form being filled.
   const listFailed = agentsStatus === "error" && (!create || agents.length === 0);
-  const catalog = useModelPickerCatalog();
-  const skillState = useSkills();
+  const catalog = useModelPickerCatalog(env);
+  const skillState = useSkills(env);
   const [form, setForm] = useState<AgentForm>(() => agentFormFrom());
   const [createdAgent, setCreatedAgent] = useState<AdminAgent>();
   const [activeTab, setActiveTab] = useState<AgentEditorTab>("identity");
@@ -145,9 +149,15 @@ export function AgentEditorPage({ editor, onNavigateToList, onDirtyChange, sideb
   const modelAccount = form.accountId || catalog.accounts.find((account) => account.brand === form.brand && account.active)?.id || "";
   const modelAccountActive = !form.accountId || catalog.accounts.some((account) => account.id === form.accountId && account.brand === form.brand && account.active);
   const nativeOnly = isNativeOnlyBrand(form.brand, catalog.providers);
-  const modelCatalog = useAgentModelCatalog(true, form.brand, modelAccount, modelAccountActive, nativeOnly);
+  const modelCatalog = useAgentModelCatalog(true, form.brand, modelAccount, modelAccountActive, nativeOnly, env);
 
   useEffect(() => {
+    // A server keeps its own avatars; this computer's avatar folder is not used for its bots.
+    if (remote) {
+      setAvatarStorageAvailable(true);
+      setAvatarStorageUnavailableMessage(null);
+      return;
+    }
     let live = true;
     void invoke<boolean>("avatar_storage_available").then((available) => {
       if (!live) return;
@@ -161,7 +171,7 @@ export function AgentEditorPage({ editor, onNavigateToList, onDirtyChange, sideb
     return () => {
       live = false;
     };
-  }, []);
+  }, [remote]);
 
   useEffect(() => {
     if (!resolved || listFailed || agentMissing) return;
@@ -231,7 +241,8 @@ export function AgentEditorPage({ editor, onNavigateToList, onDirtyChange, sideb
     setAvatarLoading(Boolean(agentId));
     setAvatar(null);
     setAvatarError(null);
-    if (!agentId) setAvatarLoading(false);
+    // A server's avatar is not read back here (its answer is an image, not JSON); the editor starts without one.
+    if (!agentId || remote) setAvatarLoading(false);
     else {
       const requestRevision = avatarEditRevision.current;
       void invoke<StoredAvatar | null>("agent_avatar", { agentId }).then((stored) => {
@@ -255,7 +266,7 @@ export function AgentEditorPage({ editor, onNavigateToList, onDirtyChange, sideb
     return () => {
       live = false;
     };
-  }, [agentId, agentMissing, editorKey, resolved]);
+  }, [agentId, agentMissing, editorKey, remote, resolved]);
 
   function changeForm(next: AgentForm): void {
     if (next.model !== form.model) modelTouched.current = true;
@@ -340,6 +351,11 @@ export function AgentEditorPage({ editor, onNavigateToList, onDirtyChange, sideb
       showIssue(issue);
       return;
     }
+    // Nothing is sent when the server is gone; the edits stay on the page.
+    if (!available) {
+      setError(t("Bu sunucu kayıtlı değil ya da girişi kapalı. Başka bir ortam seç ya da Sunucular sayfasından giriş yap."));
+      return;
+    }
     let exists = !canCreate;
     setBusy(true);
     setError(null);
@@ -348,29 +364,32 @@ export function AgentEditorPage({ editor, onNavigateToList, onDirtyChange, sideb
     try {
       let avatarUploadError: string | null = null;
       const saved = await saveAgentWithSkills({
-        target: saveTarget, form, originalSkillIds,
+        target: saveTarget, form, originalSkillIds, env,
         beforeSkills: async (savedAgent) => {
           exists = true;
           if (canCreate) setCreatedAgent(savedAgent);
           const agentKey = savedAgent.id;
           if (avatarDirty) {
-            try {
-              if (avatar === null) {
-                await invoke("agent_avatar_remove", { agentId: agentKey });
-              } else if (avatar.kind === "character") {
-                await invoke("agent_avatar_save_definition", { agentId: agentKey, definition: avatar.definition });
-              } else {
-                const image = avatar.dataUrl.match(/^data:(image\/(?:png|jpeg|webp));base64,([\s\S]+)$/);
-                if (!image) throw new Error(t("Avatar görseli geçerli bir PNG, JPG veya WebP değil"));
-                await invoke("agent_avatar_save_image", { agentId: agentKey, mime: image[1], base64: image[2] });
+            // The avatar files are this computer's; a server's bot has only the server's copy.
+            if (!remote) {
+              try {
+                if (avatar === null) {
+                  await invoke("agent_avatar_remove", { agentId: agentKey });
+                } else if (avatar.kind === "character") {
+                  await invoke("agent_avatar_save_definition", { agentId: agentKey, definition: avatar.definition });
+                } else {
+                  const image = avatar.dataUrl.match(/^data:(image\/(?:png|jpeg|webp));base64,([\s\S]+)$/);
+                  if (!image) throw new Error(t("Avatar görseli geçerli bir PNG, JPG veya WebP değil"));
+                  await invoke("agent_avatar_save_image", { agentId: agentKey, mime: image[1], base64: image[2] });
+                }
+                invalidateAgentAvatar(agentKey);
+              } catch (cause) {
+                const message = apiErrorText(cause);
+                setAvatarError(message);
+                setError(t("Bot kaydedildi; avatar kaydedilemedi: ") + message);
+                setActiveTab("avatar");
+                return false;
               }
-              invalidateAgentAvatar(agentKey);
-            } catch (cause) {
-              const message = apiErrorText(cause);
-              setAvatarError(message);
-              setError(t("Bot kaydedildi; avatar kaydedilemedi: ") + message);
-              setActiveTab("avatar");
-              return false;
             }
             // The backend copy is what mobile shows. The avatar stays dirty on failure
             // so saving again retries; the next launch's backfill also covers a
@@ -378,11 +397,11 @@ export function AgentEditorPage({ editor, onNavigateToList, onDirtyChange, sideb
             // refresh below; it is reported once the rest of the save is done.
             try {
               if (avatar === null) {
-                await deleteAgentAvatar(agentKey);
+                await deleteAgentAvatar(agentKey, env);
               } else {
                 // Loaded on demand: the renderer pulls react-dom/server and the avatar packages.
                 const { renderAvatarUpload } = await import("@/lib/avatar-render");
-                await putAgentAvatar(agentKey, await renderAvatarUpload(avatar));
+                await putAgentAvatar(agentKey, await renderAvatarUpload(avatar), env);
               }
               setAvatarDirty(false);
             } catch (cause) {
@@ -404,7 +423,7 @@ export function AgentEditorPage({ editor, onNavigateToList, onDirtyChange, sideb
         onDirtyChange(true);
         const skillNote = assignments.failures.length > 0 ? t(" · beceri atamaları tamamlanmadı: {failures}", { failures: assignments.failures.join(" · ") }) : "";
         setAvatarError(avatarUploadError);
-        setError(t("Avatar bu bilgisayara kaydedildi, sunucuya yüklenemedi: ") + avatarUploadError + skillNote);
+        setError((remote ? t("Avatar sunucuya yüklenemedi: ") : t("Avatar bu bilgisayara kaydedildi, sunucuya yüklenemedi: ")) + avatarUploadError + skillNote);
         setActiveTab("avatar");
         return;
       }

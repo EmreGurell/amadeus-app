@@ -1,4 +1,4 @@
-import { useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { useState, type Dispatch, type FormEvent, type ReactNode, type SetStateAction } from "react";
 import { openUrl as openExternalUrl } from "@tauri-apps/plugin-opener";
 import { Check, Copy, ExternalLink, LoaderCircle, Plus, Trash2 } from "@/components/icons";
 import {
@@ -12,8 +12,10 @@ import { SETTINGS_BUTTON, SettingsCard, SettingsPage, SettingsSection } from "@/
 import { useConfirm } from "@/components/app/confirm-dialog";
 import { ApiAccounts } from "@/components/app/settings-api-accounts";
 import { CliUpdatesSection } from "@/components/app/settings-cli-updates";
-import { accountErrorMessage, modelIsAdded, useAccounts, type ApiAccountInput, type LoginState, type LoadState } from "@/hooks/use-accounts";
+import { EnvironmentSelect, environmentUsable } from "@/components/app/environment-select";
+import { accountErrorMessage, modelIsAdded, runningLoginEnv, useAccounts, type ApiAccountInput, type LoginState, type LoadState } from "@/hooks/use-accounts";
 import type { AccountStatus, Provider } from "@/lib/api";
+import { LOCAL_ENV, useServers } from "@/lib/connection-client";
 import { usesCommandKey } from "@/lib/platform";
 import { locale, t, tKey, tServer } from "@amadeus/chat-core/i18n";
 
@@ -116,11 +118,45 @@ function AccountMenu({ provider, count, canManage, busy, onLogin, onClear }: {
   );
 }
 
-function LoginPanel({ provider, login, copied, hint, onInstall, onCopy, onOpenUrl, onCancel, onRetryFinalize, onDismiss }: {
+// The code the CLI waits for. The browser can also finish the login by itself, so this is only for a page that shows one.
+function LoginCodeForm({ onSend }: { onSend: (code: string) => Promise<void> }) {
+  const [code, setCode] = useState("");
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const value = code.trim();
+    if (!value || sending) return;
+    setSending(true);
+    setError(null);
+    try {
+      await onSend(value);
+      setCode("");
+    } catch (cause) {
+      setError(accountErrorMessage(cause));
+    } finally {
+      setSending(false);
+    }
+  }
+  return <form className="mt-3 grid gap-1.5" onSubmit={(event) => void submit(event)}>
+    <label className="text-[12px] text-muted-foreground" htmlFor="login-code">{t("Giriş kodu")}</label>
+    <p className="text-[12px] text-muted-foreground">{t("Giriş sayfası bir kod gösteriyorsa kodu kopyalayıp buraya yapıştır. Kod göstermiyorsa bir şey yapma, giriş tarayıcıda kendiliğinden biter.")}</p>
+    <div className="flex items-center gap-2">
+      <input autoComplete="off" className="h-8 min-w-0 flex-1 rounded-md border border-surface bg-transparent px-2 font-mono text-[12px] text-foreground" disabled={sending} id="login-code" onChange={(event) => setCode(event.target.value)} spellCheck={false} type="password" value={code} />
+      <button className={SETTINGS_BUTTON} disabled={!code.trim() || sending} type="submit">{sending && <LoaderCircle aria-hidden="true" className="animate-spin" size={11} />}{t("Gönder")}</button>
+    </div>
+    {error && <p className="text-[12px] text-error-soft" role="alert">{error}</p>}
+  </form>;
+}
+
+function LoginPanel({ provider, login, copied, hint, remote, onInstall, onCopy, onOpenUrl, onCancel, onSendCode, onRetryFinalize, onDismiss }: {
   provider: Provider;
   login: LoginState;
   copied: boolean;
   hint?: string;
+  // The login runs on a server, so a command to install the program is for that server.
+  remote: boolean;
+  onSendCode: (sessionId: string, code: string) => Promise<void>;
   onInstall: () => void;
   onCopy: (code: string) => void;
   onOpenUrl: (url: string) => void;
@@ -143,7 +179,7 @@ function LoginPanel({ provider, login, copied, hint, onInstall, onCopy, onOpenUr
         <button className="underline underline-offset-2 hover:text-foreground" onClick={onDismiss} type="button">{t("Kapat")}</button>
       </div>}
       {login.kind === "cancelling" && <p className="text-[12px] text-muted-foreground">{t("Giriş iptal ediliyor…")}</p>}
-      {login.kind === "running" && <div className="flex flex-wrap items-center justify-between gap-3">
+      {login.kind === "running" && <><div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
           {installing ? <span className="flex items-center gap-2 text-[12px] text-muted-foreground" role="status"><LoaderCircle className="animate-spin" size={13} />{t("{provider} kuruluyor, birkaç dakika sürebilir. Bitince giriş kendiliğinden başlar.", { provider: provider.label })}</span>
             : login.authUrl ? <button className={SETTINGS_BUTTON} onClick={() => onOpenUrl(login.authUrl!)} type="button">{t("Tarayıcıda aç")}<ExternalLink size={11} /></button> : <span className="text-[12px] text-muted-foreground">{t("URL bekleniyor…")}</span>}
@@ -153,12 +189,14 @@ function LoginPanel({ provider, login, copied, hint, onInstall, onCopy, onOpenUr
           </button>}
         </div>
         <button className="text-[12px] text-muted-foreground hover:text-foreground" onClick={() => onCancel(login.sessionId)} type="button">{t("İptal")}</button>
-      </div>}
+      </div>
+      {login.needsCode && !installing && <LoginCodeForm key={login.sessionId} onSend={(code) => onSendCode(login.sessionId, code)} />}</>}
       {login.kind === "done" && <LoginResult color="text-success" onDismiss={onDismiss}>{t("Giriş başarılı, hesap eklendi.")}</LoginResult>}
       {login.kind === "cancelled" && <LoginResult color="text-muted-foreground" onDismiss={onDismiss}>{t("İptal edildi.")}</LoginResult>}
       {login.kind === "error" && login.installCommand && <div className="flex flex-col gap-2 text-[12px]" role="alert">
         <p className="text-foreground">{login.outdated
-          ? t("Bu bilgisayardaki {provider} çok eski. Güncelleyince giriş kendiliğinden başlar.", { provider: provider.label })
+          ? remote ? t("Sunucudaki {provider} çok eski. Güncelleyince giriş kendiliğinden başlar.", { provider: provider.label })
+            : t("Bu bilgisayardaki {provider} çok eski. Güncelleyince giriş kendiliğinden başlar.", { provider: provider.label })
           : t("Önce {provider} programının kurulması gerekiyor. Kurunca giriş kendiliğinden başlar.", { provider: provider.label })}</p>
         {/* The first time the message only says that it is missing; after an installation it says what went wrong. */}
         {login.failedInstall && <p className="text-error-soft">{t("Kurulamadı: {message}", { message: login.message })}</p>}
@@ -168,7 +206,8 @@ function LoginPanel({ provider, login, copied, hint, onInstall, onCopy, onOpenUr
         </div>
         <details className="text-muted-foreground">
           <summary className="w-fit cursor-pointer hover:text-foreground">{t("Kendim kurmak istiyorum")}</summary>
-          <p className="mt-2">{t("Bu komutu {terminal} çalıştır, sonra yeniden giriş yap. Düğme de aynı komutu çalıştırır.", { terminal: usesCommandKey() ? t("Terminal'de") : t("PowerShell'de") })}</p>
+          <p className="mt-2">{remote ? t("Bu komutu sunucuda çalıştır, sonra yeniden giriş yap. Düğme de aynı komutu çalıştırır.")
+            : t("Bu komutu {terminal} çalıştır, sonra yeniden giriş yap. Düğme de aynı komutu çalıştırır.", { terminal: usesCommandKey() ? t("Terminal'de") : t("PowerShell'de") })}</p>
           <div className="mt-2 flex min-w-0 items-center gap-2 rounded-md border border-surface px-2.5 py-1.5">
             <code className="min-w-0 flex-1 select-text overflow-x-auto whitespace-nowrap font-mono text-[12px] text-foreground">{login.installCommand}</code>
             <button className="flex shrink-0 items-center gap-1 text-muted-foreground hover:text-foreground" onClick={() => onCopy(login.installCommand!)} type="button">{copied ? <Check aria-hidden="true" size={12} /> : <Copy aria-hidden="true" size={12} />}{copied ? t("Kopyalandı") : t("Kopyala")}</button>
@@ -214,8 +253,9 @@ function OllamaPicker({ models, accounts, pendingModels, busy, onRefresh, onAdd 
   );
 }
 
-function ExpandedDetails({ provider, accounts, models, pendingModels, busy, loginBlocked, errors, onAddModel, onAddAccount, onRemove, onRefreshModels }: {
+function ExpandedDetails({ provider, accounts, models, pendingModels, busy, loginBlocked, errors, remote, onAddModel, onAddAccount, onRemove, onRefreshModels }: {
   provider: Provider;
+  remote: boolean;
   accounts: AccountStatus[];
   models: LoadState<string[]>;
   pendingModels: Set<string>;
@@ -233,11 +273,11 @@ function ExpandedDetails({ provider, accounts, models, pendingModels, busy, logi
       {accounts.map((account) => <AccountRow
         account={account}
         error={errors[account.id]}
-        label={provider.single_login ? t("Bu bilgisayardaki {provider} girişi", { provider: provider.label }) : undefined}
+        label={provider.single_login ? remote ? t("Sunucudaki {provider} girişi", { provider: provider.label }) : t("Bu bilgisayardaki {provider} girişi", { provider: provider.label }) : undefined}
         key={account.id}
         onDelete={() => onRemove(account.id)}
       />)}
-      {provider.kind === "cloud_cli" ? !(provider.single_login && accounts.length > 0) && <button className="my-2 inline-flex h-8 items-center gap-1.5 rounded-md text-[12px] font-medium text-foreground hover:underline disabled:opacity-40" disabled={busy || loginBlocked} onClick={onAddAccount} type="button"><Plus size={13} />{t("Hesap ekle")}</button> : <OllamaPicker accounts={accounts} busy={busy} models={models} onAdd={onAddModel} onRefresh={onRefreshModels} pendingModels={pendingModels} />}
+      {provider.kind === "cloud_cli" ? !(provider.single_login && accounts.length > 0) && <button className="my-2 inline-flex h-8 items-center gap-1.5 rounded-md text-[12px] font-medium text-foreground hover:underline disabled:opacity-40" disabled={busy || loginBlocked} onClick={onAddAccount} type="button"><Plus size={13} />{t("Hesap ekle")}</button> : remote ? null : <OllamaPicker accounts={accounts} busy={busy} models={models} onAdd={onAddModel} onRefresh={onRefreshModels} pendingModels={pendingModels} />}
     </div>
   );
 }
@@ -253,6 +293,10 @@ interface ProviderCardProps {
   errors: Record<string, string>;
   copied: boolean;
   pendingModels: Set<string>;
+  // A server's page: Ollama's installed models are this computer's, so they are not offered.
+  remote: boolean;
+  env: string;
+  onSendCode: (sessionId: string, code: string) => Promise<void>;
   onPrimary: () => void;
   onLogin: () => void;
   onCancelLogin: (sessionId: string) => void;
@@ -301,16 +345,17 @@ function ProviderCard(props: ProviderCardProps) {
   const { provider, accounts, models } = props;
   const status = providerStatus(accounts);
   const subtitle = provider.kind === "local"
-    ? models.kind === "error" ? t("Ollama çalışmıyor") : t("Yerel model havuzu · {accountsLength} model", { accountsLength: accounts.length })
+    ? props.remote ? t("Model havuzu · {accountsLength} model", { accountsLength: accounts.length })
+      : models.kind === "error" ? t("Ollama çalışmıyor") : t("Yerel model havuzu · {accountsLength} model", { accountsLength: accounts.length })
     : accounts.length === 0 ? t("Bağlı değil") : t("{accountsLength} hesap bağlı", { accountsLength: accounts.length });
   return (
     <section>
       <ProviderRowHeader accountsReady={props.accountsReady} busy={props.busy || props.login.kind === "finalize-failed"} count={accounts.length} onClear={props.onClear} onLogin={props.onLogin} onPrimary={props.onPrimary} provider={provider} status={status} subtitle={subtitle} />
       {props.errors[provider.id] && <p className="ml-[52px] pb-2 text-[12px] text-error-soft" role="alert">{props.errors[provider.id]}</p>}
       {props.expanded && (provider.kind === "api"
-        ? <ApiAccounts accounts={accounts} errors={props.errors} onCreate={props.onCreateApiAccount} onRemove={props.onRemove} onUpdate={props.onUpdateApiAccount} provider={provider} />
+        ? <ApiAccounts accounts={accounts} env={props.env} errors={props.errors} onCreate={props.onCreateApiAccount} onRemove={props.onRemove} onUpdate={props.onUpdateApiAccount} provider={provider} />
         : <ExpandedDetails {...props} loginBlocked={props.login.kind === "finalize-failed"} />)}
-      <LoginPanel copied={props.copied} hint={provider.login_hint && tServer(provider.login_hint)} login={props.login} onInstall={props.onInstall} onCancel={props.onCancelLogin} onCopy={props.onCopy} onDismiss={props.onDismissLogin} onOpenUrl={props.onOpenUrl} onRetryFinalize={props.onRetryFinalize} provider={provider} />
+      <LoginPanel copied={props.copied} hint={provider.login_hint && !(props.remote && provider.single_login) ? tServer(provider.login_hint) : undefined} login={props.login} onInstall={props.onInstall} onCancel={props.onCancelLogin} onSendCode={props.onSendCode} remote={props.remote} onCopy={props.onCopy} onDismiss={props.onDismissLogin} onOpenUrl={props.onOpenUrl} onRetryFinalize={props.onRetryFinalize} provider={provider} />
     </section>
   );
 }
@@ -417,16 +462,18 @@ function useAccountActions(state: AccountsHookState, setView: AccountViewSetter)
   return { ...useLoginActions(state, setView), ...useMutationActions(state, setView) };
 }
 
-function ProviderCards({ state, view, setView, actions }: {
+function ProviderCards({ state, view, setView, actions, env }: {
+  env: string;
   state: AccountsHookState;
   view: AccountViewState;
   setView: AccountViewSetter;
   actions: AccountViewActions;
 }) {
   if (state.providers.kind !== "ready") return null;
+  const remote = env !== LOCAL_ENV;
   const providers = state.providers.value.filter((provider) => provider.kind !== "coming_soon");
   const accountRows = state.accounts.kind === "ready" ? state.accounts.value : [];
-  const busy = ["starting", "running", "cancelling", "finalizing"].includes(state.login.kind);
+  const busy = state.loginElsewhere || ["starting", "running", "cancelling", "finalizing"].includes(state.login.kind);
   // The ones in use first. A provider the backend lists as coming_soon is not shown until it works.
   const connected = providers.filter((provider) => accountRows.some((account) => account.brand === provider.id));
   const others = providers.filter((provider) => !connected.includes(provider));
@@ -440,6 +487,9 @@ function ProviderCards({ state, view, setView, actions }: {
     expanded={view.expanded === provider.id}
     login={state.login}
     models={state.ollamaModels}
+    remote={remote}
+    env={env}
+    onSendCode={state.sendLoginCode}
     onAddAccount={() => void actions.startLogin(provider.id)}
     onAddModel={(model) => void actions.addModel(model)}
     onCancelLogin={(sessionId) => void state.cancelLogin(provider.id, sessionId)}
@@ -472,7 +522,8 @@ function activateProvider(provider: Provider, accounts: AccountStatus[], expande
   }
 }
 
-function AccountsList({ state, view, setView, actions }: {
+function AccountsList({ state, view, setView, actions, env }: {
+  env: string;
   state: AccountsHookState;
   view: AccountViewState;
   setView: AccountViewSetter;
@@ -487,15 +538,33 @@ function AccountsList({ state, view, setView, actions }: {
         {state.accounts.kind === "error" && <p className="px-4 py-3 text-[12px] text-error-soft" role="alert">{t("Hesaplar alınamadı")}{" "}<button className="ml-2 underline" onClick={() => void state.refreshAccounts()} type="button">{t("Tekrar dene")}</button></p>}
         {state.accounts.kind === "loading" && <p className="px-4 py-3 text-[12px] text-muted-foreground">{t("Hesaplar yükleniyor…")}</p>}
       </SettingsCard>}
-      <ProviderCards actions={actions} setView={setView} state={state} view={view} />
+      {state.loginElsewhere && <p className="mb-2 text-[12px] text-muted-foreground" role="status">{t("Başka bir ortamda giriş sürüyor. O bitince burada giriş başlatabilirsin.")}</p>}
+      <ProviderCards actions={actions} env={env} setView={setView} state={state} view={view} />
       {view.errors.login && <p className="mt-2 text-[12px] text-error-soft" role="alert">{view.errors.login}</p>}
     </>
   );
 }
 
-export function SettingsAccounts() {
-  const state = useAccounts();
+function ScopedAccounts({ env }: { env: string }) {
+  const state = useAccounts(env);
   const [view, setView] = useState<AccountViewState>({ expanded: null, errors: {}, copied: false, pendingModels: new Set() });
   const actions = useAccountActions(state, setView);
-  return <SettingsPage title={t("Sağlayıcılar")} description={t("Botlarının hangi yapay zekâ servisleriyle çalışacağını seç; her birine hesabını ya da anahtarını bağla.")}><AccountsList actions={actions} setView={setView} state={state} view={view} /><CliUpdatesSection /></SettingsPage>;
+  return <>
+    <AccountsList actions={actions} env={env} setView={setView} state={state} view={view} />
+    {/* Updates of the programs are about this computer only. */}
+    {env === LOCAL_ENV && <CliUpdatesSection />}
+  </>;
+}
+
+export function SettingsAccounts() {
+  const { list } = useServers();
+  // A login that is still going on keeps its environment: the page opens there.
+  const [env, setEnv] = useState(() => runningLoginEnv() ?? LOCAL_ENV);
+  return <SettingsPage title={t("Sağlayıcılar")} description={t("Botlarının hangi yapay zekâ servisleriyle çalışacağını seç; her birine hesabını ya da anahtarını bağla.")}>
+    <div className="mb-3 flex justify-end"><EnvironmentSelect env={env} label={t("Hesap ortamı")} onChange={setEnv} /></div>
+    {/* A new page per environment: nothing of the other one (lists, forms, late answers) carries over. */}
+    {environmentUsable(list, env)
+      ? <ScopedAccounts env={env} key={env} />
+      : <p className="px-1 py-3 text-[13px] text-muted-foreground" role="alert">{t("Bu sunucu kayıtlı değil ya da girişi kapalı. Başka bir ortam seç ya da Sunucular sayfasından giriş yap.")}</p>}
+  </SettingsPage>;
 }

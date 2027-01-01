@@ -27,7 +27,10 @@ const ROOTS = { data: '/data', gateway: '/gateway' };
 // Re-creatable, large, or live checkouts: not part of the backup and left
 // alone by a restore. (Worktrees and the vault clone are rebuilt from their
 // git remotes.)
-const EXCLUDED = new Set(['gateway/work', 'gateway/vault-clone']);
+const EXCLUDED = new Set([
+  'gateway/work', 'gateway/vault-clone', 'gateway/browser',
+  'gateway/home/.cache', 'gateway/home/.npm', 'gateway/home/go',
+]);
 const MANIFEST = 'MANIFEST.json';
 const SQLITE_MAGIC = 'SQLite format 3\0';
 

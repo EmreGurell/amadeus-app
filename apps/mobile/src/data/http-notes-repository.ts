@@ -48,7 +48,7 @@ export function createHttpMemoryRepository(fetcher: typeof fetch = fetch): Memor
     async list(config, signal): Promise<MemoryFile[]> {
       const body = await get(fetcher, config, 'harness/memory', {}, signal);
       return rows(body.files).filter((row) => LAYERS.has(text(row.layer)) && text(row.text) !== '').map((row) => ({
-        layer: row.layer as MemoryFile['layer'], id: text(row.id), name: text(row.name), file: row.file === 'USER' ? 'USER' : 'MEMORY', text: text(row.text),
+        layer: row.layer as MemoryFile['layer'], id: text(row.id), name: text(row.name), file: row.file === 'USER' || row.file === 'ARCHIVE' ? row.file : 'MEMORY', text: text(row.text),
       }));
     },
   };

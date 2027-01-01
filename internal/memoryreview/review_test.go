@@ -133,7 +133,7 @@ func TestAtMostThreeEditsAndOneRemoveAreApplied(t *testing.T) {
 	}
 }
 
-func TestAnOverBudgetProposalIsDroppedTheFileIsNotCutAndTheOthersGo(t *testing.T) {
+func TestAnAddThatDoesNotFitGoesToTheLongTermMemory(t *testing.T) {
 	r := newRig(t)
 	for _, filler := range append(make([]string, 0), strings.Repeat("x", 300), strings.Repeat("y", 300), strings.Repeat("z", 300),
 		strings.Repeat("u", 300), strings.Repeat("v", 300), strings.Repeat("w", 300), strings.Repeat("q", 300), strings.Repeat("r", 80)) {
@@ -152,10 +152,50 @@ func TestAnOverBudgetProposalIsDroppedTheFileIsNotCutAndTheOthersGo(t *testing.T
 	if r.read(memory.Shared(), memory.FileUser) == "" {
 		t.Error("the proposal that fits was not applied")
 	}
-	// The refused one is in the log as dropped, not shown.
+	line := "Bu satır dosyaya sığmayacak, bütçe dolu durumda."
+	if got := r.read(memory.Shared(), memory.FileArchive); strings.TrimSpace(got) != line {
+		t.Fatalf("ARCHIVE = %q", got)
+	}
 	v, _ := r.svc.View()
-	if len(v.Changes) != 1 {
-		t.Errorf("changes shown = %d, want 1", len(v.Changes))
+	if len(v.Changes) != 2 {
+		t.Fatalf("changes shown = %d, want 2", len(v.Changes))
+	}
+	var id string
+	for _, c := range v.Changes {
+		if c.File == "ARCHIVE" {
+			id = c.ID
+		}
+	}
+	// Known there already: not written a second time, whichever file is named.
+	r.be.answer = answerJSON(addEdit("shared", "USER", line))
+	r.runReview()
+	if got := r.read(memory.Shared(), memory.FileUser); strings.Contains(got, line) {
+		t.Error("a line of the long-term memory was added again")
+	}
+	if err := r.svc.Undo(id); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.read(memory.Shared(), memory.FileArchive); strings.Contains(got, line) {
+		t.Errorf("undo left the line: %q", got)
+	}
+}
+
+func TestAFileFilledMeanwhileSendsTheAddToTheLongTermMemory(t *testing.T) {
+	r := newRig(t)
+	r.mem.SetBeforeLockHookForTest(func() {
+		r.mem.SetBeforeLockHookForTest(nil)
+		if err := r.mem.Write(memory.FileUser, strings.Repeat("x", memory.BudgetUser)); err != nil {
+			t.Error(err)
+		}
+	})
+	line := "Kullanıcı her zaman Türkçe yanıt ister."
+	r.be.answer = answerJSON(addEdit("shared", "USER", line))
+	r.runReview()
+	if got := r.read(memory.Shared(), memory.FileArchive); strings.TrimSpace(got) != line {
+		t.Fatalf("ARCHIVE = %q", got)
+	}
+	if v, _ := r.svc.View(); len(v.Changes) != 1 || v.Changes[0].File != "ARCHIVE" {
+		t.Errorf("changes = %+v", v.Changes)
 	}
 }
 

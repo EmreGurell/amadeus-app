@@ -170,6 +170,7 @@ func gatewayProtection(fs *flag.FlagSet, protect []string, getenv func(string) s
 			// switch its own cage off by rewriting it, wherever the harness
 			// directory is, under a folder the command may write in or not.
 			add(protectAll, filepath.Join(strings.TrimSpace(f.Value.String()), sandbox.SettingFileName))
+			add(protectAll, filepath.Join(strings.TrimSpace(f.Value.String()), sandbox.NetworkSettingFileName))
 			// The memory review's switch, counters and change log (H4.2a): a
 			// command must not read what the memory was changed from and to,
 			// nor turn the review on or rewrite its log by writing there.

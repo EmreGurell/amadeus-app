@@ -22,6 +22,7 @@ var tempUse = regexp.MustCompile(`os\.(CreateTemp|MkdirTemp)\(\s*""|os\.TempDir\
 var classified = map[string]string{
 	"internal/gwtemp/gwtemp.go":               "this package",
 	"internal/harness/sandbox/profile.go":     "tempRoots: names $TMPDIR as a place commands may write; creates nothing",
+	"internal/harness/sandbox/cage_linux.go":  "refuses a $TMPDIR the commands could write; creates nothing",
 	"internal/harness/approval/risky_path.go": "compares a path against $TMPDIR; creates nothing",
 	"internal/harness/approval/shellpath.go":  "what /tmp is in Git's shell on Windows; creates nothing",
 	"internal/harness/tools/pdftool.go":       "replaces $TMPDIR with <tmp> in an error text; creates nothing",
@@ -77,6 +78,7 @@ var explicitDirs = map[string]string{
 	"internal/browser/loginstore.go|filepath.Dir(path)":  beside,
 	"internal/computer/rules.go|s.dir":                   beside,
 	"internal/memoryreview/files.go|dir":                 beside,
+	"internal/sessioncarry/carry.go|dir":                 beside,
 	"internal/claudesessions/copy.go|dir":                beside,
 	"internal/projectenv/projectenv.go|parent":           "a clone staged beside its final directory in the project store",
 	"internal/agents/user_profile.go|dir":                beside,
@@ -114,7 +116,7 @@ var explicitDirs = map[string]string{
 	"internal/harness/tools/explore_web.go|parent": viaGw,
 	"internal/harness/workflow/host.go|parent":     viaGw,
 	"internal/harness/sandbox/wrap.go|private":     viaGw,
-	"internal/harness/sandbox/setting.go|dir":      beside,
+	"internal/harness/sandbox/network.go|dir":      beside,
 	"internal/router/toolless.go|tempRoot":         viaGw,
 }
 

@@ -742,6 +742,45 @@ func TestPostToRoomWarnsWhenNoOneIsMentioned(t *testing.T) {
 	}
 }
 
+func TestPostToRoomSelfMentionStartsNoTurnForTheAuthor(t *testing.T) {
+	store := newRoomStore(t)
+	ctx := context.Background()
+	if _, err := store.CreateRoom(ctx, "r1", "pilot", "sess-pilot", "wd", 40, 3.0); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"coder", "brand:codex"} {
+		if _, err := store.Invite(ctx, "r1", id, room.SessionIDFor("r1", id), "yaz"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	disp := &fakeDispatcher{}
+	coder := NewPostToRoom(store, disp, "coder", room.SessionIDFor("r1", "coder"), "wd")
+
+	res := call(t, coder, map[string]string{"message": "@coder olarak bitirdim"})
+	if !res.IsError || !strings.Contains(res.Output, "yalnız kendini") {
+		t.Fatalf("res = %+v, want to be told that only itself was named", res)
+	}
+	if len(disp.calls) != 0 {
+		t.Fatalf("dispatch calls = %+v, want none for a self mention", disp.calls)
+	}
+
+	// Its short brand name is the same participant; the other one still wakes.
+	codex := NewPostToRoom(store, disp, "brand:codex", room.SessionIDFor("r1", "brand:codex"), "wd")
+	if res := call(t, codex, map[string]string{"message": "@codex bitti, sıra @coder"}); res.IsError {
+		t.Fatalf("res = %+v, want success", res)
+	}
+	if len(disp.calls) != 1 || disp.calls[0].agentID != "coder" {
+		t.Fatalf("dispatch calls = %+v, want only coder", disp.calls)
+	}
+	msgs, err := store.Messages(ctx, "r1", 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if last := msgs[len(msgs)-1]; !reflect.DeepEqual(last.Mentions, []string{"coder"}) || !strings.Contains(last.Content, "@codex") {
+		t.Fatalf("last message = %+v, want the text kept and only coder addressed", last)
+	}
+}
+
 func TestPostToRoomFlagsMentionOfSomeoneNeverInvited(t *testing.T) {
 	store := newRoomStore(t)
 	ctx := context.Background()

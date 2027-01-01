@@ -14,6 +14,8 @@ func TestWorkflowDescribesExploreOnlyWithExplore(t *testing.T) {
 	without := newSharedTasksFixture(t)
 	workflowOn(without)
 	plain := schemaOf(t, without.registryOf(t, k), tools.ToolWorkflow)
+	// agent() (H7.4c) comes last, in both.
+	plain.Description, _, _ = strings.Cut(plain.Description, "\nAyrıca await agent(")
 	if strings.Contains(plain.Description, "explore(") {
 		t.Fatalf("Explore kapalıyken açıklamada explore: %s", plain.Description)
 	}

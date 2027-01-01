@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"log"
+	"strings"
+	"unicode/utf8"
 
 	"amadeus/internal/harness/memory"
 )
@@ -241,10 +243,37 @@ func (r *reviewer) apply(ctx context.Context, job Job, e rawEdit, haystack []str
 	if err != nil {
 		return false, nil
 	}
+	if e.Action == string(memory.ActionAdd) && e.File != string(memory.FileArchive) {
+		archive, err := r.store.ReadScope(scope, memory.FileArchive)
+		if err != nil || strings.Contains(foldText(archive), foldText(e.Text)) {
+			return false, nil
+		}
+	}
 	p, reason := chk.check(e, content)
 	if reason != "" {
 		return false, nil
 	}
+	if p.action == memory.ActionAdd && !fits(content, p) {
+		// The pinned file is full: the line goes to the long-term memory
+		// (H4.3a), and the record says so from the start, for the undo.
+		p.file = memory.FileArchive
+	}
+	ok, err = r.write(job, view, p)
+	if errors.Is(err, memory.ErrBudgetExceeded) && p.action == memory.ActionAdd && p.file != memory.FileArchive {
+		// Another writer filled the file since it was read.
+		p.file = memory.FileArchive
+		ok, err = r.write(job, view, p)
+	}
+	if errors.Is(err, memory.ErrBudgetExceeded) {
+		return false, nil
+	}
+	return ok, err
+}
+
+// write is apply's record and write of p. A store that refused is no error
+// but ErrBudgetExceeded, which the caller may answer with another file; any
+// other error is the log's.
+func (r *reviewer) write(job Job, view memory.View, p proposal) (bool, error) {
 	id, err := r.changes.begin(Record{
 		Layer: string(p.scope.Layer), Key: p.scope.Key, File: string(p.file), Action: string(p.action),
 		Old: p.old, New: p.text, AgentID: job.AgentID, ProjectID: job.ProjectID, ChatID: job.ChatID,
@@ -263,9 +292,22 @@ func (r *reviewer) apply(ctx context.Context, job Job, e rawEdit, haystack []str
 	}
 	change, werr := r.store.ApplyIn(view, p.scope.Layer, p.file, edit)
 	if werr != nil {
-		return false, r.changes.finish(id, StatusDropped, "", "")
+		if err := r.changes.finish(id, StatusDropped, "", ""); err != nil {
+			return false, err
+		}
+		if errors.Is(werr, memory.ErrBudgetExceeded) {
+			return false, werr
+		}
+		return false, nil
 	}
 	return true, r.changes.finish(id, StatusApplied, change.Before, change.After)
+}
+
+// fits reports whether p's line still goes into content within the file's
+// budget (one line break before it, one after).
+func fits(content string, p proposal) bool {
+	budget, err := memory.LayerBudget(p.scope.Layer, p.file)
+	return err == nil && utf8.RuneCountInString(content)+utf8.RuneCountInString(p.text)+2 <= budget
 }
 
 // classOf is an error's kind for the log: never its text, which may carry a

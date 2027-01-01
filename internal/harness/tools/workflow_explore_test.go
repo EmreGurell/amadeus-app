@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"amadeus/internal/harness/sandbox"
 	"amadeus/internal/harness/workflow"
 )
 
@@ -17,6 +18,7 @@ import (
 // real Explore tool and its fake dispatcher.
 
 func TestMain(m *testing.M) {
+	sandbox.RunHelper(os.Args) // the Linux cage starts this program again
 	if len(os.Args) > 1 && os.Args[1] == workflow.Command {
 		os.Exit(workflow.ChildMain(os.Args[2:], os.Stdin, os.Stdout))
 	}

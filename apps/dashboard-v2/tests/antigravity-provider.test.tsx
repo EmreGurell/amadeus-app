@@ -10,7 +10,7 @@ import { compactDisabledReason } from "@/lib/context-usage";
 
 const mocks = vi.hoisted(() => ({ apiJson: vi.fn(), useAccounts: vi.fn() }));
 vi.mock("@/lib/api", async (original) => ({ ...await original<object>(), apiJson: mocks.apiJson, onBackendReady: vi.fn(async () => () => {}) }));
-vi.mock("@/hooks/use-accounts", () => ({ modelIsAdded: () => false, useAccounts: mocks.useAccounts }));
+vi.mock("@/hooks/use-accounts", () => ({ modelIsAdded: () => false, runningLoginEnv: () => null, useAccounts: mocks.useAccounts }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn() }));
 
 const provider: Provider = { id: "antigravity", label: "Antigravity", unit: "Hesap", kind: "cloud_cli", logo_id: "rocket", single_login: true };

@@ -70,7 +70,7 @@ const (
 // hidden characters are shown as escapes (escapeForDisplay); what runs is the
 // command as the model sent it. The model's description is not used: it is the
 // model's own label. denied: the cage's refusal was seen when it failed.
-func unsandboxedSummary(command, dir string, background, denied bool) string {
+func unsandboxedSummary(command, dir string, background, denied bool, hosts ...string) string {
 	var b strings.Builder
 	lines, chars := strings.Count(command, "\n")+1, utf8.RuneCountInString(command)
 	if lines > longCommandLines || chars > longCommandChars {
@@ -82,6 +82,12 @@ func unsandboxedSummary(command, dir string, background, denied bool) string {
 	if denied {
 		b.WriteString(" ")
 		b.WriteString(unsandboxedCardDenied)
+	}
+	if sandbox.CurrentNetwork().Network == sandbox.NetworkSites {
+		b.WriteString(" Site listen de geçerli olmaz.")
+	}
+	if len(hosts) > 0 {
+		b.WriteString("\nListende olmayan site: " + strings.Join(hosts, ", "))
 	}
 	b.WriteString("\n\nKomut:\n")
 	b.WriteString(escapeForDisplay(command))
@@ -148,33 +154,34 @@ type CageFailLog struct {
 type cageFailEntry struct {
 	key    string
 	denied bool
+	hosts  []string // sites the list refused it
 }
 
 func cageFailKey(command, dir string) string { return command + "\x00" + dir }
 
-func (l *CageFailLog) record(command, dir string, denied bool) {
+func (l *CageFailLog) record(command, dir string, denied bool, hosts ...string) {
 	key := cageFailKey(command, dir)
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.dropLocked(key)
-	l.entries = append(l.entries, cageFailEntry{key: key, denied: denied})
+	l.entries = append(l.entries, cageFailEntry{key: key, denied: denied, hosts: hosts})
 	if over := len(l.entries) - cageFailLimit; over > 0 {
 		l.entries = append([]cageFailEntry(nil), l.entries[over:]...)
 	}
 }
 
-// lookup reports whether command failed in the cage in dir, and whether the
-// cage's refusal was seen.
-func (l *CageFailLog) lookup(command, dir string) (denied, ok bool) {
+// lookup reports whether command failed in the cage in dir, whether the cage's
+// refusal was seen, and the sites it was refused.
+func (l *CageFailLog) lookup(command, dir string) (denied, ok bool, hosts []string) {
 	key := cageFailKey(command, dir)
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	for _, e := range l.entries {
 		if e.key == key {
-			return e.denied, true
+			return e.denied, true, e.hosts
 		}
 	}
-	return false, false
+	return false, false, nil
 }
 
 func (l *CageFailLog) forget(command, dir string) {
@@ -282,7 +289,7 @@ const unsandboxedDeclinedEN = "The user declined to run this command outside the
 func (t *bashTool) confirmUnsandboxed(ctx context.Context, command, dir string, background bool) (Result, bool) {
 	// Only a command that failed inside the cage may be asked for outside it.
 	log := t.wd.cageFailures()
-	denied, failed := log.lookup(command, dir)
+	denied, failed, hosts := log.lookup(command, dir)
 	if !failed {
 		return Fail(ClassDenied, "%s", unsandboxedNotTriedEN), false
 	}
@@ -297,7 +304,7 @@ func (t *bashTool) confirmUnsandboxed(ctx context.Context, command, dir string, 
 	// the command a second time as its "target".
 	input, _ := json.Marshal(map[string]any{"unsandboxed": true})
 	call := Call{ID: ToolCallID(ctx), Name: ToolBash, Input: input}
-	if approved, _ := host.Confirm(ctx, call, unsandboxedSummary(command, dir, background, denied)); !approved {
+	if approved, _ := host.Confirm(ctx, call, unsandboxedSummary(command, dir, background, denied, hosts...)); !approved {
 		return FailWithCode(CodeApprovalDenied, ClassDenied, "%s", unsandboxedDeclinedEN), false
 	}
 	return Result{}, true
@@ -311,7 +318,7 @@ func (t *bashTool) watchCageFailure(out *jobOutput, command, dir string, use cag
 		return
 	}
 	log := t.wd.cageFailures()
-	out.onCageFail = func(denied bool) { log.record(command, dir, denied) }
+	out.onCageFail = func(denied bool) { log.record(command, dir, denied, use.net.refused()...) }
 }
 
 // cageUse is how ONE command meets the cage: the sandbox setting as it was when
@@ -319,6 +326,16 @@ func (t *bashTool) watchCageFailure(out *jobOutput, command, dir string, use cag
 type cageUse struct {
 	view   sandbox.View
 	bypass bool
+	// net: the command's internet is limited to the list of sites.
+	net *commandNet
+}
+
+func newCageUse() cageUse {
+	use := cageUse{view: sandbox.Snapshot()}
+	if use.view.State == sandbox.StateOn && sandbox.CurrentNetwork().Network == sandbox.NetworkSites {
+		use.net = newCommandNet()
+	}
+	return use
 }
 
 // caged reports whether the command runs inside the cage.

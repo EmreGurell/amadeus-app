@@ -165,30 +165,34 @@ func (s *script) request(name, args string, parse bool) goja.Value {
 	return s.vm.ToValue(promise)
 }
 
-// explore is explore(query, options): one flat object for the parent, which
-// decides whether there is such a search and what the options may say.
-func (s *script) explore(fc goja.FunctionCall) goja.Value {
-	query := fc.Argument(0)
-	if _, ok := query.Export().(string); !ok {
-		panic(s.vm.NewTypeError("explore: query bir string olmalı"))
+// explore is explore(query, options), agent is agent(task, options).
+func (s *script) explore(fc goja.FunctionCall) goja.Value { return s.ask(ExploreCall, "query", fc) }
+func (s *script) agent(fc goja.FunctionCall) goja.Value   { return s.ask(AgentCall, "task", fc) }
+
+// ask sends name(text, options) as one flat object, the text under key, to the
+// parent, which decides whether there is such a call and what the options may say.
+func (s *script) ask(name, key string, fc goja.FunctionCall) goja.Value {
+	first := fc.Argument(0)
+	if _, ok := first.Export().(string); !ok {
+		panic(s.vm.NewTypeError("%s: %s bir string olmalı", name, key))
 	}
 	in := s.vm.NewObject()
 	if opts := fc.Argument(1); !goja.IsUndefined(opts) && !goja.IsNull(opts) {
 		o, ok := opts.(*goja.Object)
 		if !ok || o.ClassName() != "Object" {
-			panic(s.vm.NewTypeError("explore: seçenekler bir nesne olmalı"))
+			panic(s.vm.NewTypeError("%s: seçenekler bir nesne olmalı", name))
 		}
-		for _, key := range o.Keys() {
-			_ = in.Set(key, o.Get(key))
+		for _, option := range o.Keys() {
+			_ = in.Set(option, o.Get(option))
 		}
 	}
 	// Last, so an option cannot replace it.
-	_ = in.Set("query", query)
+	_ = in.Set(key, first)
 	v, err := s.stringify(goja.Undefined(), in)
 	if err != nil || goja.IsUndefined(v) || len(v.String()) > maxArgsBytes {
-		panic(s.vm.NewTypeError("explore: argümanlar JSON'a çevrilemedi ya da çok büyük"))
+		panic(s.vm.NewTypeError("%s: argümanlar JSON'a çevrilemedi ya da çok büyük", name))
 	}
-	return s.request(ExploreCall, v.String(), true)
+	return s.request(name, v.String(), true)
 }
 
 // text is v as one piece of text: a string as it is, anything else as JSON,
@@ -316,6 +320,9 @@ func runScript(run message, results <-chan message, send func(message)) (done me
 		return fail(err.Error())
 	}
 	if err := vm.Set("explore", s.explore); err != nil {
+		return fail(err.Error())
+	}
+	if err := vm.Set("agent", s.agent); err != nil {
 		return fail(err.Error())
 	}
 	if err := vm.Set("log", s.log); err != nil {

@@ -536,6 +536,7 @@ func (s *Store) migrate() error {
 			chain      INTEGER NOT NULL DEFAULT 0,
 			updated_at TEXT NOT NULL
 		)`,
+		workflowRunTable,
 	}
 	for _, stmt := range stmts {
 		if _, err := s.db.Exec(stmt); err != nil {

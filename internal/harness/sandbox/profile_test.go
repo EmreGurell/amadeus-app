@@ -3,6 +3,7 @@ package sandbox
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -202,6 +203,9 @@ func TestProfileIsDeterministic(t *testing.T) {
 }
 
 func TestWrapUsesInlineProfileForSmallPolicies(t *testing.T) {
+	if runtime.GOOS == "linux" {
+		t.Skip("the Linux cage takes no profile")
+	}
 	root := t.TempDir()
 	argv, cleanup, err := Wrap(Policy{WriteRoots: []string{root}}, "/bin/sh", "echo hi")
 	if err != nil {
@@ -217,6 +221,9 @@ func TestWrapUsesInlineProfileForSmallPolicies(t *testing.T) {
 }
 
 func TestWrapSpillsAHugeProfileToAPrivateFileAndCleansUp(t *testing.T) {
+	if runtime.GOOS == "linux" {
+		t.Skip("the Linux cage takes no profile")
+	}
 	root := t.TempDir()
 	var rules []Rule
 	for i := 0; i < 3000; i++ {

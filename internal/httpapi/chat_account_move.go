@@ -8,6 +8,7 @@ import (
 
 	"amadeus/internal/agents"
 	"amadeus/internal/claudesessions"
+	"amadeus/internal/sessioncarry"
 )
 
 // Moving a limited Claude CLI chat to another Claude account, history and all
@@ -212,6 +213,11 @@ func (a *claudeSessionsAPI) serveAccountMovePost(w http.ResponseWriter, req *htt
 	if !usable {
 		refuse(http.StatusConflict, "account_unavailable", "the account is not available right now")
 		return
+	}
+	// The chat may still lie in the directory of an earlier login of its account.
+	// Best effort: Move says when the file is not there.
+	if _, err := sessioncarry.Ensure("claude", a.configBaseDir, fromDir, meta.ProviderID); err != nil {
+		a.logf("claude-sessions: a chat of an earlier login could not be brought over")
 	}
 	if err := a.lister.Move(fromDir, toDir, meta.WorkDir, meta.ProviderID); err != nil {
 		status, code, message := classifyClaudeMoveError(err)

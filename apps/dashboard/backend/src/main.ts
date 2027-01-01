@@ -59,6 +59,10 @@ export async function bootstrap() {
     throw error;
   }
   configureApp(app);
+  // Longer than any reverse proxy keeps an idle connection (Traefik: 90 s). Node's
+  // own 5 s closes one just as the proxy sends a message on it: a 502, and a POST
+  // is not sent again.
+  app.getHttpServer().keepAliveTimeout = 125_000;
   await app.listen(port, host);
   Logger.log(`Backend listening on ${host}:${port}`, 'Bootstrap');
 }

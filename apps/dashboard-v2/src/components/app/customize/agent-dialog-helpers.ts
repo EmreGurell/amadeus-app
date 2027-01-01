@@ -1,5 +1,7 @@
 import { ApiError, apiJson, type AccountStatus, type Provider } from "@/lib/api";
 import type { AdminAgent } from "@/hooks/use-agents-admin";
+import { LOCAL_ENV } from "@/lib/connection-client";
+import { bodylessTargetTail, targetTail } from "@/lib/session-ref";
 import { isNativeOnlyBrand } from "@/lib/provider-brands";
 import { extraArgsForAgent, hasWritePermissionArgs, initialFilesystemAccess, type AgentForm, type AgentStepId } from "@/components/app/customize/agent-dialog-types";
 import { t } from "@amadeus/chat-core/i18n";
@@ -55,7 +57,8 @@ export function validationIssue(form: AgentForm, create: boolean, providerReady:
   return null;
 }
 
-export async function saveAgent(agent: AdminAgent | undefined, form: AgentForm): Promise<AdminAgent> {
+// `env`: where the bot lives (this computer, or a server id).
+export async function saveAgent(agent: AdminAgent | undefined, form: AgentForm, env: string = LOCAL_ENV): Promise<AdminAgent> {
   const ownAgentId = agent?.id ?? form.id.trim();
   const originalExtraArgs = agent?.extra_args ?? [];
   const extraArgs = extraArgsForAgent(originalExtraArgs, form.brand, form.filesystemAccess);
@@ -84,14 +87,14 @@ export async function saveAgent(agent: AdminAgent | undefined, form: AgentForm):
   if (!agent) {
     return apiJson<AdminAgent>("backend", "POST", "/agents", {
       id: form.id.trim(), ...common, filesystem_access: form.filesystemAccess, extra_args: extraArgs,
-    });
+    }, ...targetTail(env));
   }
   // Partial PUT preserves legacy extra_args, secrets and max-depth fields.
   return apiJson<AdminAgent>("backend", "PUT", `/agents/${encodeURIComponent(agent.id)}`, {
     ...common,
     ...(filesystemAccessChanged || derivedAccessFlagRemoved ? { filesystem_access: form.filesystemAccess } : {}),
     ...(filesystemAccessChanged || (brandChanged && extraArgsChanged) ? { extra_args: extraArgs } : {}),
-  });
+  }, ...targetTail(env));
 }
 
 interface SkillChange {
@@ -99,7 +102,7 @@ interface SkillChange {
   method: "POST" | "DELETE";
 }
 
-export async function syncSkillChanges(agentId: string, selected: string[], original: string[]): Promise<{
+export async function syncSkillChanges(agentId: string, selected: string[], original: string[], env: string = LOCAL_ENV): Promise<{
   next: string[];
   failures: string[];
 }> {
@@ -112,7 +115,7 @@ export async function syncSkillChanges(agentId: string, selected: string[], orig
   for (const change of changes) {
     const path = `/agents/${encodeURIComponent(agentId)}/skills/${encodeURIComponent(change.id)}`;
     try {
-      await apiJson<unknown>("backend", change.method, path);
+      await apiJson<unknown>("backend", change.method, path, ...bodylessTargetTail(env));
       if (change.method === "POST") next.add(change.id);
       else next.delete(change.id);
     } catch (error) {

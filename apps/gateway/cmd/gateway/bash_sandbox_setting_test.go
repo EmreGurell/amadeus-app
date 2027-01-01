@@ -249,3 +249,51 @@ func TestFlagAutoWithInheritStillStopsTheGatewayWhenNothingIsSaved(t *testing.T)
 		t.Fatalf("flag off + inherit: %v", err)
 	}
 }
+
+// H5.2c: the internet of commands is a second choice, in a file of its own.
+func TestSettingKeepsTheSitesOfCommands(t *testing.T) {
+	e, start := newSettingEnv(t, true, envfilter.Scrub)
+	t.Cleanup(func() { sandbox.SetNetwork(sandbox.NetworkSetting{}) })
+	file := filepath.Join(e.dir, sandbox.NetworkSettingFileName)
+	logf := func(f string, a ...any) { e.logs = append(e.logs, f) }
+	s := start(sandbox.Config{Mode: sandbox.Off}, false)
+	s.startNetwork(file, logf)
+	if v := s.View(); v.Network != "open" || v.Sites == nil || len(v.Sites) != 0 || len(v.DefaultSites) == 0 {
+		t.Fatalf("default: %+v", v)
+	}
+	if _, err := s.ApplyNetwork("sites", "owner"); err != nil {
+		t.Fatal(err)
+	}
+	v, err := s.ApplySite("https://www.Örnek.com/yol", true, "owner")
+	if err != nil || len(v.Sites) != 1 || v.Sites[0] != "örnek.com" {
+		t.Fatalf("add: %+v, %v", v, err)
+	}
+	for _, bad := range []string{"", "com.tr", "192.168.1.1", "[::1]", "yok"} {
+		var refusal *httpapi.SandboxSettingRefusal
+		if _, err := s.ApplySite(bad, true, "owner"); !errors.As(err, &refusal) {
+			t.Errorf("%q: %v, want a refusal", bad, err)
+		}
+	}
+	sandbox.SetNetwork(sandbox.NetworkSetting{})
+	s = start(sandbox.Config{Mode: sandbox.Off}, false)
+	s.startNetwork(file, logf)
+	if v := s.View(); v.Network != "sites" || len(v.Sites) != 1 {
+		t.Fatalf("after a restart: %+v", v)
+	}
+	// The form shown is the form it is taken off with.
+	if v, err := s.ApplySite("örnek.com", false, "owner"); err != nil || len(v.Sites) != 0 {
+		t.Fatalf("remove: %+v, %v", v, err)
+	}
+	if audit, _ := os.ReadFile(e.audit); strings.Count(string(audit), "SandboxSetting") != 3 {
+		t.Fatalf("audit: %s", audit)
+	}
+	// A broken file must not open what the person closed.
+	e.logs = nil
+	if err := os.WriteFile(file, []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s.startNetwork(file, logf)
+	if v := s.View(); v.Network != "sites" || len(e.logs) != 1 {
+		t.Fatalf("broken file: %+v, logs %v", v, e.logs)
+	}
+}

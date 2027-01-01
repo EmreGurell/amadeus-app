@@ -407,7 +407,7 @@ func classifyMemory(req Request, call tools.Call, view memory.View) Request {
 		req.Risk = RiskNone
 		return req
 	}
-	if in.Action == "read" {
+	if in.Reads() {
 		req.Risk = RiskNone // reading memory is free
 		return req
 	}
@@ -436,6 +436,10 @@ func classifyMemory(req Request, call tools.Call, view memory.View) Request {
 	switch action {
 	case "add":
 		action = "kayıt ekle"
+		if file != memory.FileArchive {
+			// Store.AddIn: the same layer, so the same signature.
+			action += " (sığmazsa uzun süreli belleğe)"
+		}
 	case "replace":
 		action = "kayıt değiştir"
 	case "remove":

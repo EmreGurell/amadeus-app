@@ -3,6 +3,7 @@ package sandbox
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -156,6 +157,9 @@ func TestProfileKeychainDenyNamesEverySecurityMachService(t *testing.T) {
 }
 
 func TestWrapPutsAnOversizedProfileInTheGatewaysPrivateDirectory(t *testing.T) {
+	if runtime.GOOS == "linux" {
+		t.Skip("the Linux cage takes no profile")
+	}
 	t.Setenv("TMPDIR", t.TempDir())
 	t.Cleanup(gwtemp.Cleanup)
 	root := t.TempDir()

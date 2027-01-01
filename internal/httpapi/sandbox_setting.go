@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 )
 
 // SandboxSettingView is what GET /v1/harness/sandbox answers (H5.2e): the Bash
@@ -18,6 +19,11 @@ type SandboxSettingView struct {
 	Platform          string `json:"platform"`
 	Keychain          string `json:"keychain"`
 	Source            string `json:"source"`
+	// Network is what commands reach on the internet while the cage is on
+	// (H5.2c): "open", or "sites" for Sites and DefaultSites only.
+	Network      string   `json:"network"`
+	Sites        []string `json:"sites"`
+	DefaultSites []string `json:"default_sites"`
 }
 
 // SandboxSettingRefusal is the setting refusing a mode for a reason the person
@@ -33,6 +39,10 @@ type SandboxSettings interface {
 	// Apply saves mode and puts it in force from the next command. who is the
 	// kind of caller, for the audit line.
 	Apply(mode, who string) (SandboxSettingView, error)
+	// ApplyNetwork limits the commands to the list ("sites") or not ("open").
+	ApplyNetwork(network, who string) (SandboxSettingView, error)
+	// ApplySite puts a site, as the person typed it, on the list or takes it off.
+	ApplySite(site string, allowed bool, who string) (SandboxSettingView, error)
 }
 
 // WithBashSandboxSettings turns on GET and PUT /v1/harness/sandbox. Without it
@@ -57,16 +67,31 @@ func handleSandboxSetting(w http.ResponseWriter, req *http.Request, s SandboxSet
 	case http.MethodGet:
 		writeJSON(w, http.StatusOK, s.View())
 	case http.MethodPut:
-		dec := json.NewDecoder(io.LimitReader(req.Body, 1<<10))
+		dec := json.NewDecoder(io.LimitReader(req.Body, 16<<10))
 		dec.DisallowUnknownFields()
 		var body struct {
-			Mode string `json:"mode"`
+			Mode    *string `json:"mode"`
+			Network *string `json:"network"`
+			Site    *string `json:"site"`
+			Allowed *bool   `json:"allowed"`
 		}
-		if err := dec.Decode(&body); err != nil || (body.Mode != "off" && body.Mode != "auto" && body.Mode != "strict") {
-			writeError(w, http.StatusBadRequest, `body must be {"mode": "off" | "auto" | "strict"}`)
+		var view SandboxSettingView
+		err := dec.Decode(&body)
+		if err == nil && dec.More() {
+			err = errors.New("more than one value")
+		}
+		one := func(others ...bool) bool { return err == nil && !slices.Contains(others, true) }
+		switch {
+		case body.Mode != nil && one(body.Network != nil, body.Site != nil, body.Allowed != nil) && slices.Contains([]string{"off", "auto", "strict"}, *body.Mode):
+			view, err = s.Apply(*body.Mode, "owner")
+		case body.Network != nil && one(body.Mode != nil, body.Site != nil, body.Allowed != nil) && slices.Contains([]string{"open", "sites"}, *body.Network):
+			view, err = s.ApplyNetwork(*body.Network, "owner")
+		case body.Site != nil && body.Allowed != nil && one(body.Mode != nil, body.Network != nil):
+			view, err = s.ApplySite(*body.Site, *body.Allowed, "owner")
+		default:
+			writeError(w, http.StatusBadRequest, `body must be {"mode": "off" | "auto" | "strict"}, {"network": "open" | "sites"} or {"site": "example.com", "allowed": true | false}`)
 			return
 		}
-		view, err := s.Apply(body.Mode, "owner")
 		var refusal *SandboxSettingRefusal
 		switch {
 		case errors.As(err, &refusal):

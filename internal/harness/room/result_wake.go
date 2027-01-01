@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 )
 
@@ -22,6 +23,10 @@ type WakeCandidate struct {
 	Result Result
 	// Tries is how often the wake failed to hand this result over.
 	Tries int
+	// Workflow marks a background Workflow run (workflow_run.go): Result then
+	// carries only its id (AgentID), status and times. Title is the run's.
+	Workflow bool
+	Title    string
 }
 
 var wakeColumns = `r.room_id, r.agent_id, r.schema, r.task_hash, r.status, r.result, r.error, r.partial,
@@ -66,7 +71,17 @@ func (s *Store) UncollectedResults(ctx context.Context) ([]WakeCandidate, error)
 		}
 		out = append(out, WakeCandidate{ChatID: chatID, Result: r, Tries: tries})
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close() // the store has one connection
+	runs, err := s.uncollectedRuns(ctx)
+	if err != nil || len(runs) == 0 {
+		return out, err
+	}
+	out = append(out, runs...)
+	slices.SortStableFunc(out, func(a, b WakeCandidate) int { return a.Result.UpdatedAt.Compare(b.Result.UpdatedAt) })
+	return out, nil
 }
 
 // MarkCollected marks the given results collected and says how many changed.
@@ -87,6 +102,14 @@ func (s *Store) MarkCollected(ctx context.Context, keys []ResultKey) (int, error
 	defer tx.Rollback()
 	total := 0
 	for _, k := range keys {
+		if k.RoomID == workflowRunRoom {
+			n, err := s.markWorkflowRun(ctx, tx, k.AgentID, 1)
+			if err != nil {
+				return 0, err
+			}
+			total += n
+			continue
+		}
 		res, err := tx.ExecContext(ctx, `UPDATE room_results SET collected = 1
 			WHERE room_id = ? AND agent_id = ? AND invite_ref = ? AND attempt = ? AND status IN (?, ?) AND collected = 0`,
 			k.RoomID, k.AgentID, k.InviteRef, k.Attempt, ResultOK, ResultFailed)
@@ -124,6 +147,14 @@ func (s *Store) ReleaseResults(ctx context.Context, keys []ResultKey) (int, erro
 	defer tx.Rollback()
 	total := 0
 	for _, k := range keys {
+		if k.RoomID == workflowRunRoom { // no room, no message: Monitor still has it
+			n, err := s.markWorkflowRun(ctx, tx, k.AgentID, 2)
+			if err != nil {
+				return 0, err
+			}
+			total += n
+			continue
+		}
 		row, err := scanResult(tx.QueryRowContext(ctx, `SELECT `+resultColumns+` FROM room_results
 			WHERE room_id = ? AND agent_id = ? AND invite_ref = ? AND attempt = ? AND status IN (?, ?) AND collected = 0`,
 			k.RoomID, k.AgentID, k.InviteRef, k.Attempt, ResultOK, ResultFailed))
@@ -165,6 +196,12 @@ func (s *Store) NoteWakeFailure(ctx context.Context, keys []ResultKey) error {
 	}
 	defer tx.Rollback()
 	for _, k := range keys {
+		if k.RoomID == workflowRunRoom {
+			if _, err := tx.ExecContext(ctx, `UPDATE workflow_runs SET wake_tries = wake_tries + 1 WHERE run_id = ? AND collected = 0`, k.AgentID); err != nil {
+				return fmt.Errorf("room: note wake failure: %w", err)
+			}
+			continue
+		}
 		if _, err := tx.ExecContext(ctx, `UPDATE room_results SET wake_tries = wake_tries + 1
 			WHERE room_id = ? AND agent_id = ? AND invite_ref = ? AND attempt = ? AND status IN (?, ?) AND collected = 0`,
 			k.RoomID, k.AgentID, k.InviteRef, k.Attempt, ResultOK, ResultFailed); err != nil {
@@ -194,7 +231,15 @@ func (s *Store) MarkChatCollected(ctx context.Context, chatID string) (int, erro
 		return 0, fmt.Errorf("room: mark chat collected: %w", err)
 	}
 	n, err := res.RowsAffected()
-	return int(n), err
+	if err != nil {
+		return 0, err
+	}
+	res, err = s.db.ExecContext(ctx, `UPDATE workflow_runs SET collected = 1 WHERE collected = 0 AND status IN (?, ?) AND chat_id = ?`, ResultOK, ResultFailed, chatID)
+	if err != nil {
+		return int(n), fmt.Errorf("room: mark chat collected: %w", err)
+	}
+	runs, err := res.RowsAffected()
+	return int(n + runs), err
 }
 
 // WakeState is what is kept per main chat for the result wake.

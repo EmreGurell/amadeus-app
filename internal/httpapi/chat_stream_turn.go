@@ -401,6 +401,7 @@ func (t *chatTurn) applyMemory() string {
 			log.Printf("chat: %s: memory block not read: %v", t.session.ID, err)
 		}
 		if next.View == base.View {
+			next, note = t.recallMemory(eng.Memory, view, next, note)
 			if !memory.EqualCLIPin(next, base) {
 				t.memoryPending = &pendingMemoryPin{base: base, next: next, rev: rev}
 			}
@@ -412,9 +413,13 @@ func (t *chatTurn) applyMemory() string {
 		}
 		// A new pin carries no update (note is empty): the block is the
 		// disk as it is now.
-		if _, err := t.deps.sessions.pinMemory(t.session, rev, next); err == nil {
+		if rev, err := t.deps.sessions.pinMemory(t.session, rev, next); err == nil {
 			t.memoryBlock = next.Block
-			return ""
+			recalled, note := t.recallMemory(eng.Memory, view, next, "")
+			if note != "" {
+				t.memoryPending = &pendingMemoryPin{base: next, next: recalled, rev: rev}
+			}
+			return note
 		} else {
 			log.Printf("chat: %s: memory pin not saved, the turn goes without a block: %v", t.session.ID, err)
 		}
@@ -422,6 +427,31 @@ func (t *chatTurn) applyMemory() string {
 		// block is this turn's only if it is this view's.
 	}
 	return ""
+}
+
+// recallMemory is pin and note with the long-term lines that go with what the
+// person wrote (H4.3a). They wait for the prompt's delivery like an update
+// does. A turn the gateway sent on its own, or one that only carries a room's
+// news, brings none.
+func (t *chatTurn) recallMemory(store *memory.Store, view memory.View, pin memory.CLIPin, note string) (memory.CLIPin, string) {
+	if !t.body.personMessage() || t.body.RoomUpdate {
+		return pin, note
+	}
+	message := t.body.DisplayPrompt
+	if message == "" {
+		message = t.body.Prompt
+	}
+	next, recalled, err := store.RecallCLIPin(pin, view, message)
+	if err != nil {
+		log.Printf("chat: %s: long-term memory not read: %v", t.session.ID, err)
+	}
+	if recalled == "" {
+		return pin, note
+	}
+	if note != "" {
+		recalled = note + "\n\n" + recalled
+	}
+	return next, recalled
 }
 
 // deliverMemory commits the turn's pending memory pin to the chat's record:

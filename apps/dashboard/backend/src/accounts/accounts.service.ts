@@ -146,6 +146,7 @@ export interface LoginJobView {
   status: string;
   auth_url?: string;
   user_code?: string;
+  needs_code?: boolean;
   error_message?: string;
   install_command?: string;
   outdated?: boolean;
@@ -780,6 +781,21 @@ export class AccountsService {
     if (!res.ok) {
       throw new BadRequestException(`Gateway login durumunu veremedi (${res.status}): ${await res.text()}`);
     }
+    return (await res.json()) as LoginJobView;
+  }
+
+  // The code the sign-in page showed when the browser is not on the gateway's
+  // machine. A credential: it is passed on, never stored, logged or echoed.
+  async sendLoginCode(sessionId: string, code: unknown): Promise<LoginJobView> {
+    assertNonEmptyString(code, 'code');
+    const res = await this.gatewayLoginFetch(`/v1/accounts/login/${encodeURIComponent(sessionId)}/code`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...gatewayAuthHeaders() },
+      body: JSON.stringify({ code: (code as string).trim() }),
+    });
+    if (res.status === 404) throw new NotFoundException(`Login oturumu bulunamadı: ${sessionId}`);
+    if (res.status === 409) throw new ConflictException('Bu giriş artık kod beklemiyor. Yeniden giriş yap.');
+    if (!res.ok) throw new BadRequestException('Bu bir giriş kodu değil. Sayfadaki kodun tamamını kopyala.');
     return (await res.json()) as LoginJobView;
   }
 

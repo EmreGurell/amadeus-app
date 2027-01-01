@@ -102,12 +102,12 @@ func TestBackgroundJobFailingInTheCageLeavesARecord(t *testing.T) {
 	}
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
-		if _, ok := e.wd.cageFailures().lookup(cmd, e.wd.Root()); ok {
+		if _, ok, _ := e.wd.cageFailures().lookup(cmd, e.wd.Root()); ok {
 			break
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	if denied, ok := e.wd.cageFailures().lookup(cmd, e.wd.Root()); !ok || !denied {
+	if denied, ok, _ := e.wd.cageFailures().lookup(cmd, e.wd.Root()); !ok || !denied {
 		t.Fatalf("no record (or no denial flag) after the job failed in the cage: %v %v", denied, ok)
 	}
 	_ = e.run(t, cmd, "unsandboxed", true)

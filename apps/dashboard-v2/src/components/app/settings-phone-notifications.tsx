@@ -1,6 +1,8 @@
-import { useId, useRef, useState, type ReactNode } from "react";
+import { Fragment, useId, useRef, useState, type ReactNode } from "react";
 import { SETTINGS_BUTTON as BUTTON, SETTINGS_INPUT as CONTROL, SettingsSection } from "@/components/app/settings-controls";
 import { ConfirmDialog } from "@/components/app/confirm-dialog";
+import { EnvironmentSelect, environmentUsable } from "@/components/app/environment-select";
+import { LOCAL_ENV, useServers } from "@/lib/connection-client";
 import { usePushChannel, type Note } from "@/hooks/use-push-channel";
 import type { ApnsStatus, TelegramStatus } from "@/lib/phone-notifications";
 import { t } from "@amadeus/chat-core/i18n";
@@ -79,8 +81,8 @@ function RemoveConfirm({ open, onOpenChange, title, busy, onConfirm }: { open: b
     onConfirm={onConfirm} onOpenChange={onOpenChange} open={open} title={title} />;
 }
 
-export function TelegramCard() {
-  const { state, busy, note, save, test, remove, reload } = usePushChannel<TelegramStatus>("telegram");
+export function TelegramCard({ env }: { env?: string }) {
+  const { state, busy, note, save, test, remove, reload } = usePushChannel<TelegramStatus>("telegram", env);
   const [token, setToken] = useState("");
   const [chat, setChat] = useState("");
   const [confirming, setConfirming] = useState(false);
@@ -116,8 +118,8 @@ export function TelegramCard() {
   </Card>;
 }
 
-export function ApnsCard() {
-  const { state, busy, note, save, test, remove, reload } = usePushChannel<ApnsStatus>("apns");
+export function ApnsCard({ env }: { env?: string }) {
+  const { state, busy, note, save, test, remove, reload } = usePushChannel<ApnsStatus>("apns", env);
   const [keyText, setKeyText] = useState("");
   const [fileName, setFileName] = useState("");
   const [fileError, setFileError] = useState<string | null>(null);
@@ -191,9 +193,13 @@ export function ApnsCard() {
 }
 
 export function PhoneNotificationsSection() {
+  const { list } = useServers();
+  const [env, setEnv] = useState(LOCAL_ENV);
   return <SettingsSection headingId="phone-notifications-heading" title={t("Telefon bildirimleri")}
     description={t("Bir onay beklerken, bir iş sana haber verdiğinde ve zamanlanmış işin sonucu geldiğinde telefonuna bildirim gider. Bildirimde yalnız sabit bir cümle yazar; işin içeriği telefona gitmez.")}>
-    <TelegramCard />
-    <ApnsCard />
+    {(env !== LOCAL_ENV || list?.servers.some((server) => server.signed_in)) && <div className="flex justify-end px-4 py-3"><EnvironmentSelect env={env} label={t("Bildirim ortamı")} onChange={setEnv} /></div>}
+    {/* New cards per environment: nothing typed for one is sent to the other. */}
+    {environmentUsable(list, env) ? <Fragment key={env}><TelegramCard env={env} /><ApnsCard env={env} /></Fragment>
+      : <p className="px-4 py-3 text-[13px] text-muted-foreground" role="alert">{t("Bu sunucu kayıtlı değil ya da girişi kapalı. Başka bir ortam seç ya da Sunucular sayfasından giriş yap.")}</p>}
   </SettingsSection>;
 }

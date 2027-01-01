@@ -823,6 +823,9 @@ type Request struct {
 	// opening a card (approval.WithoutCards): an automation's run sets it, for
 	// NotifyUser, and a group chat's turn for the three tools above.
 	NoCards []string
+	// noAsker refuses every call that would ask (a background workflow's gate,
+	// H7.4d: its turn may be over).
+	noAsker bool
 	// Findings (H8.6) registers ReportFindings right before Artifact's place.
 	// Only the gateway's main chat sets it, on every turn (native, Claude and
 	// Codex bridge); every other session keeps its tool list byte for byte.
@@ -1550,6 +1553,8 @@ func (d *Deps) buildBridge(req Request) (Bridge, error) {
 		mem = nil // the memory tool can write MEMORY.md / USER.md
 	}
 	exploreW := d.exploreWorker(req)
+	var gate *approval.Gate // made last, below, from gateReq
+	var gateReq Request
 	var registry *tools.Registry
 	switch {
 	case exploreW:
@@ -1569,7 +1574,8 @@ func (d *Deps) buildBridge(req Request) (Bridge, error) {
 	}
 	if !exploreW {
 		d.registerExplore(registry, wd, req)
-		d.registerWorkflow(registry, wd, req)
+		d.registerWorkflow(registry, wd, req, func() *approval.Gate { return gate },
+			func(ctx context.Context) *approval.Gate { return d.backgroundGate(ctx, gateReq, wd, gate) })
 		d.registerLSP(registry, wd, req)
 		d.registerBrowser(registry, req)
 		d.registerComputer(registry, req)
@@ -1632,10 +1638,9 @@ func (d *Deps) buildBridge(req Request) (Bridge, error) {
 			return Bridge{}, err
 		}
 	}
-	gateReq := req
+	gateReq = req
 	gateReq.WorkDir = wd.Root()
 	gateReq.ExternalClassifier = externalClassifier
-	var gate *approval.Gate
 	if exploreW {
 		gate = d.buildExploreGate(gateReq, wd)
 	} else {
@@ -2527,6 +2532,9 @@ func (d *Deps) buildGate(req Request, wd *tools.Workdir) *approval.Gate {
 		opts = append(opts, approval.WithoutCards(req.NoCards...))
 	}
 
+	if req.noAsker {
+		return approval.NewGate(noAsker, opts...)
+	}
 	return approval.NewGate(d.Asker, opts...)
 }
 

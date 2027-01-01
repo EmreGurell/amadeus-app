@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { fetchSandboxSetting, saveSandboxMode, sandboxSaveErrorText, type SandboxMode, type SandboxSetting } from "@/lib/sandbox-setting";
+import { fetchSandboxSetting, sandboxSaveErrorText, saveSandboxSetting, type SandboxChange, type SandboxSetting } from "@/lib/sandbox-setting";
 
 export type SandboxState =
   | { kind: "loading" }
@@ -31,22 +31,24 @@ export function useSandboxSetting() {
   }, []);
   useEffect(() => { void load(); }, [load]);
 
-  const choose = useCallback(async (mode: SandboxMode) => {
+  const change = useCallback(async (next: SandboxChange): Promise<boolean> => {
     // One save at a time: the choices are locked while it runs, and a click that slips through is dropped.
-    if (busy.current) return;
+    if (busy.current) return false;
     busy.current = true;
     setSaving(true);
     setSaveError(null);
     try {
-      const value = await saveSandboxMode(mode);
+      const value = await saveSandboxSetting(next);
       if (mounted.current) setState({ kind: "ready", value });
+      return true;
     } catch (error) {
       if (mounted.current) setSaveError(sandboxSaveErrorText(error));
+      return false;
     } finally {
       busy.current = false;
       if (mounted.current) setSaving(false);
     }
   }, []);
 
-  return { state, saving, saveError, choose, reload: load };
+  return { state, saving, saveError, change, reload: load };
 }

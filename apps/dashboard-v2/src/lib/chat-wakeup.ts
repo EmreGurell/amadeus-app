@@ -10,7 +10,9 @@ import { locale, t } from "@amadeus/chat-core/i18n";
 export interface ChatWakeup { wakeAt: string; reason: string; chain: number }
 /** Results of sub-agents that will wake the chat once it is idle (H6.1d): how many, and since when. */
 export interface SubagentWake { count: number; since: string }
-export interface ChatWakeupState { sessionId: string; wakeup: ChatWakeup | null; subagent: SubagentWake | null }
+/** The chat's Workflow that goes on in the background (H7.4d): the model's title, and since when. */
+export interface BackgroundWorkflow { title: string; since: string }
+export interface ChatWakeupState { sessionId: string; wakeup: ChatWakeup | null; subagent: SubagentWake | null; workflow: BackgroundWorkflow | null }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -21,9 +23,12 @@ export function parseChatWakeupResponse(raw: unknown): ChatWakeupState | null {
   const sub = raw.subagent;
   const subagent: SubagentWake | null = isRecord(sub) && typeof sub.count === "number" && sub.count > 0
     ? { count: sub.count, since: typeof sub.since === "string" ? sub.since : "" } : null;
+  const run = raw.workflow;
+  const workflow: BackgroundWorkflow | null = isRecord(run) && typeof run.title === "string"
+    ? { title: run.title, since: typeof run.since === "string" ? run.since : "" } : null;
   const wake = raw.wakeup;
-  if (!isRecord(wake) || typeof wake.wake_at !== "string" || Number.isNaN(Date.parse(wake.wake_at))) return { sessionId, wakeup: null, subagent };
-  return { sessionId, subagent, wakeup: {
+  if (!isRecord(wake) || typeof wake.wake_at !== "string" || Number.isNaN(Date.parse(wake.wake_at))) return { sessionId, wakeup: null, subagent, workflow };
+  return { sessionId, subagent, workflow, wakeup: {
     wakeAt: wake.wake_at, reason: typeof wake.reason === "string" ? wake.reason : "",
     chain: typeof wake.chain === "number" ? wake.chain : 1,
   } };
@@ -83,6 +88,14 @@ export async function cancelChatWakeup(sessionId: string, env?: string): Promise
 export async function cancelSubagentWake(sessionId: string, env?: string): Promise<ChatWakeupState> {
   const state = parseChatWakeupResponse(await apiJson<unknown>("gateway", "POST", "/v1/chat/wakeup",
     { session_id: sessionId, action: "cancel", target: "subagent" }, ...targetTail(env)));
+  if (!state) throw new Error(t("Uyandırma yanıtı okunamadı"));
+  return state;
+}
+
+// Ends the chat's background workflow, its helpers with it (H7.4d).
+export async function stopBackgroundWorkflow(sessionId: string, env?: string): Promise<ChatWakeupState> {
+  const state = parseChatWakeupResponse(await apiJson<unknown>("gateway", "POST", "/v1/chat/wakeup",
+    { session_id: sessionId, action: "cancel", target: "workflow" }, ...targetTail(env)));
   if (!state) throw new Error(t("Uyandırma yanıtı okunamadı"));
   return state;
 }

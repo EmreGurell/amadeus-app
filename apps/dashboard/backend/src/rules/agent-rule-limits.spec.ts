@@ -325,6 +325,19 @@ describe('agent rule limits (H7.2b)', () => {
       expect(made).toHaveLength(21);
     });
 
+    it('still counts the runs of rules deleted since', () => {
+      const made = agentRules(20);
+      service.tick(new Date(t0.getTime() + 16 * MIN));
+      for (const rule of made) service.remove(rule.id);
+      expect(outcomes()).toHaveLength(0);
+      agentRules(1);
+      service.tick(new Date(t0.getTime() + 32 * MIN));
+      expect(outcomes('agent_rate_limited')).toHaveLength(1);
+      // Out of the hour, the same rule runs.
+      service.tick(new Date(t0.getTime() + 78 * MIN));
+      expect(outcomes()).toHaveLength(1);
+    });
+
     it('lets them run again once the hour has passed', () => {
       agentRules(21);
       service.tick(new Date(t0.getTime() + 16 * MIN));

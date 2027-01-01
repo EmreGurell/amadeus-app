@@ -14,6 +14,7 @@ const accountMocks = vi.hoisted(() => ({
 
 vi.mock("@/hooks/use-accounts", () => ({
   modelIsAdded: (model: string, accounts: Array<{ brand: string; model?: string }>) => accounts.some((account) => account.brand === "ollama" && account.model === model),
+  runningLoginEnv: () => null,
   useAccounts: accountMocks.useAccounts,
 }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn() }));

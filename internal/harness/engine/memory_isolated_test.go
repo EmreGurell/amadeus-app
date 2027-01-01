@@ -120,8 +120,8 @@ func TestIsolatedAgentRecordHidesTheSharedLayer(t *testing.T) {
 		if got := scopeEnum(t, reg); !reflect.DeepEqual(got, []string{"project", "agent"}) {
 			t.Fatalf("%s scope enum = %v, want [project agent]", name, got)
 		}
-		if got := fileEnum(t, reg); !reflect.DeepEqual(got, []string{"MEMORY"}) {
-			t.Fatalf("%s file enum = %v, want [MEMORY]", name, got)
+		if got := fileEnum(t, reg); !reflect.DeepEqual(got, []string{"MEMORY", "ARCHIVE"}) {
+			t.Fatalf("%s file enum = %v, want [MEMORY ARCHIVE]", name, got)
 		}
 		if desc := memoryTool(t, reg).Schema().Description; strings.Contains(desc, "shared") {
 			t.Fatalf("%s description names shared:\n%s", name, desc)
@@ -149,7 +149,7 @@ func TestAgentNotIsolatedKeepsTheSharedLayer(t *testing.T) {
 	if got := scopeEnum(t, bridge.Registry); !reflect.DeepEqual(got, []string{"shared", "project", "agent"}) {
 		t.Fatalf("scope enum = %v", got)
 	}
-	if got := actionEnum(t, bridge.Registry); !reflect.DeepEqual(got, []string{"read", "add", "replace", "remove", "write"}) {
+	if got := actionEnum(t, bridge.Registry); !reflect.DeepEqual(got, []string{"read", "search", "add", "replace", "remove", "write"}) {
 		t.Fatalf("action enum = %v", got)
 	}
 }
@@ -302,8 +302,8 @@ func TestWritePolicyNoneMakesMemoryReadOnly(t *testing.T) {
 		"Build":       {built.Registry, built.Gate},
 		"BuildBridge": {bridge.Registry, bridge.Gate},
 	} {
-		if got := actionEnum(t, s.reg); !reflect.DeepEqual(got, []string{"read"}) {
-			t.Fatalf("%s action enum = %v, want [read]", name, got)
+		if got := actionEnum(t, s.reg); !reflect.DeepEqual(got, []string{"read", "search"}) {
+			t.Fatalf("%s action enum = %v, want [read search]", name, got)
 		}
 		if got := scopeEnum(t, s.reg); !reflect.DeepEqual(got, []string{"shared", "project", "agent"}) {
 			t.Fatalf("%s scope enum = %v (reading keeps every layer)", name, got)
@@ -364,7 +364,7 @@ func TestWritePolicyProposeStillWrites(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := actionEnum(t, bridge.Registry); !reflect.DeepEqual(got, []string{"read", "add", "replace", "remove", "write"}) {
+	if got := actionEnum(t, bridge.Registry); !reflect.DeepEqual(got, []string{"read", "search", "add", "replace", "remove", "write"}) {
 		t.Fatalf("action enum = %v", got)
 	}
 	if res := runMemory(bridge.Registry, `{"action":"add","scope":"agent","content":"öneri notu"}`); res.IsError {

@@ -50,6 +50,11 @@ type MemoryMark struct {
 	// knew then (memory.ApplyOwnWrite): a change another writer made in
 	// between is still reported, not hidden under the session's own write.
 	Before memory.Digests `json:"before,omitempty"`
+	// Recall is the long-term lines that go with a user message (H4.3a), sent
+	// like Note; Recalled the IDs of the lines this message, or the write it
+	// answers, brought into the session.
+	Recall   string   `json:"recall,omitempty"`
+	Recalled []string `json:"recalled,omitempty"`
 }
 
 // WithMemoryView sets which layers the session's block is made of (agent,
@@ -116,6 +121,40 @@ func (l *Loop) prepareMemory(messages []Message, prompt int) ([]Message, string)
 	if l.memory == nil {
 		return messages, ""
 	}
+	messages, block := l.pinOrUpdateMemory(messages, prompt)
+	if prompt >= 0 {
+		l.recallMemory(messages, prompt)
+	}
+	return messages, block
+}
+
+// recallMemory puts the long-term lines related to the new user message on
+// it (memory.Store.Recall), after the block and the update: a pin made on
+// this same Run started the list of known lines over. Best effort.
+func (l *Loop) recallMemory(messages []Message, prompt int) {
+	var known []string
+	for _, m := range messages {
+		if m.Memory != nil {
+			known = append(known, m.Memory.Recalled...)
+		}
+	}
+	lines, err := l.memory.Recall(l.memoryView, messages[prompt].Content, known)
+	if err != nil {
+		log.Printf("harness: uzun süreli bellek okunamadı: %v", err)
+	}
+	if len(lines) == 0 {
+		return
+	}
+	mark := MemoryMark{}
+	if messages[prompt].Memory != nil {
+		mark = *messages[prompt].Memory
+	}
+	mark.Recall, mark.Recalled = memory.RecallNote(lines), memory.LineIDs(lines)
+	messages[prompt].Memory = &mark
+}
+
+// pinOrUpdateMemory is prepareMemory's pinned half.
+func (l *Loop) pinOrUpdateMemory(messages []Message, prompt int) ([]Message, string) {
 	if _, ok := pinnedBlock(messages); !ok {
 		snap, err := l.memory.Snapshot(l.memoryView)
 		if err != nil {
@@ -219,6 +258,8 @@ func (l *Loop) ownMemoryWrite(call ToolCall, res tools.Result) *MemoryMark {
 	return &MemoryMark{
 		Digests: memory.Digests{key: res.Memory.After},
 		Before:  memory.Digests{key: res.Memory.Before},
+
+		Recalled: res.Memory.ArchivedIDs(),
 	}
 }
 
@@ -256,5 +297,8 @@ func (m *MemoryMark) noteText() string {
 	if m == nil {
 		return ""
 	}
-	return m.Note
+	if m.Note != "" && m.Recall != "" {
+		return m.Note + "\n\n" + m.Recall
+	}
+	return m.Note + m.Recall
 }

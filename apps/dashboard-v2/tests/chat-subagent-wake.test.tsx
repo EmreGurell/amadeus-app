@@ -103,6 +103,22 @@ it("a failed cancel keeps the line and says why on one line", async () => {
   expect(container.querySelector("[data-wakeup-error]")?.textContent).toBe("Uyandırma iptal edilemedi");
 });
 
+it("a background workflow has its own line with a stop, and is looked at again while it runs", async () => {
+  const running = { ...answer(null), workflow: { title: "Uzun <b>iş</b>", since: "2026-12-15T09:59:50Z" } };
+  mocks.apiJson.mockResolvedValue(running);
+  await render();
+  const line = () => container.querySelector<HTMLElement>("[data-background-workflow]");
+  expect(line()?.textContent).toContain("Arka planda sürüyor: Uzun <b>iş</b>");
+  await act(async () => { vi.advanceTimersByTime(15_000); });
+  await flush();
+  expect(reads()).toHaveLength(2);
+  mocks.apiJson.mockResolvedValue(answer(null));
+  await act(async () => { container.querySelector<HTMLButtonElement>("button[aria-label='Arka plandaki iş akışını durdur']")!.click(); });
+  await flush();
+  expect(posts()[0]!.slice(1, 4)).toEqual(["POST", "/v1/chat/wakeup", { session_id: "chat-7", action: "cancel", target: "workflow" }]);
+  expect(strip()).toBeNull();
+});
+
 it("a recovered sub-agent wake turn gets its own plain opener, only with its own message id", () => {
   expect(wakeupOpener({ auto_resume: "subagent_result" })).toBeNull();
   expect(wakeupOpener({ auto_resume: "subagent_result", client_message_id: "wakeup:0123456789abcdef" })).toBeNull();

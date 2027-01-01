@@ -38,6 +38,7 @@ import {
   chatSessions,
   deviceEnrollments,
   projects,
+  agentRuleFireLog,
   routineNoticeLog,
   ruleAuditLog,
   ruleRuns,
@@ -113,7 +114,7 @@ import {
 } from './connector-observe';
 
 type RuleTransaction = Parameters<Parameters<DrizzleDb['transaction']>[0]>[0];
-type RuleWriter = Pick<RuleTransaction, 'insert' | 'update' | 'select'>;
+type RuleWriter = Pick<RuleTransaction, 'insert' | 'update' | 'select' | 'delete'>;
 type RoutinePermissionSelection = Pick<
   RuleRow,
   | 'mode'
@@ -1500,19 +1501,13 @@ export class RulesService implements OnModuleInit, OnModuleDestroy {
     return run;
   }
 
-  // Runs of agent rules made in the hour before `now` (manual ones too).
+  // Runs of agent rules made in the hour before `now` (manual ones too, and
+  // those of rules deleted since).
   private agentRunsInHour(database: RuleWriter, now: Date): number {
     const row = database
       .select({ n: sql<number>`count(*)` })
-      .from(ruleRuns)
-      .innerJoin(rules, eq(ruleRuns.rule_id, rules.id))
-      .where(
-        and(
-          eq(rules.created_via, 'agent'),
-          eq(ruleRuns.outcome, 'created'),
-          gt(ruleRuns.fired_at, new Date(now.getTime() - AGENT_RULE_WINDOW_MS)),
-        ),
-      )
+      .from(agentRuleFireLog)
+      .where(gt(agentRuleFireLog.at, new Date(now.getTime() - AGENT_RULE_WINDOW_MS)))
       .get();
     return Number(row?.n ?? 0);
   }
@@ -1760,6 +1755,13 @@ export class RulesService implements OnModuleInit, OnModuleDestroy {
       .get();
     if (skipReason || targetAgentIssue) {
       return { run: publicRun(insertedRun), task: null };
+    }
+    if (rule.created_via === 'agent') {
+      database
+        .delete(agentRuleFireLog)
+        .where(lte(agentRuleFireLog.at, new Date(input.firedAt.getTime() - AGENT_RULE_WINDOW_MS)))
+        .run();
+      database.insert(agentRuleFireLog).values({ at: input.firedAt }).run();
     }
 
     const task = this.insertTask(

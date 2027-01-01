@@ -5,7 +5,8 @@ import { apiErrorText } from "@/components/app/customize/agent-dialog-helpers";
 import { fetchModelCatalog, readModelCatalog } from "@/components/app/model-picker";
 
 // `apiBrand`: an OpenAI compatible provider (catalog kind "api"), which has a list of its own too.
-export function useAgentModelCatalog(open: boolean, brand: string, accountId: string, accountActive: boolean, apiBrand = false) {
+// `env`: whose accounts these are ("local", or a server id); account ids repeat between environments.
+export function useAgentModelCatalog(open: boolean, brand: string, accountId: string, accountActive: boolean, apiBrand = false, env = "local") {
   const [models, setModels] = useState<ModelCatalogEntry[]>([]);
   const [state, setState] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
@@ -20,7 +21,7 @@ export function useAgentModelCatalog(open: boolean, brand: string, accountId: st
       return;
     }
     let live = true;
-    const cached = readModelCatalog(brand, accountId);
+    const cached = readModelCatalog(brand, accountId, env);
     if (cached) {
       setModels(cached.models);
       setState("ready");
@@ -30,7 +31,7 @@ export function useAgentModelCatalog(open: boolean, brand: string, accountId: st
     setModels([]);
     setState("loading");
     setError(null);
-    void fetchModelCatalog(brand, accountId).then((result) => {
+    void fetchModelCatalog(brand, accountId, env).then((result) => {
       if (live) {
         setModels(result.models);
         setState("ready");
@@ -42,7 +43,7 @@ export function useAgentModelCatalog(open: boolean, brand: string, accountId: st
       }
     });
     return () => { live = false; };
-  }, [accountActive, accountId, apiBrand, brand, open, retryCount]);
+  }, [accountActive, accountId, apiBrand, brand, env, open, retryCount]);
 
   return { models, state, error, retry };
 }

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 )
 
 // SettingFileName is the file the user's choice (desktop settings) is kept in,
@@ -42,8 +41,7 @@ func LoadSetting(path string) (mode Mode, found bool, err error) {
 	return m, true, nil
 }
 
-// SaveSetting writes the mode atomically (a temporary file in the same
-// directory, then a rename) with owner-only permissions.
+// SaveSetting writes the mode (writeSetting).
 func SaveSetting(path string, mode Mode) error {
 	if mode != Off && mode != Auto && mode != Strict {
 		return fmt.Errorf("sandbox setting: unknown mode %q", mode)
@@ -52,33 +50,5 @@ func SaveSetting(path string, mode Mode) error {
 	if err != nil {
 		return err
 	}
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return fmt.Errorf("sandbox setting: %w", err)
-	}
-	tmp, err := os.CreateTemp(dir, ".sandbox-setting-*")
-	if err != nil {
-		return fmt.Errorf("sandbox setting: %w", err)
-	}
-	name := tmp.Name()
-	defer func() { _ = os.Remove(name) }() // a no-op once renamed
-	if err := tmp.Chmod(0o600); err != nil {
-		_ = tmp.Close()
-		return fmt.Errorf("sandbox setting: %w", err)
-	}
-	if _, err := tmp.Write(append(data, '\n')); err != nil {
-		_ = tmp.Close()
-		return fmt.Errorf("sandbox setting: %w", err)
-	}
-	if err := tmp.Sync(); err != nil {
-		_ = tmp.Close()
-		return fmt.Errorf("sandbox setting: %w", err)
-	}
-	if err := tmp.Close(); err != nil {
-		return fmt.Errorf("sandbox setting: %w", err)
-	}
-	if err := os.Rename(name, path); err != nil {
-		return fmt.Errorf("sandbox setting: %w", err)
-	}
-	return nil
+	return writeSetting(path, data)
 }

@@ -51,18 +51,18 @@ func withCage(t *testing.T) {
 
 var absolutePath = regexp.MustCompile(`(^|[\s"'(,])/[A-Za-z~._-]`)
 
-func TestSandboxNoteNeedsOperationNotPermittedAndNamesNoPath(t *testing.T) {
+func TestSandboxNoteNeedsTheKernelsRefusalAndNamesNoPath(t *testing.T) {
 	withCage(t)
 	w, _ := newTestWorkdir(t)
 	_ = w
-	note := sandboxNote("touch: /Users/someone/x: Operation not permitted")
+	note := sandboxNote("touch: /Users/someone/x: " + sandboxDenialMarker)
 	if note == "" {
 		t.Fatal("a refused write got no note")
 	}
 	if absolutePath.MatchString(note) {
 		t.Errorf("the note names a path: %q", note)
 	}
-	for _, want := range []string{"Operation not permitted", "Do not retry"} {
+	for _, want := range []string{sandboxDenialMarker, "Do not retry"} {
 		if !strings.Contains(note, want) {
 			t.Errorf("the note lacks %q: %q", want, note)
 		}
@@ -74,7 +74,7 @@ func TestSandboxNoteNeedsOperationNotPermittedAndNamesNoPath(t *testing.T) {
 		}
 	}
 	sandbox.Configure(sandbox.Config{Mode: sandbox.Off})
-	if got := sandboxNote("Operation not permitted"); got != "" {
+	if got := sandboxNote(sandboxDenialMarker); got != "" {
 		t.Errorf("with the sandbox off the result must not change: %q", got)
 	}
 }
@@ -89,7 +89,7 @@ func TestSandboxNoteFollowsABackgroundJobsFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := newJobOutput(nil, "", 0)
-	cmd := exec.Command("/bin/sh", "-c", "echo 'cp: x: Operation not permitted' >&2; exit 1")
+	cmd := exec.Command("/bin/sh", "-c", "echo 'cp: x: "+sandboxDenialMarker+"' >&2; exit 1")
 	cmd.Stderr = out
 	started := time.Now()
 	if err := cmd.Start(); err != nil {
@@ -132,7 +132,7 @@ func TestSandboxNoteSurvivesAMonitorThatAlreadyReadTheOutput(t *testing.T) {
 	out := newJobOutput(nil, "", 0)
 	// The marker is written in two pieces on purpose (a pipe may split it), then
 	// the job keeps running until the test has read the output.
-	cmd := exec.Command("/bin/sh", "-c", "printf 'cp: x: Operation not ' >&2; sleep 0.1; echo 'permitted' >&2; read line; exit 1")
+	cmd := exec.Command("/bin/sh", "-c", "printf 'cp: x: "+sandboxDenialMarker[:9]+"' >&2; sleep 0.1; echo '"+sandboxDenialMarker[9:]+"' >&2; read line; exit 1")
 	cmd.Stderr = out
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
@@ -152,7 +152,7 @@ func TestSandboxNoteSurvivesAMonitorThatAlreadyReadTheOutput(t *testing.T) {
 		time.Sleep(20 * time.Millisecond)
 	}
 	time.Sleep(400 * time.Millisecond) // the second piece
-	if first := jobReport(m, j, "çalışıyor", "yeni çıktı"); !strings.Contains(first, "Operation not permitted") {
+	if first := jobReport(m, j, "çalışıyor", "yeni çıktı"); !strings.Contains(first, sandboxDenialMarker) {
 		t.Fatalf("the first read lost the output: %q", first)
 	}
 	_, _ = stdin.Write([]byte("go\n"))

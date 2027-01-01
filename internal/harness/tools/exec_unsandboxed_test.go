@@ -195,7 +195,7 @@ func TestStrictWithNoCageStillRefusesEvenWhenUnsandboxedIsAsked(t *testing.T) {
 
 func TestSandboxNoteTellsTheModelWhatToDoNext(t *testing.T) {
 	cageOn(t, sandbox.Auto)
-	note := sandboxNote("touch: x: Operation not permitted")
+	note := sandboxNote("touch: x: " + sandboxDenialMarker)
 	for _, want := range []string{"do not retry the same command", "unsandboxed: true", "once", "asked on a card", "declin"} {
 		if !strings.Contains(strings.ToLower(note), want) {
 			t.Errorf("the note lacks %q: %s", want, note)
@@ -291,17 +291,17 @@ func TestCageFailureLogKeepsTheLast64AndDropsTheLeastRecent(t *testing.T) {
 		l.record("cmd "+string(rune('A'+i%26))+strings.Repeat("x", i), "/d", false)
 	}
 	first := "cmd A"
-	if _, ok := l.lookup(first, "/d"); !ok {
+	if _, ok, _ := l.lookup(first, "/d"); !ok {
 		t.Fatal("the first record is missing before the limit is passed")
 	}
 	// Touch the first record again (the newest now), then overflow by one.
 	l.record(first, "/d", true)
 	l.record("overflow", "/d", false)
-	if d, ok := l.lookup(first, "/d"); !ok || !d {
+	if d, ok, _ := l.lookup(first, "/d"); !ok || !d {
 		t.Fatalf("a re-recorded command was evicted or lost its flag: %v %v", d, ok)
 	}
 	second := "cmd B" + strings.Repeat("x", 1)
-	if _, ok := l.lookup(second, "/d"); ok {
+	if _, ok, _ := l.lookup(second, "/d"); ok {
 		t.Fatal("the least recent record survived the limit")
 	}
 	if n := l.size(); n != cageFailLimit {
@@ -442,7 +442,7 @@ func TestCageFailureStoreKeepsABoundedNumberOfSessions(t *testing.T) {
 	if n := s.size(); n != cageFailSessions {
 		t.Fatalf("sessions kept: %d, want %d", n, cageFailSessions)
 	}
-	if _, ok := s.forSession("s0").lookup("c", "/d"); ok {
+	if _, ok, _ := s.forSession("s0").lookup("c", "/d"); ok {
 		t.Fatal("the oldest session was not dropped")
 	}
 }

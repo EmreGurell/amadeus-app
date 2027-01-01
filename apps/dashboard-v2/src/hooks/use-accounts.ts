@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { forgetModelCatalog } from "@/components/app/model-picker";
 import { ApiError, apiJson, type AccountLoginJob, type AccountStatus, type Provider } from "@/lib/api";
+import { knownServers, LOCAL_ENV } from "@/lib/connection-client";
+import { bodylessTargetTail, targetTail } from "@/lib/session-ref";
 import { t, tServer } from "@amadeus/chat-core/i18n";
 
 export type LoadState<T> =
@@ -11,7 +13,7 @@ export type LoadState<T> =
 export type LoginState =
   | { kind: "idle" }
   | { kind: "starting"; brand: string }
-  | { kind: "running"; brand: string; sessionId: string; authUrl?: string; userCode?: string; installing?: boolean }
+  | { kind: "running"; brand: string; sessionId: string; authUrl?: string; userCode?: string; installing?: boolean; needsCode?: boolean }
   | { kind: "cancelling"; brand: string }
   | { kind: "finalizing"; brand: string }
   | { kind: "finalize-failed"; brand: string; sessionId: string; error: string }
@@ -21,10 +23,14 @@ export type LoginState =
 
 interface ActiveLogin {
   brand: string;
+  /** Where the login was started; every later call of it goes there, whatever the page shows. */
+  env: string;
   sessionId: string;
   authUrl?: string;
   userCode?: string;
   installing?: boolean;
+  /** The CLI waits for a code the person copies from the sign-in page. */
+  needsCode?: boolean;
   /** The user asked for the installation, so an error may be the installer's. */
   install?: boolean;
   status: "running" | "finalizing" | "finalize-failed";
@@ -39,6 +45,8 @@ interface ActiveLogin {
 const LOGIN_POLL_INTERVAL_MS = 2_000;
 const loginListeners = new Set<() => void>();
 let loginSnapshot: LoginState = { kind: "idle" };
+// The environment of the login the snapshot belongs to; a page of another environment sees it as idle.
+let loginEnv = LOCAL_ENV;
 let activeLogin: ActiveLogin | null = null;
 let startingLoginToken: symbol | null = null;
 let cancellingLoginToken: symbol | null = null;
@@ -118,29 +126,29 @@ function useMountedFlag(): MountedFlag {
   return mounted;
 }
 
-function useProviderData(mounted: MountedFlag) {
+function useProviderData(mounted: MountedFlag, env: string) {
   const [providers, setProviders] = useState<LoadState<Provider[]>>({ kind: "loading" });
   const refreshProviders = useCallback(async () => {
     setProviders({ kind: "loading" });
     try {
-      const result = await apiJson<{ providers: Provider[] }>("backend", "GET", "/accounts/providers");
+      const result = await apiJson<{ providers: Provider[] }>("backend", "GET", "/accounts/providers", ...bodylessTargetTail(env));
       if (mounted.current) setProviders({ kind: "ready", value: result.providers ?? [] });
     } catch (error) {
       if (mounted.current) setProviders({ kind: "error", message: accountErrorMessage(error) });
     }
-  }, [mounted]);
+  }, [env, mounted]);
   useEffect(() => { void refreshProviders(); }, [refreshProviders]);
   return { providers, refreshProviders };
 }
 
-function useAccountStatusData(mounted: MountedFlag) {
+function useAccountStatusData(mounted: MountedFlag, env: string) {
   const [accounts, setAccounts] = useState<LoadState<AccountStatus[]>>({ kind: "loading" });
   const accountRequest = useRef(0);
   const accountsRef = useRef<AccountStatus[]>([]);
   const refreshAccounts = useCallback(async () => {
     const request = ++accountRequest.current;
     try {
-      const rows = await apiJson<AccountStatus[]>("backend", "GET", "/accounts");
+      const rows = await apiJson<AccountStatus[]>("backend", "GET", "/accounts", ...bodylessTargetTail(env));
       if (mounted.current && request === accountRequest.current) {
         accountsRef.current = rows;
         setAccounts({ kind: "ready", value: rows });
@@ -148,7 +156,7 @@ function useAccountStatusData(mounted: MountedFlag) {
     } catch (error) {
       if (mounted.current && request === accountRequest.current) setAccounts({ kind: "error", message: accountErrorMessage(error) });
     }
-  }, [mounted]);
+  }, [env, mounted]);
   useEffect(() => {
     void refreshAccounts();
     const pollId = window.setInterval(() => void refreshAccounts(), 5_000);
@@ -157,9 +165,11 @@ function useAccountStatusData(mounted: MountedFlag) {
   return { accounts, accountsRef, refreshAccounts };
 }
 
-function useOllamaModelData(mounted: MountedFlag) {
+// Ollama's models are the ones installed on this computer; a server's are not asked for.
+function useOllamaModelData(mounted: MountedFlag, enabled: boolean) {
   const [ollamaModels, setOllamaModels] = useState<LoadState<string[]>>({ kind: "loading" });
   const refreshOllamaModels = useCallback(async () => {
+    if (!enabled) return;
     setOllamaModels({ kind: "loading" });
     try {
       const result = await apiJson<OllamaTagsResponse>("ollama", "GET", "/api/tags");
@@ -168,7 +178,7 @@ function useOllamaModelData(mounted: MountedFlag) {
     } catch (error) {
       if (mounted.current) setOllamaModels({ kind: "error", message: accountErrorMessage(error) });
     }
-  }, [mounted]);
+  }, [enabled, mounted]);
   useEffect(() => { void refreshOllamaModels(); }, [refreshOllamaModels]);
   return { ollamaModels, refreshOllamaModels };
 }
@@ -177,33 +187,44 @@ function isCompletionModel(model: OllamaTag): boolean {
   return !model.capabilities || model.capabilities.includes("completion");
 }
 
-function useLoginSession() {
-  const login = useSyncExternalStore(subscribeToLogin, getLoginSnapshot, getLoginSnapshot);
-  return { login, dismissLogin: dismissLoginResult };
+const IDLE_LOGIN: LoginState = { kind: "idle" };
+
+// The environment of the login that is still going on, if any: a page that opens again starts there.
+export function runningLoginEnv(): string | null {
+  return activeLogin || startingLoginToken ? loginEnv : null;
 }
 
-function useLoginActions() {
+function useLoginSession(env: string) {
+  const snapshot = useSyncExternalStore(subscribeToLogin, getLoginSnapshot, getLoginSnapshot);
+  const here = loginEnv === env;
+  // One login at a time: while one runs in another environment, this one cannot start another.
+  return { login: here ? snapshot : IDLE_LOGIN, loginElsewhere: !here && runningLoginEnv() !== null, dismissLogin: dismissLoginResult };
+}
+
+function useLoginActions(env: string) {
   const startLogin = useCallback(async (brand: string, install = false) => {
-    await startLoginSession(brand, install);
-  }, []);
+    await startLoginSession(brand, install, env);
+  }, [env]);
   const cancelLogin = useCallback((brand: string, sessionId: string) => cancelLoginSession(brand, sessionId), []);
   const retryFinalize = useCallback(() => retryFinalizeLogin(), []);
-  return { startLogin, cancelLogin, retryFinalize };
+  return { startLogin, cancelLogin, retryFinalize, sendLoginCode: sendCodeToLogin };
 }
 
-async function startLoginSession(brand: string, install: boolean): Promise<void> {
+async function startLoginSession(brand: string, install: boolean, env: string): Promise<void> {
   if (activeLogin || startingLoginToken || cancellingLoginToken) return;
   const token = Symbol("login-start");
   startingLoginToken = token;
+  loginEnv = env;
   publishLogin({ kind: "starting", brand });
   try {
     const job = await apiJson<AccountLoginJob>("backend", "POST", "/accounts/login", {
       account_id: `${brand}-${crypto.randomUUID().slice(0, 8)}`, brand, ...(install && { install }),
-    });
+    }, ...targetTail(env));
     if (startingLoginToken !== token) return;
     startingLoginToken = null;
     const login: ActiveLogin = {
       brand,
+      env,
       sessionId: job.session_id,
       authUrl: job.auth_url,
       userCode: job.user_code,
@@ -231,7 +252,7 @@ async function cancelLoginSession(brand: string, sessionId: string): Promise<voi
   cancellingLoginToken = token;
   publishLogin({ kind: "cancelling", brand });
   try {
-    const job = await apiJson<AccountLoginJob>("backend", "POST", `/accounts/login/${encodeURIComponent(sessionId)}/cancel`);
+    const job = await apiJson<AccountLoginJob>("backend", "POST", `/accounts/login/${encodeURIComponent(sessionId)}/cancel`, ...bodylessTargetTail(login.env));
     if (cancellingLoginToken !== token) return;
     cancellingLoginToken = null;
     if (!isCurrentLogin(login)) return;
@@ -260,7 +281,7 @@ function dismissLoginResult(): void {
   if (loginSnapshot.kind === "error" && activeLogin?.cancelError && isCurrentLogin(activeLogin)) {
     const login = activeLogin;
     login.cancelError = undefined;
-    publishLogin({ kind: "running", brand: login.brand, sessionId: login.sessionId, authUrl: login.authUrl, userCode: login.userCode, installing: login.installing });
+    publishLogin({ kind: "running", brand: login.brand, sessionId: login.sessionId, authUrl: login.authUrl, userCode: login.userCode, installing: login.installing, needsCode: login.needsCode });
     return;
   }
   if (["done", "cancelled", "error"].includes(loginSnapshot.kind)) publishLogin({ kind: "idle" });
@@ -297,12 +318,13 @@ async function applyLoginJob(login: ActiveLogin, job: AccountLoginJob): Promise<
     login.authUrl = job.auth_url ?? login.authUrl;
     login.userCode = job.user_code ?? login.userCode;
     login.installing = job.installing === true;
+    login.needsCode = job.needs_code === true;
     if (login.cancelInFlight) {
       publishLogin({ kind: "cancelling", brand: login.brand });
     } else if (login.cancelError) {
       publishLogin({ kind: "error", brand: login.brand, message: login.cancelError });
     } else {
-      publishLogin({ kind: "running", brand: login.brand, sessionId: login.sessionId, authUrl: login.authUrl, userCode: login.userCode, installing: login.installing });
+      publishLogin({ kind: "running", brand: login.brand, sessionId: login.sessionId, authUrl: login.authUrl, userCode: login.userCode, installing: login.installing, needsCode: login.needsCode });
     }
     startLoginPolling(login);
   } else if (job.status === "done") {
@@ -323,7 +345,7 @@ async function finalizeLoginSession(login: ActiveLogin, retry = false): Promise<
   stopLoginPolling(login);
   publishLogin({ kind: "finalizing", brand: login.brand });
   try {
-    await apiJson("backend", "POST", `/accounts/login/${encodeURIComponent(login.sessionId)}/finalize`);
+    await apiJson("backend", "POST", `/accounts/login/${encodeURIComponent(login.sessionId)}/finalize`, ...bodylessTargetTail(login.env));
     if (isCurrentLogin(login)) clearActiveLogin(login, { kind: "done", brand: login.brand });
   } catch (error) {
     if (isCurrentLogin(login)) {
@@ -342,11 +364,30 @@ async function retryFinalizeLogin(): Promise<void> {
   await finalizeLoginSession(login, true);
 }
 
+// A login on a server that was removed or signed out can never end by itself.
+function serverIsGone(env: string): boolean {
+  const list = knownServers();
+  return env !== LOCAL_ENV && list !== null && !list.servers.some((server) => server.id === env && server.signed_in);
+}
+
+// The code the person copied from the sign-in page. It goes only to the login's own environment and is never kept
+// or logged; the job answer that comes back is applied like a poll's.
+export async function sendCodeToLogin(sessionId: string, code: string): Promise<void> {
+  const login = activeLogin;
+  if (!login || login.sessionId !== sessionId || login.status !== "running" || login.cancelInFlight) return;
+  const job = await apiJson<AccountLoginJob>("backend", "POST", `/accounts/login/${encodeURIComponent(sessionId)}/code`, { code }, ...targetTail(login.env));
+  if (isCurrentLogin(login)) await applyLoginJob(login, job);
+}
+
 async function pollActiveLogin(login: ActiveLogin): Promise<void> {
   if (!isCurrentLogin(login) || login.status !== "running" || login.pollInFlight) return;
+  if (serverIsGone(login.env)) {
+    clearActiveLogin(login, { kind: "error", brand: login.brand, message: t("Sunucu artık kullanılamıyor.") });
+    return;
+  }
   login.pollInFlight = true;
   try {
-    const job = await apiJson<AccountLoginJob>("backend", "GET", `/accounts/login/${encodeURIComponent(login.sessionId)}`);
+    const job = await apiJson<AccountLoginJob>("backend", "GET", `/accounts/login/${encodeURIComponent(login.sessionId)}`, ...bodylessTargetTail(login.env));
     if (!isCurrentLogin(login)) return;
     await applyLoginJob(login, job);
   } catch (error) {
@@ -359,57 +400,59 @@ async function pollActiveLogin(login: ActiveLogin): Promise<void> {
   }
 }
 
-function useAccountMutations(accountsRef: { current: AccountStatus[] }, refreshAccounts: () => Promise<void>) {
+function useAccountMutations(accountsRef: { current: AccountStatus[] }, refreshAccounts: () => Promise<void>, env: string) {
   const addOllamaModel = useCallback(async (model: string) => {
     const id = accountIdForModel(model, accountsRef.current);
-    await apiJson("backend", "POST", "/accounts", { id, brand: "ollama", model });
+    await apiJson("backend", "POST", "/accounts", { id, brand: "ollama", model }, ...targetTail(env));
     await refreshAccounts();
-  }, [accountsRef, refreshAccounts]);
+  }, [accountsRef, env, refreshAccounts]);
   const createApiAccount = useCallback(async (brand: string, input: ApiAccountInput) => {
     const { id, api_key, base_url, model } = input;
     await apiJson("backend", "POST", "/accounts", {
       id, brand, ...(base_url ? { base_url } : {}), ...(model ? { model } : {}), ...(api_key ? { api_key } : {}),
-    });
-    forgetModelCatalog(brand, id);
+    }, ...targetTail(env));
+    forgetModelCatalog(brand, id, env);
     await refreshAccounts();
-  }, [refreshAccounts]);
+  }, [env, refreshAccounts]);
   const updateApiAccount = useCallback(async (brand: string, input: ApiAccountInput) => {
     const { id, api_key, base_url, model } = input;
-    await apiJson("backend", "PUT", `/accounts/${encodeURIComponent(id)}`, { base_url, model, ...(api_key ? { api_key } : {}) });
-    forgetModelCatalog(brand, id);
+    await apiJson("backend", "PUT", `/accounts/${encodeURIComponent(id)}`, { base_url, model, ...(api_key ? { api_key } : {}) }, ...targetTail(env));
+    forgetModelCatalog(brand, id, env);
     await refreshAccounts();
-  }, [refreshAccounts]);
+  }, [env, refreshAccounts]);
   const removeAccount = useCallback(async (id: string) => {
-    await apiJson("backend", "DELETE", `/accounts/${encodeURIComponent(id)}`);
+    await apiJson("backend", "DELETE", `/accounts/${encodeURIComponent(id)}`, ...bodylessTargetTail(env));
     await refreshAccounts();
-  }, [refreshAccounts]);
-  const removeBrandAccounts = useCallback((brand: string) => removeAccountsForBrand(brand, accountsRef.current, refreshAccounts), [accountsRef, refreshAccounts]);
+  }, [env, refreshAccounts]);
+  const removeBrandAccounts = useCallback((brand: string) => removeAccountsForBrand(brand, accountsRef.current, refreshAccounts, env), [accountsRef, env, refreshAccounts]);
   return { addOllamaModel, createApiAccount, updateApiAccount, removeAccount, removeBrandAccounts };
 }
 
-async function removeAccountsForBrand(brand: string, accounts: AccountStatus[], refreshAccounts: () => Promise<void>) {
+async function removeAccountsForBrand(brand: string, accounts: AccountStatus[], refreshAccounts: () => Promise<void>, env: string) {
   const rows = accounts.filter((account) => account.brand === brand);
   const results = await Promise.allSettled(rows.map((account) =>
-    apiJson("backend", "DELETE", `/accounts/${encodeURIComponent(account.id)}`)));
+    apiJson("backend", "DELETE", `/accounts/${encodeURIComponent(account.id)}`, ...bodylessTargetTail(env))));
   await refreshAccounts();
   const failure = results.find((result) => result.status === "rejected");
   if (failure?.status === "rejected") throw new Error(accountErrorMessage(failure.reason));
 }
 
-export function useAccounts() {
+// `env`: this computer ("local") or a server id; everything the page reads and writes goes there.
+export function useAccounts(env: string = LOCAL_ENV) {
   const mounted = useMountedFlag();
-  const providerData = useProviderData(mounted);
-  const accountData = useAccountStatusData(mounted);
-  const modelData = useOllamaModelData(mounted);
-  const loginData = useLoginSession();
-  const loginActions = useLoginActions();
-  const mutations = useAccountMutations(accountData.accountsRef, accountData.refreshAccounts);
+  const providerData = useProviderData(mounted, env);
+  const accountData = useAccountStatusData(mounted, env);
+  const modelData = useOllamaModelData(mounted, env === LOCAL_ENV);
+  const loginData = useLoginSession(env);
+  const loginActions = useLoginActions(env);
+  const mutations = useAccountMutations(accountData.accountsRef, accountData.refreshAccounts, env);
   useEffect(() => {
     if (loginData.login.kind === "done") void accountData.refreshAccounts();
   }, [accountData.refreshAccounts, loginData.login.kind]);
   return {
     ...providerData, ...accountData, ...modelData,
     login: loginData.login,
+    loginElsewhere: loginData.loginElsewhere,
     ...loginActions,
     ...mutations,
     dismissLogin: loginData.dismissLogin,

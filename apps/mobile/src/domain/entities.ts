@@ -277,7 +277,7 @@ export interface MemoryFile {
   layer: 'shared' | 'project' | 'agent';
   id: string;
   name: string;
-  file: 'USER' | 'MEMORY';
+  file: 'USER' | 'MEMORY' | 'ARCHIVE';
   text: string;
 }
 

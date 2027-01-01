@@ -1,4 +1,7 @@
-package browser
+// Package guardproxy is the checking HTTP proxy a caged program reaches the
+// network through: the bots' browser, and the Bash tool's commands when their
+// internet is limited to a list of sites.
+package guardproxy
 
 import (
 	"context"
@@ -7,37 +10,77 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
 	"time"
 )
 
-// guardProxy is the browser's only way to the network. The address check is
+// Proxy is a caged program's only way to the network. The address check is
 // made on the IP each connection really goes to (the dialer's Control hook), so
 // a name that resolves inward, a redirect, a script's request and a WebSocket
 // are all covered by the same check.
-type guardProxy struct {
+type Proxy struct {
 	ln        net.Listener
 	srv       *http.Server
 	transport *http.Transport
-	off       func(host string) error // the person's rules (Rules); nil: none
+	off       func(host string) error // the person's rules; nil: none
+	onRefuse  func(client, host string)
 	dial      func(ctx context.Context, network, addr string) (net.Conn, error)
 
 	mu      sync.Mutex
 	blocked map[string]time.Time // hosts refused lately
-	tunnels map[net.Conn]string  // to which host
+	tunnels map[io.Closer]string // to which host
 	offAt   time.Time            // when the person's rules last refused one
 	closed  bool
 }
 
 const blockedKeep = 2 * time.Minute
 
-// ErrBlocked: the address is one the browser must not reach.
+// ErrBlocked: the address is one no caged program may reach.
 var ErrBlocked = errors.New("engellenen adres (yerel ağ ya da bu bilgisayar)")
 
-func startProxy(blockedIP func(net.IP) bool, off func(host string) error) (*guardProxy, error) {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+// Config says what a proxy lets through.
+type Config struct {
+	// BlockedIP: addresses no connection may go to; nil refuses every one.
+	BlockedIP func(net.IP) bool
+	// Off is why a host is closed; nil: none is.
+	Off func(host string) error
+	// OnRefuse is told of a host Off closed. client is the user name in the
+	// proxy address the program was given ("" when it sent none); it only labels
+	// the request and opens nothing.
+	OnRefuse func(client, host string)
+	// Ports, when given, are the only ports to listen on.
+	Ports []int
+}
+
+// BrowserPorts are where the bots' browsers' proxies listen. They let through
+// what a command limited to a list of sites may not reach, so the commands'
+// cage closes these ports.
+var BrowserPorts = func() (ports []int) {
+	for p := 47620; p < 47650; p++ {
+		ports = append(ports, p)
+	}
+	return ports
+}()
+
+func listen(ports []int) (ln net.Listener, err error) {
+	if len(ports) == 0 {
+		return net.Listen("tcp", "127.0.0.1:0")
+	}
+	for _, port := range ports {
+		if ln, err = net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port))); err == nil {
+			return ln, nil
+		}
+	}
+	return nil, err
+}
+
+// Start listens on this computer only.
+func Start(cfg Config) (*Proxy, error) {
+	blockedIP := cfg.BlockedIP
+	ln, err := listen(cfg.Ports)
 	if err != nil {
 		return nil, err
 	}
@@ -52,7 +95,7 @@ func startProxy(blockedIP func(net.IP) bool, off func(host string) error) (*guar
 		}
 		return nil
 	}}
-	p := &guardProxy{ln: ln, blocked: map[string]time.Time{}, tunnels: map[net.Conn]string{}, off: off}
+	p := &Proxy{ln: ln, blocked: map[string]time.Time{}, tunnels: map[io.Closer]string{}, off: cfg.Off, onRefuse: cfg.OnRefuse}
 	p.dial = func(ctx context.Context, network, addr string) (net.Conn, error) {
 		c, err := d.DialContext(ctx, network, addr)
 		if errors.Is(err, ErrBlocked) {
@@ -67,9 +110,9 @@ func startProxy(blockedIP func(net.IP) bool, off func(host string) error) (*guar
 	return p, nil
 }
 
-func (p *guardProxy) port() int { return p.ln.Addr().(*net.TCPAddr).Port }
+func (p *Proxy) Port() int { return p.ln.Addr().(*net.TCPAddr).Port }
 
-func (p *guardProxy) close() {
+func (p *Proxy) Close() {
 	_ = p.srv.Close()
 	p.transport.CloseIdleConnections()
 	p.mu.Lock()
@@ -80,14 +123,15 @@ func (p *guardProxy) close() {
 	p.mu.Unlock()
 }
 
-func hostKey(addr string) string {
+// HostKey is a host as the rules compare it, taken from a host or host:port.
+func HostKey(addr string) string {
 	if h, _, err := net.SplitHostPort(addr); err == nil {
 		addr = h
 	}
 	return strings.TrimSuffix(strings.ToLower(strings.Trim(addr, "[]")), ".")
 }
 
-func (p *guardProxy) noteBlocked(addr string) {
+func (p *Proxy) noteBlocked(addr string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	now := time.Now()
@@ -97,57 +141,67 @@ func (p *guardProxy) noteBlocked(addr string) {
 		}
 	}
 	if len(p.blocked) < 1000 {
-		p.blocked[hostKey(addr)] = now
+		p.blocked[HostKey(addr)] = now
 	}
 }
 
-// wasBlocked: a connection to host was refused since the given time.
-func (p *guardProxy) wasBlocked(host string, since time.Time) bool {
+// WasBlocked: a connection to host was refused since the given time.
+func (p *Proxy) WasBlocked(host string, since time.Time) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	at, ok := p.blocked[hostKey(host)]
+	at, ok := p.blocked[HostKey(host)]
 	return ok && !at.Before(since)
 }
 
-// refuses is why the person's rules close host; nil when they do not.
-func (p *guardProxy) refuses(host string) error {
+// Refuses is why the person's rules close host; nil when they do not.
+func (p *Proxy) Refuses(host string) error {
 	if p.off == nil {
 		return nil
 	}
-	return p.off(hostKey(host))
+	return p.off(HostKey(host))
 }
 
 // closedByRule answers a request the person's rules refuse.
-func (p *guardProxy) closedByRule(w http.ResponseWriter, host string) bool {
-	if p.refuses(host) == nil {
+func (p *Proxy) closedByRule(w http.ResponseWriter, r *http.Request, host string) bool {
+	if p.Refuses(host) == nil {
 		return false
 	}
 	p.mu.Lock()
 	p.offAt = time.Now()
 	p.mu.Unlock()
+	if p.onRefuse != nil {
+		p.onRefuse(clientName(r), HostKey(host))
+	}
 	http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
 	return true
 }
 
-func (p *guardProxy) refusedSince(t time.Time) bool {
+// clientName is the user name of the request's Proxy-Authorization.
+func clientName(r *http.Request) string {
+	// The header has the form of Authorization, which net/http can read.
+	name, _, _ := (&http.Request{Header: http.Header{"Authorization": r.Header.Values("Proxy-Authorization")}}).BasicAuth()
+	return name
+}
+
+func (p *Proxy) RefusedSince(t time.Time) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return !p.offAt.IsZero() && !p.offAt.Before(t)
 }
 
-// cut closes the connections to hosts the rules close now.
-func (p *guardProxy) cut() {
+// Cut closes the connections to hosts the rules close now.
+func (p *Proxy) Cut() {
 	p.transport.CloseIdleConnections()
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	for c, host := range p.tunnels {
-		if p.refuses(host) != nil {
+		if p.Refuses(host) != nil {
 			_ = c.Close()
 		}
 	}
 }
 
-func (p *guardProxy) track(c net.Conn, host string, on bool) bool {
+func (p *Proxy) track(c io.Closer, host string, on bool) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if !on {
@@ -161,7 +215,12 @@ func (p *guardProxy) track(c net.Conn, host string, on bool) bool {
 	return true
 }
 
-func (p *guardProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+// request is a plain HTTP request under way; Close ends it.
+type request struct{ cancel context.CancelFunc }
+
+func (r *request) Close() error { r.cancel(); return nil }
+
+func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodConnect {
 		p.tunnel(w, r)
 		return
@@ -170,10 +229,20 @@ func (p *guardProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
-	if p.closedByRule(w, r.URL.Host) {
+	if p.closedByRule(w, r, r.URL.Host) {
 		return
 	}
-	out := r.Clone(r.Context())
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+	running := &request{cancel}
+	if !p.track(running, r.URL.Host, true) {
+		return
+	}
+	defer p.track(running, r.URL.Host, false)
+	if p.Refuses(r.URL.Host) != nil { // closed since it was asked for: Cut has not seen it
+		return
+	}
+	out := r.Clone(ctx)
 	out.RequestURI = ""
 	upgrade := out.Header.Get("Upgrade")
 	dropHopHeaders(out.Header)
@@ -227,8 +296,8 @@ func dropHopHeaders(h http.Header) {
 	}
 }
 
-func (p *guardProxy) tunnel(w http.ResponseWriter, r *http.Request) {
-	if p.closedByRule(w, r.Host) {
+func (p *Proxy) tunnel(w http.ResponseWriter, r *http.Request) {
+	if p.closedByRule(w, r, r.Host) {
 		return
 	}
 	up, err := p.dial(r.Context(), "tcp", r.Host)
@@ -252,10 +321,12 @@ func (p *guardProxy) tunnel(w http.ResponseWriter, r *http.Request) {
 	}
 	defer p.track(up, r.Host, false)
 	defer p.track(down, r.Host, false)
-	if p.refuses(r.Host) != nil { // closed since it was asked for: cut has not seen it
+	if p.Refuses(r.Host) != nil { // closed since it was asked for: cut has not seen it
 		return
 	}
-	if _, err := io.WriteString(down, "HTTP/1.1 200 Connection Established\r\n\r\n"); err != nil {
+	// In the version it was asked in: the nc of macOS, which carries ssh through
+	// here, takes no HTTP/1.1.
+	if _, err := io.WriteString(down, r.Proto+" 200 Connection Established\r\n\r\n"); err != nil {
 		return
 	}
 	go func() {

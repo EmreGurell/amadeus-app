@@ -1,5 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 import { apiJson, type Agent } from "@/lib/api";
+import { LOCAL_ENV } from "@/lib/connection-client";
+import { bodylessTargetTail, targetTail } from "@/lib/session-ref";
 import { useCustomizeRefresh } from "@/hooks/use-customize-refresh";
 import { tServer } from "@amadeus/chat-core/i18n";
 
@@ -34,26 +36,30 @@ function errorText(error: unknown): string {
   return tServer(error instanceof Error ? error.message : String(error));
 }
 
-export function useAgentsAdmin() {
+// `env`: this computer ("local") or a server id. Every request goes there, and an answer from an environment
+// that is no longer the current one is dropped.
+export function useAgentsAdmin(env: string = LOCAL_ENV) {
   const [agents, setAgents] = useState<AdminAgent[]>([]);
   const [status, setStatus] = useState<AgentsStatus>("loading");
   const requestId = useRef(0);
   const mutationVersion = useRef(0);
+  const currentEnv = useRef(env);
+  currentEnv.current = env;
 
   const refresh = useCallback(async (): Promise<boolean> => {
     const current = ++requestId.current;
     const currentMutationVersion = mutationVersion.current;
     try {
-      const rows = await apiJson<AdminAgent[]>("backend", "GET", "/agents");
-      if (current !== requestId.current || currentMutationVersion !== mutationVersion.current) return false;
+      const rows = await apiJson<AdminAgent[]>("backend", "GET", "/agents", ...bodylessTargetTail(env));
+      if (currentEnv.current !== env || current !== requestId.current || currentMutationVersion !== mutationVersion.current) return false;
       setAgents(rows);
       setStatus("ready");
       return true;
     } catch {
-      if (current === requestId.current && currentMutationVersion === mutationVersion.current) setStatus("error");
+      if (currentEnv.current === env && current === requestId.current && currentMutationVersion === mutationVersion.current) setStatus("error");
       return false;
     }
-  }, []);
+  }, [env]);
 
   useCustomizeRefresh(refresh);
 
@@ -61,7 +67,7 @@ export function useAgentsAdmin() {
     mutationVersion.current += 1;
     setAgents((current) => current.map((row) => row.id === agent.id ? { ...row, disabled } : row));
     try {
-      await apiJson<AdminAgent>("backend", "PUT", `/agents/${encodeURIComponent(agent.id)}`, { disabled });
+      await apiJson<AdminAgent>("backend", "PUT", `/agents/${encodeURIComponent(agent.id)}`, { disabled }, ...targetTail(env));
     } catch (error) {
       setAgents((current) => current.map((row) => row.id === agent.id ? { ...row, disabled: agent.disabled } : row));
       throw new Error(errorText(error));
@@ -69,12 +75,12 @@ export function useAgentsAdmin() {
       mutationVersion.current += 1;
     }
     await refresh();
-  }, [refresh]);
+  }, [env, refresh]);
 
   const remove = useCallback(async (agent: AdminAgent) => {
     mutationVersion.current += 1;
     try {
-      await apiJson<{ status: string }>("backend", "DELETE", `/agents/${encodeURIComponent(agent.id)}`);
+      await apiJson<{ status: string }>("backend", "DELETE", `/agents/${encodeURIComponent(agent.id)}`, ...bodylessTargetTail(env));
       setAgents((current) => current.filter((row) => row.id !== agent.id));
     } catch (error) {
       throw new Error(errorText(error));
@@ -82,7 +88,7 @@ export function useAgentsAdmin() {
       mutationVersion.current += 1;
     }
     await refresh();
-  }, [refresh]);
+  }, [env, refresh]);
 
   return { agents, status, setDisabled, remove, refresh };
 }

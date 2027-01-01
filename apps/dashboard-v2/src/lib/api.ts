@@ -1,6 +1,6 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { resolveSessionPath } from "@/lib/session-ref";
+import { bodylessTargetTail, resolveSessionPath, targetTail } from "@/lib/session-ref";
 import { t, tServerBody } from "@amadeus/chat-core/i18n";
 
 export type ApiService = "backend" | "gateway" | "ollama";
@@ -64,6 +64,8 @@ export interface AccountLoginJob {
   outdated?: boolean;
   /** The installer is at work; the login comes after it. */
   installing?: boolean;
+  /** The CLI waits for a code the person copies from the sign-in page. Older servers omit it. */
+  needs_code?: boolean;
 }
 
 const BACKEND_READY_EVENT = "backend-ready";
@@ -787,14 +789,14 @@ export interface AgentAvatarUpload {
   source: { system: string; data: unknown } | null;
 }
 
-// Same destination as saveAgent (no target: this Mac's backend), so an agent and
+// Same destination as saveAgent (`env`: this Mac's backend, or a server's), so an agent and
 // its avatar always land on the same server.
-export function putAgentAvatar(agentId: string, body: AgentAvatarUpload): Promise<{ rev: string; updated_at: string }> {
-  return apiJson<{ rev: string; updated_at: string }>("backend", "PUT", `/agents/${encodeURIComponent(agentId)}/avatar`, body);
+export function putAgentAvatar(agentId: string, body: AgentAvatarUpload, env?: string): Promise<{ rev: string; updated_at: string }> {
+  return apiJson<{ rev: string; updated_at: string }>("backend", "PUT", `/agents/${encodeURIComponent(agentId)}/avatar`, body, ...targetTail(env));
 }
 
-export function deleteAgentAvatar(agentId: string): Promise<{ status: "deleted" }> {
-  return apiJson<{ status: "deleted" }>("backend", "DELETE", `/agents/${encodeURIComponent(agentId)}/avatar`);
+export function deleteAgentAvatar(agentId: string, env?: string): Promise<{ status: "deleted" }> {
+  return apiJson<{ status: "deleted" }>("backend", "DELETE", `/agents/${encodeURIComponent(agentId)}/avatar`, ...bodylessTargetTail(env));
 }
 
 export function apiJsonCancellable<T>(

@@ -38,6 +38,7 @@ describe('bootstrap listen address', () => {
     const auth = { setupRequired: jest.fn().mockReturnValue(true) };
     const app = {
       use: jest.fn(),
+      getHttpServer: () => ({}),
       listen: jest.fn().mockResolvedValue(undefined),
       get: jest.fn().mockReturnValue(auth),
     };
@@ -84,6 +85,7 @@ describe('bootstrap listen address', () => {
       const app = {
         use: jest.fn(),
         get: jest.fn().mockReturnValue({ setupRequired: () => setupRequired }),
+        getHttpServer: () => ({}),
         listen: jest.fn().mockResolvedValue(undefined),
         close: jest.fn().mockResolvedValue(undefined),
       };
@@ -107,6 +109,7 @@ describe('bootstrap listen address', () => {
     const app = {
       use: jest.fn(),
       get: jest.fn().mockReturnValue({ setupRequired: () => false }),
+      getHttpServer: () => ({}),
       listen: jest.fn().mockResolvedValue(undefined),
     };
     jest.mocked(NestFactory.create).mockResolvedValue(app as never);

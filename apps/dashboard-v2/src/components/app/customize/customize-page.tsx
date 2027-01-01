@@ -7,7 +7,10 @@ import { BotCreateForm } from "@/components/app/customize/bot-create-form";
 import { BotProfilePage } from "@/components/app/customize/bot-profile-page";
 import { StorePage, storeStart } from "@/components/app/customize/store-page";
 import { CUSTOMIZE_TABS, type AgentEditorRoute, type AgentLeave, type CustomizeTab } from "@/components/app/customize/types";
+import { BotEnvironmentProvider } from "@/components/app/customize/bot-environment-provider";
+import { EnvironmentSelect } from "@/components/app/environment-select";
 import { Input } from "@/components/ui/input";
+import { LOCAL_ENV } from "@/lib/connection-client";
 import { t } from "@amadeus/chat-core/i18n";
 
 interface CustomizePageProps {
@@ -17,12 +20,20 @@ interface CustomizePageProps {
   editor?: AgentEditorRoute;
   onAgentRoute: (editor: AgentEditorRoute) => void;
   onAgentLeave: (leave?: AgentLeave) => void;
-  onTalk: (agentId: string, text?: string) => void;
+  // `env`: the server whose bot it is; absent for this computer.
+  onTalk: (agentId: string, text?: string, env?: string) => void;
   onAgentDirtyChange: (dirty: boolean) => void;
 }
 
 export function CustomizePage({ tab, onTabChange, editor, onAgentRoute, onAgentLeave, onAgentDirtyChange, onTalk, sidebarCollapsed = false }: CustomizePageProps) {
   const [query, setQuery] = useState("");
+  // The environment of the bot list. Opening a bot carries it in the route, so profile, editor and form keep it, and
+  // coming back to the list shows the same one.
+  const [listEnv, setListEnv] = useState(editor?.env ?? LOCAL_ENV);
+  const env = editor ? editor.env ?? LOCAL_ENV : listEnv;
+  const openAgent = (next: AgentEditorRoute) => onAgentRoute(env === LOCAL_ENV ? next : { ...next, env });
+  const leaveAgent = (leave?: AgentLeave) => { setListEnv(env); onAgentLeave(leave); };
+  const talk = (...args: [agentId: string, text?: string]) => env === LOCAL_ENV ? onTalk(...args) : onTalk(args[0], args[1], env);
   // Kept here, so a look at Bellek and back finds the store as it was left.
   const [filter, setFilter] = useState(() => storeStart(tab));
   // "Beceriler" and "Bağlantılar" stay addresses of their own (the search window): each opens its own filter.
@@ -31,13 +42,13 @@ export function CustomizePage({ tab, onTabChange, editor, onAgentRoute, onAgentL
   const shown = tab === "memory" ? "memory" : "store";
 
   if (tab === "agents" && editor?.mode === "profile") {
-    return <BotProfilePage id={editor.id} onList={() => onAgentLeave({ toList: true })} onSettings={(id) => onAgentRoute({ mode: "edit", id, from: "profile" })} onTalk={onTalk} sidebarCollapsed={sidebarCollapsed} />;
+    return <BotEnvironmentProvider env={env} key={env}><BotProfilePage id={editor.id} onList={() => leaveAgent({ toList: true })} onSettings={(id) => openAgent({ mode: "edit", id, from: "profile" })} onTalk={talk} sidebarCollapsed={sidebarCollapsed} /></BotEnvironmentProvider>;
   }
   if (tab === "agents" && editor?.mode === "create" && !editor.detailed) {
-    return <BotCreateForm onDirtyChange={onAgentDirtyChange} onLeave={onAgentLeave} draft={editor.draft} onOpenAgent={onAgentRoute} sidebarCollapsed={sidebarCollapsed} templateId={editor.template} />;
+    return <BotEnvironmentProvider env={env} key={env}><BotCreateForm onDirtyChange={onAgentDirtyChange} onLeave={leaveAgent} draft={editor.draft} onOpenAgent={openAgent} sidebarCollapsed={sidebarCollapsed} templateId={editor.template} /></BotEnvironmentProvider>;
   }
   if (tab === "agents" && editor) {
-    return <AgentEditorPage sidebarCollapsed={sidebarCollapsed} editor={editor} onDirtyChange={onAgentDirtyChange} onNavigateToList={onAgentLeave} />;
+    return <BotEnvironmentProvider env={env} key={env}><AgentEditorPage sidebarCollapsed={sidebarCollapsed} editor={editor} onDirtyChange={onAgentDirtyChange} onNavigateToList={leaveAgent} /></BotEnvironmentProvider>;
   }
 
   return (
@@ -46,6 +57,8 @@ export function CustomizePage({ tab, onTabChange, editor, onAgentRoute, onAgentL
         <div className="flex items-center justify-between gap-6">
         <h1 className="text-[20px] font-semibold leading-7 text-foreground">{bots ? t("Botlar") : t("Özelleştir")}</h1>
         <label className="sr-only" htmlFor="customize-search">{bots ? t("Botlarda ara") : t("Özelleştir içinde ara")}</label>
+        <div className="flex min-w-0 items-center gap-3">
+        {bots && <EnvironmentSelect env={listEnv} label={t("Bot ortamı")} onChange={setListEnv} />}
         <div className="relative w-64 min-w-0">
           <Search aria-hidden="true" className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-text-dim" />
           <Input
@@ -56,6 +69,7 @@ export function CustomizePage({ tab, onTabChange, editor, onAgentRoute, onAgentL
             placeholder={bots ? t("Bot ara…") : shown === "memory" ? t("Bellekte ara…") : t("Mağazada ara…")}
             value={query}
           />
+        </div>
         </div>
         </div>
 
@@ -79,7 +93,7 @@ export function CustomizePage({ tab, onTabChange, editor, onAgentRoute, onAgentL
         {!bots && <p className="mt-3 text-[13px] leading-5 text-muted-foreground">{CUSTOMIZE_TABS.find((item) => item.id === shown)?.about}</p>}
 
         <div className="mt-6">
-          {tab === "agents" && <AgentsTab onOpenAgent={onAgentRoute} onTalk={onTalk} query={query} />}
+          {tab === "agents" && <BotEnvironmentProvider env={env} key={env}><AgentsTab key={env} onOpenAgent={openAgent} onTalk={talk} query={query} /></BotEnvironmentProvider>}
           {!bots && shown === "store" && <StorePage filter={filter} onFilter={setFilter} onTabChange={onTabChange} query={query} tab={tab} />}
           {tab === "memory" && <MemoryTab query={query} />}
         </div>

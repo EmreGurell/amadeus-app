@@ -5,10 +5,9 @@
 # remote-dev.compose.yml), so it keeps its loopback-only listener and needs no
 # TLS of its own; clients reach it only through the backend's /gateway proxy.
 #
-# claude/codex are not part of the image unless asked for, so a chat turn on a
-# bare build fails with "command not found". To include them name the npm
-# packages at build time:
-#   docker compose ... build --build-arg AGENT_CLIS="<package> <package>" gateway
+# claude/codex come from npm at build time: AGENT_CLIS names the packages
+# (prod.compose.yml passes AMADEUS_AGENT_CLIS). Empty leaves them out, and a chat
+# turn then fails with "command not found".
 
 FROM golang:1.26.6-bookworm AS build
 WORKDIR /src
@@ -17,17 +16,27 @@ RUN go mod download
 COPY internal ./internal
 COPY apps/gateway ./apps/gateway
 # modernc.org/sqlite is pure Go, so the binary needs no libc of its own.
-RUN CGO_ENABLED=0 go build -trimpath -o /out/amadeus-gateway ./apps/gateway/cmd/gateway
+ARG GO_BUILD_FLAGS=""
+RUN CGO_ENABLED=0 go build $GO_BUILD_FLAGS -trimpath -o /out/amadeus-gateway ./apps/gateway/cmd/gateway
 
 FROM node:22-bookworm-slim AS runtime
 ARG AGENT_CLIS=""
-# git: task worktrees and vault clones. node/npm come with the base image so
-# the CLIs above can be installed in the same step.
+# git: task worktrees and vault clones. ripgrep: Claude and Codex search with it.
+# poppler-utils: reading PDFs. chromium-headless-shell: the Browser tool. node/npm
+# come with the base image so the CLIs above can be installed in the same step.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends git ca-certificates \
+    && apt-get install -y --no-install-recommends git ca-certificates curl unzip python3 openssh-client \
+         ripgrep poppler-utils chromium-headless-shell fonts-liberation fonts-noto-color-emoji \
     && rm -rf /var/lib/apt/lists/* \
     && if [ -n "$AGENT_CLIS" ]; then npm install -g $AGENT_CLIS; fi
 COPY --from=build /out/amadeus-gateway /usr/local/bin/amadeus-gateway
+
+# The Browser tool's manifest (what install-browser.sh writes on a Mac); the
+# entrypoint links it into /gateway/browser, whose cache has to be writable.
+RUN mkdir -p /opt/amadeus-browser/versions \
+    && ln -s /usr/lib/chromium /opt/amadeus-browser/versions/debian \
+    && printf '{"version":1,"chromium":{"path":"/gateway/browser/versions/debian/chromium-headless-shell","release":"%s"}}\n' \
+         "$(dpkg-query -W -f='${Version}' chromium-headless-shell)" > /opt/amadeus-browser/manifest.json
 
 # Everything the gateway writes lives under /gateway (a volume in compose).
 # /gateway/accounts is also mounted read-only into the backend at the same
@@ -69,4 +78,5 @@ CMD ["amadeus-gateway", \
      "-secrets-dir", "/gateway/.secrets", \
      "-vault-clone", "/gateway/vault-clone", \
      "-worktree-base-dir", "/gateway/workspaces/worktrees", \
-     "-skills-dir", "/gateway/skills"]
+     "-skills-dir", "/gateway/skills", \
+     "-browser-dir", "/gateway/browser"]

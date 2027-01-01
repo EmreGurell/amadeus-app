@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -27,7 +26,10 @@ import (
 // Limits are a run's fixed bounds. The gateway uses DefaultLimits; tests make
 // some of them small.
 type Limits struct {
+	// Timeout is the run's own time: it stands still while an agent() call is
+	// under way. Wall bounds the whole run, those calls included.
 	Timeout       time.Duration
+	Wall          time.Duration
 	MaxCalls      int
 	Parallel      int
 	MaxToolResult int // bytes of one tool result handed to the script
@@ -36,7 +38,7 @@ type Limits struct {
 
 // DefaultLimits are the gateway's.
 func DefaultLimits() Limits {
-	return Limits{Timeout: 300 * time.Second, MaxCalls: 500, Parallel: 8, MaxToolResult: 1 << 20, MemLimit: 512 << 20}
+	return Limits{Timeout: 300 * time.Second, Wall: time.Hour, MaxCalls: 500, Parallel: 8, MaxToolResult: 1 << 20, MemLimit: 512 << 20}
 }
 
 // Host is shared by every turn of the gateway: one run per chat at a time, and
@@ -120,6 +122,61 @@ type Spec struct {
 	// Explore answers one explore() call (nil: there is none, and the call fails).
 	// It masks its own answer: masking the whole text could break its JSON.
 	Explore func(ctx context.Context, seq int, args json.RawMessage) (text string, isError bool)
+	// Agent answers one agent() call, on the same terms.
+	Agent func(ctx context.Context, seq int, args json.RawMessage) (text string, isError bool)
+}
+
+// clock is a run's own time: it calls expired when limit has passed, not
+// counting what goes by between pause and resume.
+type clock struct {
+	mu     sync.Mutex
+	timer  *time.Timer
+	left   time.Duration
+	since  time.Time
+	paused int
+	ended  bool
+	expire func()
+}
+
+func newClock(limit time.Duration, expired func()) *clock {
+	c := &clock{left: limit, since: time.Now(), expire: expired}
+	c.timer = time.AfterFunc(limit, c.fired)
+	return c
+}
+
+func (c *clock) fired() {
+	c.mu.Lock()
+	// A timer that fired just as a pause began is not the end.
+	over := c.paused == 0 && !c.ended && time.Since(c.since) >= c.left
+	c.mu.Unlock()
+	if over {
+		c.expire()
+	}
+}
+
+func (c *clock) pause() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.paused++; c.paused == 1 {
+		c.timer.Stop()
+		c.left -= time.Since(c.since)
+	}
+}
+
+func (c *clock) resume() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.paused--; c.paused == 0 && !c.ended {
+		c.since = time.Now()
+		c.timer = time.AfterFunc(c.left, c.fired)
+	}
+}
+
+func (c *clock) stop() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.ended = true
+	c.timer.Stop()
 }
 
 // Outcome is what a run came to. Every text in it that came from the script or
@@ -164,9 +221,16 @@ func (h *Host) Run(ctx context.Context, spec Spec) (out Outcome) {
 		}
 	}
 
-	runCtx, cancel := context.WithTimeout(ctx, h.Limits.Timeout)
+	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	var stopped atomic.Bool
+	var expired atomic.Pointer[time.Duration] // the limit that ended the run
+	own := newClock(h.Limits.Timeout, func() { expired.CompareAndSwap(nil, &h.Limits.Timeout); cancel() })
+	defer own.stop()
+	if h.Limits.Wall > 0 {
+		wall := time.AfterFunc(h.Limits.Wall, func() { expired.CompareAndSwap(nil, &h.Limits.Wall); cancel() })
+		defer wall.Stop()
+	}
 	stop := context.CancelFunc(func() { stopped.Store(true); cancel() })
 	h.mu.Lock()
 	if h.closed {
@@ -281,15 +345,16 @@ func (h *Host) Run(ctx context.Context, spec Spec) (out Outcome) {
 
 	slots := make(chan struct{}, max(1, h.Limits.Parallel))
 	exploreSlots := make(chan struct{}, exploreParallel)
+	agentSlots := make(chan struct{}, agentParallel)
 	panicked := make(chan struct{}, 1)
 	logBytes := 0
 	ended := func() bool {
 		if runCtx.Err() == nil {
 			return false
 		}
-		if ctx.Err() == nil && !stopped.Load() && errors.Is(runCtx.Err(), context.DeadlineExceeded) {
+		if limit := expired.Load(); ctx.Err() == nil && !stopped.Load() && limit != nil {
 			out.Status = StatusTimeout
-			note("süre doldu (%s)", h.Limits.Timeout)
+			note("süre doldu (%s)", *limit)
 			return true
 		}
 		out.Status = StatusCancelled
@@ -334,7 +399,8 @@ func (h *Host) Run(ctx context.Context, spec Spec) (out Outcome) {
 				return out
 			}
 			explore := m.Tool == ExploreCall
-			if !explore && !slices.Contains(spec.Tools, m.Tool) {
+			agent := m.Tool == AgentCall
+			if !explore && !agent && !slices.Contains(spec.Tools, m.Tool) {
 				note("tanınmayan araç çağrısı")
 				return out
 			}
@@ -352,8 +418,13 @@ func (h *Host) Run(ctx context.Context, spec Spec) (out Outcome) {
 					}
 				}()
 				sem := slots
-				if explore {
+				switch {
+				case explore:
 					sem = exploreSlots
+				case agent:
+					sem = agentSlots
+					own.pause()
+					defer own.resume()
 				}
 				select {
 				case sem <- struct{}{}:
@@ -367,6 +438,10 @@ func (h *Host) Run(ctx context.Context, spec Spec) (out Outcome) {
 				var text string
 				var isError bool
 				switch {
+				case agent && spec.Agent == nil:
+					text, isError = "agent bu oturumda yok; araçları kullan", true
+				case agent:
+					text, isError = spec.Agent(callCtx, seq, m.Args)
 				case !explore:
 					text, isError = spec.Call(callCtx, seq, m.Tool, m.Args)
 					// Masked before the script sees it, and before the cut: a

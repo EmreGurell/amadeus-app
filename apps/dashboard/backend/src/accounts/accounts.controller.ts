@@ -52,6 +52,16 @@ export class AccountsController {
     return this.accountsService.pollLogin(sessionId);
   }
 
+  @Post('login/:sessionId/code')
+  sendLoginCode(
+    @Param('sessionId') sessionId: string,
+    @Body() body: { code?: unknown },
+    @Req() req: AuthenticatedRequest,
+  ) {
+    userId(req);
+    return this.accountsService.sendLoginCode(sessionId, body?.code);
+  }
+
   @Post('login/:sessionId/cancel')
   cancelLogin(@Param('sessionId') sessionId: string, @Req() req: AuthenticatedRequest) {
     userId(req);

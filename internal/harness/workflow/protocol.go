@@ -47,7 +47,12 @@ const (
 // (H7.4b); no tool of the script's `tools` object has it.
 const ExploreCall = "explore"
 
+// AgentCall is the same for agent() (H7.4c), a helper bot's job.
+const AgentCall = "agent"
+
 const (
+	// agentParallel is how many agent() calls run at once, in slots of their own.
+	agentParallel = 4
 	// exploreParallel is how many explore() calls run at once, in slots of their
 	// own: one waiting for a search does not hold a tool call's slot.
 	exploreParallel = 3

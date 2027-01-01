@@ -96,6 +96,27 @@ describe("routeKeepingDraft", () => {
   });
 });
 
+describe("a server's bot", () => {
+  const editor = { mode: "edit", id: "coder", from: "profile", env: "remote" } as const;
+
+  it("is not the same editor as the bot of this computer with the same id", () => {
+    expect(isSameAgentEditorRoute(agentProfileRoute("coder", "remote"), agentProfileRoute("coder"))).toBe(false);
+    expect(isSameAgentEditorRoute(agentProfileRoute("coder", "remote"), agentProfileRoute("coder", "remote"))).toBe(true);
+  });
+
+  it("keeps its server when leaving the editor, and a local profile route has no env key", () => {
+    expect(agentLeaveRoute(editor)).toEqual(agentProfileRoute("coder", "remote"));
+    expect(agentLeaveRoute({ mode: "create", env: "remote" }, { saved: true, id: "yeni" })).toEqual(agentProfileRoute("yeni", "remote"));
+    expect(agentProfileRoute("coder", "local")).toEqual(agentProfileRoute("coder"));
+    expect(JSON.stringify(agentProfileRoute("coder"))).not.toContain("env");
+  });
+
+  it("steps back only onto the profile of its own server", () => {
+    expect(agentLeaveAction(editor, undefined, agentProfileRoute("coder", "remote"))).toEqual({ type: "back" });
+    expect(agentLeaveAction(editor, undefined, agentProfileRoute("coder"))).toEqual({ type: "navigate", route: agentProfileRoute("coder", "remote") });
+  });
+});
+
 describe("profile route round trip", () => {
   it("list, profile, editor, back to the profile, and history still steps through it", () => {
     let state = INITIAL_ROUTE_HISTORY;

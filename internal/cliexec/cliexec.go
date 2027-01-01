@@ -24,6 +24,7 @@ import (
 	"amadeus/internal/callerenv"
 	"amadeus/internal/envfilter"
 	"amadeus/internal/router"
+	"amadeus/internal/sessioncarry"
 	"amadeus/internal/systemresources"
 	"amadeus/internal/turnbudget"
 )
@@ -153,7 +154,36 @@ func (e *Executor) buildAccountEnv(account accounts.Account, warn bool) ([]strin
 	return append(env, account.ConfigEnv+"="+dir.Path), nil
 }
 
+// carrySession brings a chat about to be resumed into the account's config
+// directory when an earlier login's directory still holds it (sessioncarry).
+// Best effort: the turn goes on either way and the CLI says what it misses.
+// The log names neither a path nor a chat.
+func (e *Executor) carrySession(account accounts.Account, sessionID string) {
+	if sessionID == "" || account.ConfigEnv == "" {
+		return
+	}
+	dir, err := accounts.ResolveConfigDir(e.ConfigBaseDir, account)
+	if err != nil {
+		return // accountEnv reports it
+	}
+	carried, err := sessioncarry.Ensure(account.Brand, e.ConfigBaseDir, dir.Path, sessionID)
+	if err != nil {
+		var pathErr *os.PathError
+		var linkErr *os.LinkError
+		switch {
+		case errors.As(err, &pathErr):
+			err = pathErr.Err
+		case errors.As(err, &linkErr):
+			err = linkErr.Err
+		}
+		log.Printf("cliexec: %s: a chat of an earlier login could not be brought over: %v", account.Brand, err)
+	} else if carried {
+		log.Printf("cliexec: %s: a chat of an earlier login was brought over", account.Brand)
+	}
+}
+
 func (e *Executor) agentAccountEnv(account accounts.Account, agent *agents.Agent, sessionID string, args []string) ([]string, []string, error) {
+	e.carrySession(account, sessionID)
 	env, err := e.accountEnv(account)
 	if err != nil || account.Brand != "codex" || agent == nil {
 		return env, args, err

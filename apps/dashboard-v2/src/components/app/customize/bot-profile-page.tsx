@@ -2,6 +2,7 @@ import { useState } from "react";
 import { AgentAvatar } from "@/components/app/agent-avatar";
 import { APP_TITLEBAR_CONTENT_INSET } from "@/components/app/app-titlebar-layout";
 import { BOT_PROMPT_BUTTON_CLASS } from "@/components/app/bot-welcome";
+import { useBotEnvironment } from "@/components/app/customize/bot-environment";
 import { connectedApps } from "@/components/app/customize/bot-card";
 import { mcpIcon } from "@/components/app/customize/mcp-icon";
 import { useAgentsAdmin } from "@/hooks/use-agents-admin";
@@ -31,12 +32,19 @@ export function BotProfilePage({ id, sidebarCollapsed = false, onList, onSetting
   onSettings: (id: string) => void;
   onTalk: (agentId: string, text?: string) => void;
 }) {
-  const { agents, status, setDisabled, refresh } = useAgentsAdmin();
-  const { skills } = useSkills();
+  const { env, available } = useBotEnvironment();
+  const { agents, status, setDisabled, refresh } = useAgentsAdmin(env);
+  const { skills } = useSkills(env);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const agent = agents.find((row) => row.id === id);
 
+  if (!available) {
+    return <Centered>
+      <p>{t("Bu sunucu kayıtlı değil ya da girişi kapalı.")}</p>
+      <button className="rounded-lg border border-[var(--customize-border)] px-4 py-2 text-foreground" onClick={onList} type="button">{t("Botlar listesine dön")}</button>
+    </Centered>;
+  }
   if (status === "loading" && !agent) return <Centered>{t("Bot yükleniyor…")}</Centered>;
   if (!agent) {
     return <Centered>

@@ -28,6 +28,7 @@ describe('AccountsController: who may write', () => {
     remove: jest.fn(() => Promise.resolve()),
     startLogin: jest.fn(() => ({})),
     cancelLogin: jest.fn(() => ({})),
+    sendLoginCode: jest.fn(() => ({})),
     finalizeLogin: jest.fn(() => ({})),
   };
   const writes = [
@@ -36,6 +37,7 @@ describe('AccountsController: who may write', () => {
     ['remove', 'delete', '/accounts/a'],
     ['startLogin', 'post', '/accounts/login'],
     ['cancelLogin', 'post', '/accounts/login/s/cancel'],
+    ['sendLoginCode', 'post', '/accounts/login/s/code'],
     ['finalizeLogin', 'post', '/accounts/login/s/finalize'],
   ] as const;
   const reads = [

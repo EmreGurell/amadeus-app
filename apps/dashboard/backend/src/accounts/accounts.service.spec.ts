@@ -239,6 +239,22 @@ describe('AccountsService', () => {
     );
   });
 
+  it('sendLoginCode() passes the code on and never repeats it in an error', async () => {
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ session_id: 's1', status: 'running' }) });
+    await service.sendLoginCode('s1', ' gizli-kod#durum ');
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://localhost:8080/v1/accounts/login/s1/code',
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ code: 'gizli-kod#durum' }) }),
+    );
+    await expect(service.sendLoginCode('s1', '  ')).rejects.toThrow(BadRequestException);
+    for (const status of [400, 404, 409]) {
+      fetchMock.mockResolvedValue({ ok: false, status, text: async () => 'gizli-kod#durum' });
+      const error = (await service.sendLoginCode('s1', 'gizli-kod#durum').catch((e: unknown) => e)) as Error;
+      expect(error).toBeInstanceOf(Error);
+      expect(error.message).not.toContain('gizli-kod');
+    }
+  });
+
   it('finalizeLogin() creates the account once the gateway job is done', async () => {
     const job = {
       session_id: 's1',

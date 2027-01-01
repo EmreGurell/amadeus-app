@@ -1,0 +1,888 @@
+{
+ "facts": [
+  {
+   "id": 1,
+   "text": "Mobil uygulamada durum yönetimi için Bloc kullanıyorum; Riverpod'a geçmeyi şimdilik düşünmüyorum."
+  },
+  {
+   "id": 2,
+   "text": "Android yayın imzalama anahtarının parolası parola yöneticisinde 'keystore-demo' kaydında duruyor."
+  },
+  {
+   "id": 3,
+   "text": "iOS sürümünü TestFlight'a yüklemeden önce build numarasını bir artırmam gerekiyor."
+  },
+  {
+   "id": 4,
+   "text": "Uygulama simgesi 1024x1024 düz PNG olmalı, şeffaflık olmadan."
+  },
+  {
+   "id": 5,
+   "text": "Push bildirimleri için Firebase Cloud Messaging kullanıyoruz; genel duyuru topic adı 'duyurular'."
+  },
+  {
+   "id": 6,
+   "text": "Flutter projelerinde klasör yapısı özellik bazlı (feature-first) kurulur."
+  },
+  {
+   "id": 7,
+   "text": "Mobil uygulamada karanlık mod varsayılan olarak sistem ayarını izler."
+  },
+  {
+   "id": 8,
+   "text": "Play Console'da iç test kanalı en fazla 100 test kullanıcısına açılabiliyor."
+  },
+  {
+   "id": 9,
+   "text": "Mağaza açıklaması kısa tutulur; ilk iki satır en önemli özelliği anlatmalı."
+  },
+  {
+   "id": 10,
+   "text": "Çevrimdışı mod için yerel veritabanı olarak Isar yerine Drift seçildi."
+  },
+  {
+   "id": 11,
+   "text": "Tanıtım sitesi için Next.js yerine Astro seçtim çünkü içerik ağırlıklı bir site."
+  },
+  {
+   "id": 12,
+   "text": "Site dosyaları main dalına her birleştirmede Cloudflare Pages'e otomatik yayınlanır."
+  },
+  {
+   "id": 13,
+   "text": "Alan adı yenileme tarihi her yıl Mart ayında."
+  },
+  {
+   "id": 14,
+   "text": "Web tasarımında ana renk turkuaz (#1AA7A0), vurgu rengi mercan."
+  },
+  {
+   "id": 15,
+   "text": "Yazı tipi olarak başlıklarda Inter, gövde metninde Source Serif tercih ediliyor."
+  },
+  {
+   "id": 16,
+   "text": "Görseller WebP formatında olmalı ve 200 KB'ı geçmemeli."
+  },
+  {
+   "id": 17,
+   "text": "İletişim formu spam'e karşı gizli bir bal küpü (honeypot) alanı kullanıyor."
+  },
+  {
+   "id": 18,
+   "text": "Sitenin mobil kırılma noktası 720 piksel."
+  },
+  {
+   "id": 19,
+   "text": "Sitemap dosyası derleme sırasında otomatik üretiliyor, elle dokunulmuyor."
+  },
+  {
+   "id": 20,
+   "text": "Blog yazıları Markdown ile yazılıp içerik klasöründe tutuluyor."
+  },
+  {
+   "id": 21,
+   "text": "Üretim veritabanı PostgreSQL 16; günlük yedek her gece 03:00'te alınıyor."
+  },
+  {
+   "id": 22,
+   "text": "Şema değişiklikleri Drizzle migration dosyalarıyla yapılır, elle ALTER yazılmaz."
+  },
+  {
+   "id": 23,
+   "text": "Raporlama sorguları için okuma kopyası (read replica) kullanılıyor."
+  },
+  {
+   "id": 24,
+   "text": "Kullanıcı tablosunda e-posta sütunu üzerinde benzersiz indeks var."
+  },
+  {
+   "id": 25,
+   "text": "Silme işlemleri yumuşak silme: kaydın deleted_at sütunu dolduruluyor, satır kalıyor."
+  },
+  {
+   "id": 26,
+   "text": "Bağlantı havuzu en fazla 20 bağlantı ile sınırlı."
+  },
+  {
+   "id": 27,
+   "text": "Önbellek için Redis kullanılıyor; varsayılan süre 10 dakika."
+  },
+  {
+   "id": 28,
+   "text": "Test veritabanı her çalıştırmada Docker ile sıfırdan kuruluyor."
+  },
+  {
+   "id": 29,
+   "text": "Yerelde SQLite, üretimde PostgreSQL kullanmak sorun çıkardı; ortamlar aynı motoru kullanmalı."
+  },
+  {
+   "id": 30,
+   "text": "Yedekler 30 gün saklanıyor, sonra otomatik siliniyor."
+  },
+  {
+   "id": 31,
+   "text": "Yayın öncesi kontrol listesi: testler, sürüm notu, değişiklik günlüğü, git etiketi."
+  },
+  {
+   "id": 32,
+   "text": "Sürüm numaralandırma semantik: büyük.küçük.yama."
+  },
+  {
+   "id": 33,
+   "text": "Acil düzeltme yayınları doğrudan hotfix dalından çıkıyor."
+  },
+  {
+   "id": 34,
+   "text": "Yayından sonraki ilk bir saat hata izleme panosuna bakılır."
+  },
+  {
+   "id": 35,
+   "text": "Geri alma için bir önceki sürümün Docker imajı saklanıyor."
+  },
+  {
+   "id": 36,
+   "text": "App Store incelemesi genelde iki gün sürüyor; cuma günü göndermemeye çalışıyorum."
+  },
+  {
+   "id": 37,
+   "text": "Sürüm notları Türkçe yazılır, İngilizce çevirisi altına eklenir."
+  },
+  {
+   "id": 38,
+   "text": "Gizlilik politikası bağlantısı mağaza kaydında güncel olmalı."
+  },
+  {
+   "id": 39,
+   "text": "Köşe yuvarlaklığı düğmelerde 12 piksel, kartlarda 16 piksel."
+  },
+  {
+   "id": 40,
+   "text": "Gölge sevmiyorum; öğeleri ayırmak için ince çizgi kenarlık tercih ediyorum."
+  },
+  {
+   "id": 41,
+   "text": "Simge seti olarak Lucide kullanılır, dolgulu simge yok."
+  },
+  {
+   "id": 42,
+   "text": "Boşluk sistemi 8 piksel katları üzerinden gider."
+  },
+  {
+   "id": 43,
+   "text": "Animasyon süreleri 200 ile 300 milisaniye arasında kalmalı."
+  },
+  {
+   "id": 44,
+   "text": "Boş durum ekranlarında tek cümle ve tek bir eylem düğmesi olur."
+  },
+  {
+   "id": 45,
+   "text": "Kırmızı yalnızca hata için ayrılmış; silme düğmesi bile gri başlar."
+  },
+  {
+   "id": 46,
+   "text": "Tablolarda satır yüksekliği sıkı (compact) varsayılan."
+  },
+  {
+   "id": 47,
+   "text": "Müşteri yazışmalarında resmi 'siz' dili kullanıyorum."
+  },
+  {
+   "id": 48,
+   "text": "Arkadaşlarla yazışmada samimi üslup, emoji serbest."
+  },
+  {
+   "id": 49,
+   "text": "Commit mesajları İngilizce ve Conventional Commits biçiminde yazılır."
+  },
+  {
+   "id": 50,
+   "text": "Asistan cevapları kısa olsun, uzun giriş paragrafı istemiyorum."
+  },
+  {
+   "id": 51,
+   "text": "E-posta imzam sadece adım ve 'İyi çalışmalar' ibaresi."
+  },
+  {
+   "id": 52,
+   "text": "Yabancı müşterilerle İngilizce yazarken kısa ve sade cümle kuruyorum."
+  },
+  {
+   "id": 53,
+   "text": "Kira sözleşmesi her yıl Eylül'de yenileniyor."
+  },
+  {
+   "id": 54,
+   "text": "Aylık kira ayın 5'inde ev sahibine havale ile ödeniyor."
+  },
+  {
+   "id": 55,
+   "text": "Kira artışı yasal sınırı geçemez; ev sahibi bu yıl yüzde 30 istedi, itiraz edeceğim."
+  },
+  {
+   "id": 56,
+   "text": "Depozito bir aylık kira tutarında ve ev sahibinde duruyor."
+  },
+  {
+   "id": 57,
+   "text": "Aidat kiraya dahil değil, ayrıca apartman yönetimine ödeniyor."
+  },
+  {
+   "id": 58,
+   "text": "Kombi bakımı her sonbahar yapılmalı; servis randevusunu ben alıyorum."
+  },
+  {
+   "id": 59,
+   "text": "Duvar boyama gibi tadilatlar için ev sahibinden yazılı izin gerekiyor."
+  },
+  {
+   "id": 60,
+   "text": "Doğalgaz aboneliği kiracı adına, elektrik ise hâlâ ev sahibi adına."
+  },
+  {
+   "id": 61,
+   "text": "Sözleşmeye göre çıkarken boya masrafı depozitodan kesilebilir."
+  },
+  {
+   "id": 62,
+   "text": "Ev sahibi arıza bildirimlerini yalnızca mesajla kabul ediyor, telefonla aranmak istemiyor."
+  },
+  {
+   "id": 63,
+   "text": "Büyük çocuk ilkokul üçüncü sınıfta; sınıf öğretmeni Selma Hanım."
+  },
+  {
+   "id": 64,
+   "text": "Küçük çocuk anaokulunda; servis sabah 08:10'da kapıdan alıyor."
+  },
+  {
+   "id": 65,
+   "text": "Veli toplantısı her dönem başında; ilki Ekim'in ikinci haftası."
+  },
+  {
+   "id": 66,
+   "text": "Okul gezisi için izin kâğıdı ve 150 lira cuma gününe kadar teslim edilecek."
+  },
+  {
+   "id": 67,
+   "text": "Okul yemek listesi aylık e-postayla geliyor; küçüğün süt alerjisi var, her ay kontrol edilmeli."
+  },
+  {
+   "id": 68,
+   "text": "Büyük çocuk cumartesi günleri satranç kursuna gidiyor."
+  },
+  {
+   "id": 69,
+   "text": "Karne günü yarıyıl tatilinden önceki cuma."
+  },
+  {
+   "id": 70,
+   "text": "Okul kıyafeti lacivert sweatshirt; okulun kırtasiyesinden alınıyor."
+  },
+  {
+   "id": 71,
+   "text": "Küçük çocuğun doğum günü Nisan'da; anaokuluna pasta götürülecek."
+  },
+  {
+   "id": 72,
+   "text": "Ödev takibi için okulun veli portalı uygulaması kullanılıyor."
+  },
+  {
+   "id": 73,
+   "text": "Haftada üç gün koşuyorum: salı, perşembe ve pazar."
+  },
+  {
+   "id": 74,
+   "text": "Yarı maraton hedefim Mayıs'ta; şu an en uzun koşum 14 km."
+  },
+  {
+   "id": 75,
+   "text": "Salı akşamları 21:00'de halı sahada futbol maçı var."
+  },
+  {
+   "id": 76,
+   "text": "Spor salonu üyeliği Haziran'da bitiyor, yenilemeyi düşünmüyorum."
+  },
+  {
+   "id": 77,
+   "text": "Koşu ayakkabısı 600 km'de değiştirilir; mevcut çift 450 km'de."
+  },
+  {
+   "id": 78,
+   "text": "Sabah koşusundan önce sadece kahve içiyorum, başka bir şey yemiyorum."
+  },
+  {
+   "id": 79,
+   "text": "Omuz ağrısı yüzünden barfiks yapmıyorum; fizyoterapist başka egzersizler verdi."
+  },
+  {
+   "id": 80,
+   "text": "Cumartesi öğleden sonra çocuklarla havuza yüzmeye gidiyoruz."
+  },
+  {
+   "id": 81,
+   "text": "Bisiklet lastiği patladı; yedek iç lastik evdeki dolapta."
+  },
+  {
+   "id": 82,
+   "text": "Karadere Spor'u tutuyorum; deplasman maçlarını genelde evde izliyorum."
+  },
+  {
+   "id": 83,
+   "text": "Balkondaki domates fideleri Nisan sonunda dikilecek."
+  },
+  {
+   "id": 84,
+   "text": "Fesleğen güneşi sever ama öğle sıcağında gölgeye alınmalı."
+  },
+  {
+   "id": 85,
+   "text": "Limon ağacı saksıda; kışın içeri alınıyor ve haftada bir sulanıyor."
+  },
+  {
+   "id": 86,
+   "text": "Gübre olarak muz kabuğu suyu ve kendi kompostumu kullanıyorum."
+  },
+  {
+   "id": 87,
+   "text": "Lavanta tohumları çimlenmedi; çelikle çoğaltmayı deneyeceğim."
+  },
+  {
+   "id": 88,
+   "text": "Otomatik damla sulama sisteminin zamanlayıcısı sabah 06:00'ya kurulu."
+  },
+  {
+   "id": 89,
+   "text": "Komşunun kedisi saksıları deviriyor; biber kokulu sprey işe yarıyor."
+  },
+  {
+   "id": 90,
+   "text": "Gül budaması şubat sonunda yapılır."
+  },
+  {
+   "id": 91,
+   "text": "Çalışırken sözsüz lo-fi parçalar dinliyorum; sözlü şarkılar dikkatimi dağıtıyor."
+  },
+  {
+   "id": 92,
+   "text": "Akustik gitarın tellerini iki ayda bir değiştiriyorum."
+  },
+  {
+   "id": 93,
+   "text": "Bağlama dersi perşembe akşamı saat 19:30'da."
+  },
+  {
+   "id": 94,
+   "text": "Doğum günü için favori grubun 'Gece Yelkeni' albümü plak olarak alınacak."
+  },
+  {
+   "id": 95,
+   "text": "Kulaklık olarak kulak üstü kapalı, kablosuz bir model kullanıyorum."
+  },
+  {
+   "id": 96,
+   "text": "'Derin Odak' çalma listesi haftalık güncelleniyor."
+  },
+  {
+   "id": 97,
+   "text": "Piyano nota defteri ikinci rafta; içinde Türk sanat müziği parçaları var."
+  },
+  {
+   "id": 98,
+   "text": "Konser bileti almadan önce salonun koltuk planına bakıyorum."
+  },
+  {
+   "id": 99,
+   "text": "İngilizce B2 sınavı Mart'ta; yazma bölümü en zayıf yanım."
+  },
+  {
+   "id": 100,
+   "text": "Günde 30 dakika kelime tekrarı yapıyorum, aralıklı tekrar uygulamasıyla."
+  },
+  {
+   "id": 101,
+   "text": "Deneme sınavlarını cumartesi sabahı süre tutarak çözüyorum."
+  },
+  {
+   "id": 102,
+   "text": "Dinleme için haftada iki podcast bölümünü not alarak dinliyorum."
+  },
+  {
+   "id": 103,
+   "text": "Sınav ücreti ödendi; giriş belgesi sınavdan bir hafta önce e-postayla gelecek."
+  },
+  {
+   "id": 104,
+   "text": "Yanlış yaptığım fiil kalıplarını ayrı bir defterde topluyorum."
+  },
+  {
+   "id": 105,
+   "text": "Bulut depolama aboneliği aylık 99 lira, 200 GB; ayın 12'sinde çekiliyor."
+  },
+  {
+   "id": 106,
+   "text": "Müzik akış aboneliği aile paketi; yıllık ödemesi Ağustos'ta."
+  },
+  {
+   "id": 107,
+   "text": "Kullanmadığım iki video platformu aboneliğini iptal edeceğim."
+  },
+  {
+   "id": 108,
+   "text": "Alan adı ve barındırma ödemesi yıllık; kart bilgisi güncel tutulmalı."
+  },
+  {
+   "id": 109,
+   "text": "Yapay zeka asistanı aboneliği aylık 20 dolar, bireysel paket."
+  },
+  {
+   "id": 110,
+   "text": "Tasarım aracının yazılım lisansı yıllık, Kasım'da yenileniyor."
+  },
+  {
+   "id": 111,
+   "text": "Kasko poliçesi Ekim'de bitiyor; yenilemeden önce üç teklif alınacak."
+  },
+  {
+   "id": 112,
+   "text": "Konut sigortası (DASK) Temmuz'da yenileniyor."
+  },
+  {
+   "id": 113,
+   "text": "Özel sağlık sigortası ailenin tamamını kapsıyor; diş tedavisi dahil değil."
+  },
+  {
+   "id": 114,
+   "text": "Kredi kartı ekstresi için otomatik ödeme talimatı ayın 20'sinde vadesiz hesaptan çalışıyor."
+  },
+  {
+   "id": 115,
+   "text": "Vergi ödemeleri için ayrı bir tasarruf hesabı var; gelirin yüzde 25'i oraya ayrılıyor."
+  },
+  {
+   "id": 116,
+   "text": "Bankanın mobil uygulaması parmak iziyle açılıyor; limit artışı için başvurmadım."
+  },
+  {
+   "id": 117,
+   "text": "Anneme doğum günü hediyesi olarak seramik çay seti düşünülüyor."
+  },
+  {
+   "id": 118,
+   "text": "Eşim için yıl dönümüne el yapımı deri cüzdan fikri var."
+  },
+  {
+   "id": 119,
+   "text": "Büyük çocuğa yeni yıl hediyesi: 500 parçalık yapboz ya da satranç saati."
+  },
+  {
+   "id": 120,
+   "text": "Arkadaşım Kerem'e hediye olarak kahve öğütücü almayı düşünüyorum; filtre kahve seviyor."
+  }
+ ],
+ "asks": [
+  {
+   "q": "bloc'u bırakıp riverpod'a mı geçiyoruz?",
+   "want": [
+    1
+   ]
+  },
+  {
+   "q": "testflight'a atarken build numarasıyla ne yapıyordum",
+   "want": [
+    3
+   ]
+  },
+  {
+   "q": "simgeler için hangi boyut lazımdı",
+   "want": [
+    4
+   ]
+  },
+  {
+   "q": "push bildirimlerinin topic adı neydi",
+   "want": [
+    5
+   ]
+  },
+  {
+   "q": "karanlık modda varsayılan ne oluyor",
+   "want": [
+    7
+   ]
+  },
+  {
+   "q": "sitenin yayınlanması nasıl oluyor",
+   "want": [
+    12
+   ]
+  },
+  {
+   "q": "alan adının yenilenmesi ne zaman",
+   "want": [
+    13
+   ]
+  },
+  {
+   "q": "başlıklarda hangi yazı tipi vardı",
+   "want": [
+    15
+   ]
+  },
+  {
+   "q": "görsellerin boyutu en fazla ne kadar olmalı",
+   "want": [
+    16
+   ]
+  },
+  {
+   "q": "veritabanı yedeği saat kaçta alınıyor",
+   "want": [
+    21
+   ]
+  },
+  {
+   "q": "migration'ı elle mi yazıyoruz yoksa",
+   "want": [
+    22
+   ]
+  },
+  {
+   "q": "silinen kayıtlar nasıl tutuluyor",
+   "want": [
+    25
+   ]
+  },
+  {
+   "q": "redis önbelleği kaç dakika tutuyor",
+   "want": [
+    27
+   ]
+  },
+  {
+   "q": "bağlantı havuzu limiti kaçtı",
+   "want": [
+    26
+   ]
+  },
+  {
+   "q": "sürüm numaralarını nasıl veriyoruz",
+   "want": [
+    32
+   ]
+  },
+  {
+   "q": "hotfix yayınları hangi daldan çıkıyor",
+   "want": [
+    33
+   ]
+  },
+  {
+   "q": "geri almak gerekirse elimizde ne var",
+   "want": [
+    35
+   ]
+  },
+  {
+   "q": "düğmelerin köşe yuvarlaklığı kaçtı",
+   "want": [
+    39
+   ]
+  },
+  {
+   "q": "kırmızıyı nerelerde kullanıyoruz",
+   "want": [
+    45
+   ]
+  },
+  {
+   "q": "müşterilere siz diye mi yazıyorduk",
+   "want": [
+    47
+   ]
+  },
+  {
+   "q": "kirayı ayın kaçında yatırıyorum",
+   "want": [
+    54
+   ]
+  },
+  {
+   "q": "depozitoyu kim tutuyor",
+   "want": [
+    56
+   ]
+  },
+  {
+   "q": "kiracılık sözleşmesi ne zaman yenileniyor",
+   "want": [
+    53
+   ]
+  },
+  {
+   "q": "kombinin bakımını bu sonbahar yaptırdık mı",
+   "want": [
+    58
+   ]
+  },
+  {
+   "q": "büyük çocuğun öğretmeni kimdi",
+   "want": [
+    63
+   ]
+  },
+  {
+   "q": "servis sabah kaçta geliyor",
+   "want": [
+    64
+   ]
+  },
+  {
+   "q": "okul gezisi için neler lazım",
+   "want": [
+    66
+   ]
+  },
+  {
+   "q": "menü için küçüğün alerjisi neydi",
+   "want": [
+    67
+   ]
+  },
+  {
+   "q": "satranç kursu hangi gün",
+   "want": [
+    68
+   ]
+  },
+  {
+   "q": "koşu günlerim hangileriydi",
+   "want": [
+    73
+   ]
+  },
+  {
+   "q": "yarı maratona kaç km ile hazırlanıyorum",
+   "want": [
+    74
+   ]
+  },
+  {
+   "q": "koşu ayakkabısı kaç km olmuştu",
+   "want": [
+    77
+   ]
+  },
+  {
+   "q": "salon üyeliğim ne zaman bitiyor",
+   "want": [
+    76
+   ]
+  },
+  {
+   "q": "domates fidelerini ne zaman dikiyoruz",
+   "want": [
+    83
+   ]
+  },
+  {
+   "q": "limon ağacını kışın ne yapıyorum",
+   "want": [
+    85
+   ]
+  },
+  {
+   "q": "damla sulama saat kaçta çalışıyor",
+   "want": [
+    88
+   ]
+  },
+  {
+   "q": "bağlama dersi hangi gün",
+   "want": [
+    93
+   ]
+  },
+  {
+   "q": "ingilizce sınavı ne zaman",
+   "want": [
+    99
+   ]
+  },
+  {
+   "q": "kasko ne zaman bitiyor",
+   "want": [
+    111
+   ]
+  },
+  {
+   "q": "dask'ı ne zaman yeniliyoruz",
+   "want": [
+    112
+   ]
+  },
+  {
+   "q": "play'e giden paketin mühür dosyasının gizli sözü nerede saklı",
+   "want": [
+    2
+   ]
+  },
+  {
+   "q": "arama botlarına verdiğimiz URL listesini kim üretiyor",
+   "want": [
+    19
+   ]
+  },
+  {
+   "q": "formu çöp mesajlardan korumak için ne yapmıştık",
+   "want": [
+    17
+   ]
+  },
+  {
+   "q": "küçük ekranlarda düzen hangi genişlikte değişiyordu",
+   "want": [
+    18
+   ]
+  },
+  {
+   "q": "öğeleri birbirinden ayırırken hangi yöntemi seçmiştim",
+   "want": [
+    40
+   ]
+  },
+  {
+   "q": "ekranlarda içerik yokken ne gösteriyoruz",
+   "want": [
+    44
+   ]
+  },
+  {
+   "q": "dostlarla mesajlaşırken nasıl bir üslup tutuyorum",
+   "want": [
+    48
+   ]
+  },
+  {
+   "q": "bozulan bir şeyi mülk sahibine nasıl iletiyorum",
+   "want": [
+    62
+   ]
+  },
+  {
+   "q": "duvarları yeniden boyatmak için birinin onayı lazım mı",
+   "want": [
+    59
+   ]
+  },
+  {
+   "q": "büyüğe sene başında ne alacaktık",
+   "want": [
+    119
+   ]
+  },
+  {
+   "q": "kürek kemiği bölgesindeki ağrı yüzünden hangi hareketi bıraktım",
+   "want": [
+    79
+   ]
+  },
+  {
+   "q": "antrenman öncesi ne içiyorum",
+   "want": [
+    78
+   ]
+  },
+  {
+   "q": "odaklanırken hangi tür parçalar iyi geliyor",
+   "want": [
+    91
+   ]
+  },
+  {
+   "q": "enstrümanımın eskiyen parçalarını ne zaman yenilerim",
+   "want": [
+    92
+   ]
+  },
+  {
+   "q": "sözcük ezberi günde kaç dakika",
+   "want": [
+    100
+   ]
+  },
+  {
+   "q": "dosya yedekleme servisinin aylık bedeli neydi",
+   "want": [
+    105
+   ]
+  },
+  {
+   "q": "devlete ödenecek pay için gelirden ne kadar kenara ayırıyorum",
+   "want": [
+    115
+   ]
+  },
+  {
+   "q": "validem için armağan fikri vardı",
+   "want": [
+    117
+   ]
+  },
+  {
+   "q": "çekirdek ezme aleti kimin içindi",
+   "want": [
+    120
+   ]
+  },
+  {
+   "q": "eşe özel gün sürprizi olarak ne düşünmüştük",
+   "want": [
+    118
+   ]
+  }
+ ],
+ "neutral": [
+  "devam",
+  "teşekkürler",
+  "tamam anladım",
+  "şunu İngilizceye çevir: Toplantıyı yarına erteleyebilir miyiz?",
+  "türkiye'nin başkenti neresi",
+  "python'da bir listeyi tersine çeviren kod yaz",
+  "bu cümleyi daha kibar yap: bunu bana hemen gönder",
+  "2 üzeri 10 kaç eder",
+  "git'te son commit'i nasıl geri alırım",
+  "sonraki adıma geç",
+  "güzel, böyle kalsın",
+  "bir regex yaz: sadece rakamlardan oluşan dizeleri yakalasın",
+  "şunu Türkçeye çevir: The build finished without errors.",
+  "http ile https arasındaki fark ne",
+  "bana üç tane şaka anlat",
+  "js'de async await nasıl çalışır kısaca anlat",
+  "evet",
+  "hayır, öyle değil",
+  "bir de şöyle dene",
+  "fibonacci dizisini yazdıran bir fonksiyon yaz",
+  "ışık hızı saniyede kaç kilometre",
+  "şu hatayı açıkla: TypeError: undefined is not a function",
+  "tekrar söyler misin",
+  "sql'de join türlerini listele",
+  "bunu madde madde yaz",
+  "harika, sağ ol",
+  "go'da goroutine nedir",
+  "şunu İngilizceye çevir: Lütfen dosyayı ekte bulun.",
+  "yüzde 15'ini hesapla: 240",
+  "docker ile container arasındaki fark ne",
+  "kısalt bunu",
+  "bash'te bir klasördeki dosyaları sayan komut ne",
+  "neden gökyüzü mavi",
+  "tamam devam et",
+  "css'te flexbox ile grid farkı",
+  "bir haiku yaz, konusu sonbahar olsun",
+  "anlamadım, sadeleştir",
+  "rest ile graphql'i kıyasla",
+  "güzel oldu",
+  "saat kaç farkı var İstanbul ile Londra arasında"
+ ]
+}

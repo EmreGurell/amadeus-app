@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Plus } from "@/components/icons";
 import { BotCard, connectedApps } from "@/components/app/customize/bot-card";
+import { useBotEnvironment } from "@/components/app/customize/bot-environment";
 import { BotTemplateDialog } from "@/components/app/customize/bot-template-dialog";
 import { CustomizeListError, CustomizeListMessage, CustomizeSection, matchesCustomizeSearch } from "@/components/app/customize/customize-list";
 import type { AgentEditorRoute } from "@/components/app/customize/types";
@@ -22,14 +23,16 @@ export function AgentsTab({ query, onOpenAgent, onTalk }: {
   onOpenAgent: (editor: AgentEditorRoute) => void;
   onTalk: (agentId: string, text?: string) => void;
 }) {
-  const { agents, status, setDisabled, remove, refresh } = useAgentsAdmin();
-  const { skills } = useSkills();
+  const { env, available } = useBotEnvironment();
+  const { agents, status, setDisabled, remove, refresh } = useAgentsAdmin(env);
+  const { skills } = useSkills(env);
   const [chooserOpen, setChooserOpen] = useState(false);
   const searching = query.trim() !== "";
   const filtered = agents.filter((agent) => matchesCustomizeSearch(
     query, agent.name, agent.persona, agent.id, botRoleFor(agent).role, botTitleFor(agent).title,
   ));
 
+  if (!available) return <CustomizeListMessage>{t("Bu sunucu kayıtlı değil ya da girişi kapalı. Başka bir ortam seç ya da Sunucular sayfasından giriş yap.")}</CustomizeListMessage>;
   if (status === "loading") return <CustomizeListMessage>{t("Yükleniyor…")}</CustomizeListMessage>;
   if (status === "error") return <CustomizeListError onRetry={() => void refresh()}>{t("Botlar yüklenemedi.")}</CustomizeListError>;
 

@@ -76,6 +76,12 @@ type Policy struct {
 	// machine itself (H9.1a: the browser reaches the internet only through the
 	// gateway's checking proxy). 0: none.
 	ProxyPort int
+	// LocalNetwork, with DenyNetwork, leaves this computer itself open: its ports
+	// (a development server and what talks to it) but ClosedPorts, and sockets in
+	// the directories commands write in. What would carry a request out for the
+	// command is closed: opening an address in an app, Apple events, containers.
+	LocalNetwork bool
+	ClosedPorts  []int
 	// OwnRootsOnly writes in WriteRoots and nowhere else: the shared scratch
 	// directories (/tmp, $TMPDIR) and the home build caches stay closed. The
 	// zero value is the Bash cage.
@@ -220,6 +226,9 @@ func Profile(p Policy) (string, error) {
 			fmt.Fprintf(&b, "(allow network-outbound (remote ip \"localhost:%d\"))\n", p.ProxyPort)
 		}
 	}
+	if p.LocalNetwork && !p.DenyNetwork {
+		return "", errors.New("sandbox: LocalNetwork without DenyNetwork")
+	}
 	b.WriteString("(deny file-write*)\n")
 
 	var roots []string
@@ -317,6 +326,11 @@ func Profile(p Policy) (string, error) {
 		b.WriteString("(allow file-read* (require-all (subpath " + q + ") (vnode-type DIRECTORY)))\n")
 	}
 
+	if p.LocalNetwork {
+		if err := writeLocalNetwork(&b, p, roots); err != nil {
+			return "", err
+		}
+	}
 	if p.Sealed {
 		if err := writeSeal(&b, p); err != nil {
 			return "", err
@@ -328,6 +342,47 @@ func Profile(p Policy) (string, error) {
 		}
 	}
 	return b.String(), nil
+}
+
+// socketCarriers are sockets whose owner runs programs or makes connections
+// outside the cage for whoever connects.
+const socketCarriers = `(/(docker|podman|containerd|colima|orbstack)[^/]*\.sock|/tmux-[0-9]+/[^/]*)$`
+
+// writeLocalNetwork: see Policy.LocalNetwork. Measured on macOS 27
+// (2026-12-31): (allow network* (local ip "localhost:*")), the form found in
+// published profiles, also lets connections OUT to any address, because a
+// socket not bound yet counts as local. So listening and connecting are said
+// apart, connecting by its far end. The system resolver's socket is outside the
+// roots: names are not looked up in the cage, which also closes that way out.
+func writeLocalNetwork(b *strings.Builder, p Policy, roots []string) error {
+	b.WriteString("(allow network-bind network-inbound (local ip \"localhost:*\"))\n" +
+		"(allow network-outbound (remote ip \"localhost:*\"))\n")
+	if len(p.ClosedPorts) > 0 {
+		b.WriteString("(deny network-outbound")
+		for _, port := range p.ClosedPorts {
+			if port < 1 || port > 65535 {
+				return fmt.Errorf("sandbox: bad closed port %d", port)
+			}
+			fmt.Fprintf(b, " (remote ip \"localhost:%d\")", port)
+		}
+		b.WriteString(")\n")
+	}
+	b.WriteString("(allow network*")
+	for _, r := range dedupe(roots) {
+		q, err := quote(r)
+		if err != nil {
+			return err
+		}
+		b.WriteString(" (subpath " + q + ")")
+	}
+	b.WriteString(")\n(deny network* (regex #\"" + socketCarriers + "\"))\n")
+	if p.Private != "" {
+		for _, parent := range privateParents(p.Private) {
+			b.WriteString("(deny network* (regex #\"^" + regexp.QuoteMeta(parent) + "/" + regexp.QuoteMeta(gwtemp.Prefix) + "\"))\n")
+		}
+	}
+	b.WriteString("(deny lsopen appleevent-send)\n(deny mach-lookup (global-name \"com.apple.nsurlsessiond\"))\n")
+	return nil
 }
 
 func writeSeal(b *strings.Builder, p Policy) error {

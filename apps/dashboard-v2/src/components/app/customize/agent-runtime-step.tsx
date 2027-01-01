@@ -1,4 +1,6 @@
 import { Check } from "@/components/icons";
+import { useBotEnvironment } from "@/components/app/customize/bot-environment";
+import { LOCAL_ENV } from "@/lib/connection-client";
 import type { AccountStatus, ModelCatalogEntry, Provider } from "@/lib/api";
 import { AgentAdvancedStep } from "@/components/app/customize/agent-advanced-step";
 import { AgentField, AgentMore, AgentNotice, agentControlClassName } from "@/components/app/customize/agent-dialog-ui";
@@ -132,6 +134,7 @@ function ReadOnlyValue({ value }: { value: string }) {
 export function AgentRuntimeStep(props: AgentRuntimeStepProps) {
   const { form, providers, accounts, models, catalogState, catalogError, onChange, onRetryCatalog, onRetryProviders } = props;
   const nativeOnly = isNativeOnlyBrand(form.brand, providers);
+  const { env } = useBotEnvironment();
   return <div className="grid gap-5">
     <AgentBrandField accounts={accounts} form={form} onChange={onChange} onRetryProviders={onRetryProviders} providers={providers} providersReady={props.providersReady} />
     <div className="grid gap-4 sm:grid-cols-2">
@@ -144,7 +147,7 @@ export function AgentRuntimeStep(props: AgentRuntimeStepProps) {
       open={nativeOnly && (form.engine === "cli" || form.engine === "bridge")} title={t("Motor, yedek ve sınırlar")}>
       <AgentEngineField form={form} onChange={onChange} providers={providers} />
       <div className="flex items-center justify-between gap-4">
-        <div><p className="text-[13px] font-medium text-foreground">{t("Yerel yedek")}</p><p className="mt-1 text-[13px] text-muted-foreground">{t("Hesapların limiti dolunca bu bilgisayardaki Ollama ile devam et.")}</p></div>
+        <div><p className="text-[13px] font-medium text-foreground">{t("Yerel yedek")}</p><p className="mt-1 text-[13px] text-muted-foreground">{env === LOCAL_ENV ? t("Hesapların limiti dolunca bu bilgisayardaki Ollama ile devam et.") : t("Hesapların limiti dolunca sunucudaki Ollama ile devam et.")}</p></div>
         <button aria-checked={form.allowLocalFallback} aria-label={t("Yerel yedek")} className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${form.allowLocalFallback ? "bg-[var(--customize-accent)]" : "bg-[var(--customize-selected)]"}`} onClick={() => onChange({ ...form, allowLocalFallback: !form.allowLocalFallback })} role="switch" type="button"><span className={`absolute top-0.5 size-4 rounded-full bg-[var(--customize-primary-ink)] transition-transform ${form.allowLocalFallback ? "left-[18px]" : "left-0.5"}`} /></button>
       </div>
       <AgentAdvancedStep form={form} onChange={onChange} />

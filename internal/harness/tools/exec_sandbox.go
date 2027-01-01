@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"unicode"
@@ -487,7 +488,12 @@ func sandboxNoteUse(use cageUse, output string) string {
 }
 
 // sandboxDenialMarker is what the kernel's refusal looks like in a command's output.
-const sandboxDenialMarker = "Operation not permitted"
+var sandboxDenialMarker = func() string {
+	if runtime.GOOS == "linux" {
+		return "Permission denied"
+	}
+	return "Operation not permitted"
+}()
 
 // sandboxNoteIf is sandboxNote once the caller knows whether the denial was seen.
 func sandboxNoteIf(denied bool) string {
@@ -502,7 +508,7 @@ func sandboxNoteText(denied bool) string {
 		return ""
 	}
 	return "\n[sandbox: this command ran in a filesystem sandbox that only lets it write inside the session's folders, temporary folders and build caches, and hides secret files, " +
-		"so the \"Operation not permitted\" above is probably the sandbox, not a bug in the command. " +
+		"so the \"" + sandboxDenialMarker + "\" above is probably the sandbox, not a bug in the command. " +
 		"Do not retry the same command as it is. If the command is needed, you may ask ONCE with the same command and unsandboxed: true; the user is asked on a card each time " +
 		"and may decline, and if they decline do not ask again. Otherwise use a folder of the session or tell the user what is blocked.]"
 }

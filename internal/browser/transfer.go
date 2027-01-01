@@ -352,7 +352,7 @@ func (s *Service) currentDownload() *download {
 func (p *page) fetch(ctx context.Context, target string) error {
 	target, err := CheckURL(target)
 	if err == nil {
-		err = p.br.proxy.refuses(hostOf(target))
+		err = p.br.proxy.Refuses(hostOf(target))
 	}
 	if err != nil {
 		return err
@@ -371,7 +371,7 @@ func (p *page) fetch(ctx context.Context, target string) error {
 	if nav.Err == "" || nav.Download || nav.Err == "net::ERR_ABORTED" {
 		return nil // await says what came of it
 	}
-	if u, err := url.Parse(target); err == nil && p.br.proxy.wasBlocked(u.Host, began) {
+	if u, err := url.Parse(target); err == nil && p.br.proxy.WasBlocked(u.Host, began) {
 		return ErrBlocked
 	}
 	return &LoadError{Reason: nav.Err}

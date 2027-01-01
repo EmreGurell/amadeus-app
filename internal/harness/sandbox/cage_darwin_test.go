@@ -76,3 +76,21 @@ func portOf(ln net.Listener) string {
 	_, port, _ := net.SplitHostPort(ln.Addr().String())
 	return port
 }
+
+func TestWrapArgvKeepsArgumentsApartAndNeedsAnAbsoluteProgram(t *testing.T) {
+	argv, cleanup, err := WrapArgv(Policy{DenyNetwork: true}, "/bin/echo", "a b; c", "$(x)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cleanup()
+	n := len(argv)
+	if argv[0] != execPath || argv[1] != "-p" || argv[n-3] != "/bin/echo" || argv[n-2] != "a b; c" || argv[n-1] != "$(x)" {
+		t.Fatalf("argv = %q", argv)
+	}
+	if _, _, err := WrapArgv(Policy{}, "echo"); err == nil {
+		t.Fatal("a relative program must be refused")
+	}
+	if _, _, err := WrapArgv(Policy{}); err == nil {
+		t.Fatal("an empty argv must be refused")
+	}
+}

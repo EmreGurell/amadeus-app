@@ -2,6 +2,7 @@ package memoryreview
 
 import (
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -245,5 +246,201 @@ func TestSwapLinesKeepsTheRowEnds(t *testing.T) {
 	got, ok := swapLines("a\r\nb\r\nc\r\n", []string{"a", "c"}, []string{"ac"})
 	if !ok || got != "ac\r\nb\r\n" {
 		t.Fatalf("%q %v", got, ok)
+	}
+}
+
+// fillMoves seeds shared MEMORY.md nearly full with three lines of its own.
+func (r *rig) fillMoves(lines ...string) string {
+	r.t.Helper()
+	content := strings.Join(lines, "\n") + "\n- " + strings.Repeat("d", memory.BudgetMemory*88/100) + "\n"
+	if err := r.mem.Write(memory.FileMemory, content); err != nil {
+		r.t.Fatal(err)
+	}
+	return content
+}
+
+const moveLine = "- Kestane sunucusu Frankfurt'ta duruyor, yedeği elle alınır"
+
+func TestALineIsMovedToTheLongTermMemoryAndBack(t *testing.T) {
+	r := newRig(t)
+	before := r.fillMoves("- ASLA canlı sunucuya dokunma", moveLine, "- Çay demli içilir her zaman")
+	// The prohibition, a number that is no line and a repeat are all refused.
+	r.be.answer = `{"merges":[],"moves":[1,9,2,2]}`
+	r.runReview()
+	if got := r.read(memory.Shared(), memory.FileMemory); got != strings.Replace(before, moveLine+"\n", "", 1) {
+		t.Fatalf("MEMORY = %q", got[:200])
+	}
+	if got := r.read(memory.Shared(), memory.FileArchive); got != moveLine+"\n" {
+		t.Fatalf("ARCHIVE = %q", got)
+	}
+	recs, err := r.svc.changes.list()
+	if err != nil || len(recs) != 1 || recs[0].Action != ActionMove || recs[0].Old != moveLine {
+		t.Fatalf("records = %+v, %v", recs, err)
+	}
+	if err := r.svc.Undo(recs[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.read(memory.Shared(), memory.FileMemory); lineCount(got, moveLine) != 1 {
+		t.Fatal("the line did not come back")
+	}
+	if got := r.read(memory.Shared(), memory.FileArchive); strings.TrimSpace(got) != "" {
+		t.Fatalf("ARCHIVE after undo = %q", got)
+	}
+	r.clock.Advance(mergeEvery + time.Hour)
+	r.be.answer = `{"merges":[],"moves":[2,3,4]}`
+	r.runReview()
+	if got := r.read(memory.Shared(), memory.FileMemory); lineCount(got, moveLine) != 1 {
+		t.Fatal("a move that was undone was made again")
+	}
+}
+
+func TestMovesStopAtTheGoalAndNeverTouchTheProfile(t *testing.T) {
+	r := newRig(t)
+	long := "- " + strings.Repeat("e", memory.BudgetMemory*21/100)
+	if err := r.mem.Write(memory.FileMemory, strings.Join([]string{long, strings.ReplaceAll(long, "e", "f"), strings.ReplaceAll(long, "e", "g"), strings.ReplaceAll(long, "e", "h"), moveLine}, "\n")); err != nil {
+		t.Fatal(err)
+	}
+	r.be.answer = `{"merges":[],"moves":[1,2,3,4,5]}`
+	r.runReview()
+	if got := r.read(memory.Shared(), memory.FileMemory); lineCount(got, moveLine) != 1 || lineCount(got, long) != 0 {
+		t.Fatal("moved past the goal, or nothing")
+	}
+
+	r = newRig(t)
+	profile := moveLine + "\n- " + strings.Repeat("d", memory.BudgetUser*88/100)
+	if err := r.mem.Write(memory.FileUser, profile); err != nil {
+		t.Fatal(err)
+	}
+	r.be.answer = `{"merges":[],"moves":[1]}`
+	r.runReview()
+	if got := r.read(memory.Shared(), memory.FileUser); got != profile {
+		t.Fatal("a profile line was moved")
+	}
+	if strings.Contains(tidyPrompt(false), "moves") || strings.Contains(tidyPrompt(true)+tidyPrompt(false), "{{") {
+		t.Fatal("prompt")
+	}
+}
+
+// A file tried by the version that could only merge is looked at once more.
+func TestAFileTriedBeforeMovesExistedIsTriedAgain(t *testing.T) {
+	r := newRig(t)
+	content := r.fillMoves(moveLine)
+	if err := writeJSONAtomic(r.dir, mergeFile, mergeState{Files: map[string]mergeMark{"shared/MEMORY": {At: r.clock.Now(), Digest: memory.Digest(content)}}}); err != nil {
+		t.Fatal(err)
+	}
+	r.be.answer = `{"merges":[],"moves":[1]}`
+	r.runReview()
+	if got := r.read(memory.Shared(), memory.FileArchive); lineCount(got, moveLine) != 1 {
+		t.Fatal("not tried again")
+	}
+}
+
+func TestACrashDuringAMoveIsSettled(t *testing.T) {
+	for _, gone := range []bool{false, true} {
+		r := newRig(t)
+		content := moveLine + "\n- öbür\n"
+		want := StatusDropped
+		if gone {
+			content, want = "- öbür\n", StatusApplied
+		}
+		if err := r.mem.Write(memory.FileMemory, content); err != nil {
+			t.Fatal(err)
+		}
+		// The long-term memory got its copy; the crash came before or after the
+		// line left MEMORY.md.
+		if err := r.mem.Write(memory.FileArchive, moveLine+"\n"); err != nil {
+			t.Fatal(err)
+		}
+		id, err := r.svc.changes.begin(Record{Layer: "shared", File: "MEMORY", Action: ActionMove, Old: moveLine})
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.restart()
+		if rec, err := r.svc.changes.get(id); err != nil || rec.Status != want {
+			t.Errorf("gone=%v: %+v %v", gone, rec, err)
+		}
+		if n := lineCount(r.read(memory.Shared(), memory.FileMemory)+r.read(memory.Shared(), memory.FileArchive), moveLine); n != 1 {
+			t.Errorf("gone=%v: the line stands %d times", gone, n)
+		}
+	}
+}
+
+func TestALineTheLongTermMemoryHasStaysWhereItIs(t *testing.T) {
+	r := newRig(t)
+	content := r.fillMoves(moveLine)
+	if err := r.mem.Write(memory.FileArchive, moveLine+"\n"); err != nil {
+		t.Fatal(err)
+	}
+	r.be.answer = `{"merges":[],"moves":[1]}`
+	r.runReview()
+	if r.read(memory.Shared(), memory.FileMemory) != content || r.read(memory.Shared(), memory.FileArchive) != moveLine+"\n" {
+		t.Fatal("moved")
+	}
+}
+
+func TestStandingRulesDoNotMove(t *testing.T) {
+	for line, want := range map[string]bool{
+		"- Always answer in Turkish": true, "- Answer in Turkish": true, "- Her zaman testleri çalıştır": true, "- Kullanıcı kısa özet ister": true,
+		"- Yanıtlar Türkçe olsun": true, "- Yedeği mutlaka elle al": true, moveLine: false, "- Lale Market 12 Kasım'da yayınlandı": false,
+	} {
+		if general(line) != want {
+			t.Errorf("%q: %v", line, !want)
+		}
+	}
+	r := newRig(t)
+	content := r.fillMoves("- Yanıtlar Türkçe olsun, gereksiz söz olmasın")
+	r.be.answer = `{"merges":[],"moves":[1]}`
+	r.runReview()
+	if r.read(memory.Shared(), memory.FileMemory) != content {
+		t.Fatal("a standing rule was moved")
+	}
+}
+
+func TestAnUndoOfAMoveCanBeFinishedLater(t *testing.T) {
+	r := newRig(t)
+	r.fillMoves(moveLine)
+	r.be.answer = `{"merges":[],"moves":[1]}`
+	r.runReview()
+	recs, _ := r.svc.changes.list()
+	if len(recs) != 1 {
+		t.Fatalf("%+v", recs)
+	}
+	// The first undo put the line back and stopped there.
+	if _, err := r.mem.Apply(memory.Shared(), memory.FileMemory, memory.Edit{Action: memory.ActionAdd, Content: moveLine}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.svc.Undo(recs[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if n := lineCount(r.read(memory.Shared(), memory.FileMemory), moveLine); n != 1 || strings.TrimSpace(r.read(memory.Shared(), memory.FileArchive)) != "" {
+		t.Fatalf("MEMORY has it %d times, ARCHIVE = %q", n, r.read(memory.Shared(), memory.FileArchive))
+	}
+}
+
+// stuckArchive cannot take a line out of the long-term memory.
+type stuckArchive struct{ Memory }
+
+func (stuckArchive) Forget(memory.Scope, string) error { return errors.New("busy") }
+
+func TestAHalfMoveThatCannotBeClearedStaysPending(t *testing.T) {
+	r := newRig(t)
+	r.fillMoves(moveLine)
+	if err := r.mem.Write(memory.FileArchive, moveLine+"\n"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.svc.changes.begin(Record{Layer: "shared", File: "MEMORY", Action: ActionMove, Old: moveLine}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.svc.changes.reconcile(stuckArchive{r.mem}); err == nil {
+		t.Fatal("no error")
+	}
+	if got := r.svc.changes.body.Records[0].Status; got != StatusPending {
+		t.Fatalf("status %q", got)
+	}
+	if err := r.svc.changes.reconcile(r.mem); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.svc.changes.body.Records[0].Status; got != StatusDropped || strings.TrimSpace(r.read(memory.Shared(), memory.FileArchive)) != "" {
+		t.Fatalf("status %q", got)
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"slices"
 	"strings"
 	"time"
@@ -312,6 +313,27 @@ func (t *inviteAgentTool) Schema() Schema {
 	}
 }
 
+// inviteTurns are the seats inviteTurn hands out; two sessions sharing one only
+// wait for each other.
+var inviteTurns = func() (seats [64]chan struct{}) {
+	for i := range seats {
+		seats[i] = make(chan struct{}, 1)
+	}
+	return seats
+}()
+
+func inviteTurn(ctx context.Context, sessionID string) (free func(), err error) {
+	h := fnv.New32a()
+	_, _ = h.Write([]byte(sessionID))
+	seat := inviteTurns[h.Sum32()%uint32(len(inviteTurns))]
+	select {
+	case seat <- struct{}{}:
+		return func() { <-seat }, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
 func (t *inviteAgentTool) Execute(ctx context.Context, input json.RawMessage) Result {
 	var in struct {
 		AgentID      string          `json:"agent_id"`
@@ -409,6 +431,13 @@ func (t *inviteAgentTool) Execute(ctx context.Context, input json.RawMessage) Re
 		}
 	}
 
+	// Invites of one session go one at a time: each looks for the session's room
+	// and opens one when there is none, so two at once would open two.
+	free, err := inviteTurn(ctx, t.sessionID)
+	if err != nil {
+		return Fail(ClassInvalidInput, "davet edilmedi: %v", err)
+	}
+	defer free()
 	roomID, found, err := t.store.RoomForSession(ctx, t.sessionID)
 	if err != nil {
 		return Fail(ClassInvalidInput, "oda aranamadı: %v", err)
@@ -773,6 +802,9 @@ type PostToRoomResult struct {
 	// to name someone, just got the id wrong - this is "named no one at
 	// all." It is a warning only when the system did not select a responder.
 	NoMentions bool
+	// MentionedSelf is true when an agent named itself; that mention starts no
+	// turn.
+	MentionedSelf bool
 	// DispatchErrors preserves the scheduler's underlying error for callers
 	// that need a human-readable start failure in addition to failed agent ids.
 	DispatchErrors map[string]string
@@ -810,6 +842,12 @@ func postToRoomAndDispatchTurn(ctx context.Context, store *room.Store, dispatche
 		return PostToRoomResult{}, fmt.Errorf("oda okunamadı: %w", err)
 	}
 	mentions := appendRoomRecipients(ResolveRoomMentionTargets(message, agentsTable), dispatchTo)
+	// An agent naming itself ("@coder here is my part") is not addressing
+	// anyone: waking it with its own message only burns the room's turns.
+	mentionedSelf := authorAgentID != room.CallerUser && slices.Contains(mentions, authorAgentID)
+	if mentionedSelf {
+		mentions = slices.DeleteFunc(mentions, func(m string) bool { return m == authorAgentID })
+	}
 	var unknown, activated, systemSelected []string
 	participantsBeforePost, err := store.Participants(ctx, roomID)
 	if err != nil {
@@ -917,6 +955,7 @@ func postToRoomAndDispatchTurn(ctx context.Context, store *room.Store, dispatche
 	return PostToRoomResult{
 		Seq: msg.Seq, Unknown: unknown, DispatchFailed: dispatchFailed, DeliveredToChat: deliveredToChat,
 		SystemSelected: systemSelected, NoMentions: len(mentions) == 0 && len(systemSelected) == 0,
+		MentionedSelf:  mentionedSelf,
 		DispatchErrors: dispatchErrors,
 	}, nil
 }
@@ -1063,7 +1102,9 @@ func (t *postToRoomTool) Execute(ctx context.Context, input json.RawMessage) Res
 		if len(result.SystemSelected) > 0 {
 			parts = append(parts, fmt.Sprintf("sistem seçti: %s", strings.Join(result.SystemSelected, ", ")))
 		}
-		if result.NoMentions {
+		if result.NoMentions && result.MentionedSelf {
+			parts = append(parts, "yalnız kendini @mention ettin; bu sana yeni tur açmaz, kimseye bildirim gitmedi")
+		} else if result.NoMentions {
 			// OA-11: no @mention at all means nobody was ever dispatched -
 			// the exact silent no-op a real user waited on. Surfaced to the
 			// AGENT here too (not just the human HTTP path below), for the

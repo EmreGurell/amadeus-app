@@ -64,6 +64,17 @@ type Change struct {
 	// Redacted reports that the written text had a secret-shaped string
 	// masked (internal/redact) before it reached the disk.
 	Redacted bool
+	// Added is the text an add or a replace put in, as written.
+	Added string
+}
+
+// ArchivedIDs are the long-term lines the change wrote (ArchiveLine.ID): the
+// session that wrote them has them in its history.
+func (c Change) ArchivedIDs() []string {
+	if c.File != FileArchive {
+		return nil
+	}
+	return LineIDs(archiveLines(c.Scope.Layer, c.Added))
 }
 
 // Key is the written file's digest key ("agent/MEMORY").
@@ -292,6 +303,11 @@ func (s *Store) Apply(sc Scope, f File, e Edit) (Change, error) {
 		return Change{}, fmt.Errorf("%w: eylem %q", ErrInvalidEdit, e.Action)
 	}
 
+	added := e.Content
+	if e.Action == ActionReplace {
+		added = e.NewText
+	}
+
 	if hook := s.beforeLock.Load(); hook != nil {
 		(*hook)()
 	}
@@ -334,7 +350,7 @@ func (s *Store) Apply(sc Scope, f File, e Edit) (Change, error) {
 		Scope: sc, File: f, Action: e.Action,
 		Before: Digest(current), After: Digest(next),
 		Content: next, Used: utf8.RuneCountInString(next), Budget: budget,
-		Redacted: redacted,
+		Redacted: redacted, Added: added,
 	}, nil
 }
 

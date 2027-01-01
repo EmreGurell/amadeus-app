@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -22,6 +23,17 @@ func (f *fakeSandboxSettings) Apply(mode, who string) (SandboxSettingView, error
 	}
 	f.applied = append(f.applied, mode+"/"+who)
 	f.view.Mode, f.view.Source = mode, "setting"
+	return f.view, nil
+}
+
+func (f *fakeSandboxSettings) ApplyNetwork(network, who string) (SandboxSettingView, error) {
+	f.applied = append(f.applied, network+"/"+who)
+	f.view.Network = network
+	return f.view, nil
+}
+
+func (f *fakeSandboxSettings) ApplySite(site string, allowed bool, who string) (SandboxSettingView, error) {
+	f.applied = append(f.applied, fmt.Sprintf("%s %t/%s", site, allowed, who))
 	return f.view, nil
 }
 
@@ -69,6 +81,19 @@ func TestSandboxSettingPutAppliesAndReturnsTheNewView(t *testing.T) {
 	}
 }
 
+func TestSandboxSettingPutChangesOneThingAboutTheInternet(t *testing.T) {
+	f := &fakeSandboxSettings{}
+	h := sandboxHandler(t, f)
+	for _, body := range []string{`{"network":"sites"}`, `{"site":"a.com","allowed":true}`, `{"site":"a.com","allowed":false}`} {
+		if rec := sandboxRequest(t, h, http.MethodPut, body, nil); rec.Code != http.StatusOK {
+			t.Fatalf("%s: %d %s", body, rec.Code, rec.Body)
+		}
+	}
+	if got := strings.Join(f.applied, ", "); got != "sites/owner, a.com true/owner, a.com false/owner" {
+		t.Fatalf("applied %s", got)
+	}
+}
+
 func TestSandboxSettingPutRefusalIs409WithThePlainReason(t *testing.T) {
 	f := &fakeSandboxSettings{refuse: "Bu bilgisayarda kafes kurulamıyor"}
 	rec := sandboxRequest(t, sandboxHandler(t, f), http.MethodPut, `{"mode":"strict"}`, nil)
@@ -97,7 +122,9 @@ func TestSandboxSettingIsOwnerOnlyAPairedDeviceCannotChangeIt(t *testing.T) {
 func TestSandboxSettingPutRejectsBadBodiesAndMethods(t *testing.T) {
 	f := &fakeSandboxSettings{}
 	h := sandboxHandler(t, f)
-	for _, body := range []string{``, `nope`, `{}`, `{"mode":""}`, `{"mode":"sometimes"}`, `{"mode":"auto","extra":1}`} {
+	for _, body := range []string{``, `nope`, `{}`, `{"mode":""}`, `{"mode":"sometimes"}`, `{"mode":"auto","extra":1}`,
+		`{"network":"closed"}`, `{"mode":"auto"} x`, `{"site":"a.com"}`, `{"allowed":true}`, `{"mode":"auto","network":"sites"}`,
+		`{"mode":"auto","allowed":true}`, `{"network":"open","site":"a.com","allowed":true}`} {
 		if rec := sandboxRequest(t, h, http.MethodPut, body, nil); rec.Code != http.StatusBadRequest {
 			t.Errorf("body %q: %d, want 400", body, rec.Code)
 		}

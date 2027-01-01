@@ -6,6 +6,7 @@ import { AgentField, AgentMore, agentControlClassName } from "@/components/app/c
 import { Spinner } from "@/components/ui/spinner";
 import type { AgentForm } from "@/components/app/customize/agent-dialog-types";
 import type { AdminAgent } from "@/hooks/use-agents-admin";
+import { useBotEnvironment } from "@/components/app/customize/bot-environment";
 import { useVaultScopes } from "@/hooks/use-vault-scopes";
 import { agentFor, rawBrandForAgent } from "@/lib/brand-agent";
 import { t } from "@amadeus/chat-core/i18n";
@@ -23,7 +24,7 @@ function toggle(values: string[], value: string): string[] {
 }
 
 function DeclarationFields({ form, onChange }: { form: AgentForm; onChange: (form: AgentForm) => void }) {
-  const vaultScopes = useVaultScopes();
+  const vaultScopes = useVaultScopes(useBotEnvironment().env);
   const scopeOptions = [...new Set([...vaultScopes.scopes, ...form.memoryReadScopes])];
 
   return <section className="grid gap-4">

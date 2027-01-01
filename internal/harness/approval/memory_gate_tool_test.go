@@ -81,6 +81,9 @@ func gateToolTemplate(t *testing.T, parent string) map[string]string {
 		{memory.Shared(), memory.FileUser},
 		{agent, memory.FileMemory},
 		{project, memory.FileMemory},
+		{memory.Shared(), memory.FileArchive},
+		{agent, memory.FileArchive},
+		{project, memory.FileArchive},
 	} {
 		if err := store.WriteScope(f.sc, f.file, "eski\n"); err != nil {
 			t.Fatal(err)
@@ -230,7 +233,7 @@ func TestMemoryGateAndToolAgreeOnEveryWrite(t *testing.T) {
 	parent := t.TempDir()
 	template := gateToolTemplate(t, parent)
 	scopes := []string{"", "shared", "project", "agent", "SHARED", "x:y", " agent", "invalid"}
-	files := []string{"", "MEMORY", "USER", "user", "../USER", "invalid"}
+	files := []string{"", "MEMORY", "USER", "ARCHIVE", "user", "../USER", "invalid"}
 	actions := []string{"add", "replace", "remove", "write"}
 
 	combos := 0
@@ -254,6 +257,11 @@ func TestMemoryGateAndToolAgreeOnEveryWrite(t *testing.T) {
 				switch {
 				case accepted == 0 && asked != 0:
 					t.Errorf("%s: the tool refuses every action, the gate still asks for %d of them", label, asked)
+				case file == "ARCHIVE" && accepted != 0:
+					// Everything but the whole-file write.
+					if accepted != len(actions)-1 || asked != len(actions)-1 {
+						t.Errorf("%s: the tool accepted %d and the gate asked for %d of %d actions", label, accepted, asked, len(actions))
+					}
 				case accepted != 0 && (accepted != len(actions) || asked != len(actions)):
 					t.Errorf("%s: the tool accepted %d and the gate asked for %d of %d actions", label, accepted, asked, len(actions))
 				}

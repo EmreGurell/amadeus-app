@@ -46,6 +46,12 @@ type WorkflowConfig struct {
 	// Explore is the chat's own Explore tool (nil: the chat has none). A script
 	// reaches it as explore(); its calls pass the run's gate first.
 	Explore Tool
+	// Agents turns agent() on (nil, or a chat that cannot invite: there is none).
+	Agents *WorkflowAgents
+	// Background turns run_in_background on (nil: every call waits), with the
+	// agent() of a run nobody is there to answer for.
+	Background       *WorkflowRuns
+	BackgroundAgents *WorkflowAgents
 }
 
 // NewWorkflowRegistry is the registry a script's calls run on: the read tools
@@ -105,6 +111,13 @@ func (t *workflowTool) Schema() Schema {
 	if t.cfg.Explore != nil {
 		s.Description += workflowExploreDescription
 	}
+	if t.cfg.Agents.ready() {
+		s.Description += workflowAgentDescription
+	}
+	if t.cfg.Background != nil {
+		s.Description += workflowBackgroundDescription
+		s.Parameters = json.RawMessage(workflowParametersBackground)
+	}
 	return s
 }
 
@@ -120,14 +133,16 @@ type workflowOutput struct {
 	Calls      int             `json:"calls"`
 	ToolErrors int             `json:"tool_errors"`
 	Explores   int             `json:"explores,omitempty"`
+	Agents     int             `json:"agents,omitempty"`
 	DurationMS int64           `json:"duration_ms"`
 	Note       string          `json:"note,omitempty"`
 }
 
 func (t *workflowTool) Execute(ctx context.Context, input json.RawMessage) Result {
 	var in struct {
-		Script string `json:"script"`
-		Title  string `json:"title"`
+		Script     string `json:"script"`
+		Title      string `json:"title"`
+		Background bool   `json:"run_in_background"`
 	}
 	if res, ok := decode(input, &in); !ok {
 		return res
@@ -141,14 +156,28 @@ func (t *workflowTool) Execute(ctx context.Context, input json.RawMessage) Resul
 	if utf8.RuneCountInString(in.Title) > workflowTitleMax {
 		return Fail(ClassInvalidInput, "title en çok %d karakter olabilir", workflowTitleMax)
 	}
+	if in.Background && t.cfg.Background == nil {
+		return Fail(ClassInvalidInput, "run_in_background bu oturumda yok; parametreyi vermeden çalıştır")
+	}
 	if t.cfg.Host == nil || t.cfg.Inner == nil {
 		return Fail(ClassInvalidInput, "Workflow bu oturumda yapılandırılmamış; araçları kendin çağır")
 	}
 	release, ok := t.cfg.Host.Acquire(t.cfg.SessionID)
 	if !ok {
-		return Fail(ClassInvalidInput, "Workflow meşgul: bu sohbette zaten bir iş akışı sürüyor. Bitince yeniden dene")
+		return Fail(ClassInvalidInput, "Workflow meşgul: bu sohbette zaten bir iş akışı sürüyor (arka planda da olabilir). Bitince yeniden dene")
+	}
+	if in.Background {
+		return t.background(ctx, in.Title, func(ctx context.Context) Result {
+			defer release()
+			return t.runScript(ctx, in.Script, t.cfg.BackgroundAgents)
+		}, release)
 	}
 	defer release()
+	return t.runScript(ctx, in.Script, t.cfg.Agents)
+}
+
+// runScript runs one script to its end; the caller holds the chat's run slot.
+func (t *workflowTool) runScript(ctx context.Context, script string, agentsOf *WorkflowAgents) Result {
 	registry, check, err := t.cfg.Inner()
 	if err != nil || registry == nil || check == nil {
 		log.Printf("workflow: iç araçlar kurulamadı (session %s): %v", t.cfg.SessionID, err)
@@ -212,9 +241,28 @@ func (t *workflowTool) Execute(ctx context.Context, input json.RawMessage) Resul
 			return string(redactJSON(json.RawMessage(res.Output))), false
 		}
 	}
+	var agent func(context.Context, int, json.RawMessage) (string, bool)
+	jobs := 0
+	if agentsOf.ready() {
+		run := &workflowAgentRun{WorkflowAgents: agentsOf, sessionID: t.cfg.SessionID}
+		agent = func(ctx context.Context, seq int, args json.RawMessage) (string, bool) {
+			text, given, isError := run.run(ctx, fmt.Sprintf("%s-wf-%d", parent, seq), args)
+			mu.Lock()
+			defer mu.Unlock()
+			counts[ToolInviteAgent]++
+			if given {
+				jobs++
+			}
+			if isError {
+				text = redact.Text(text)
+			}
+			return text, isError
+		}
+	}
 	outcome := t.cfg.Host.Run(ctx, workflow.Spec{
 		Explore: explore,
-		Script:  in.Script,
+		Agent:   agent,
+		Script:  script,
 		Tools:   registry.Names(),
 		Call: func(ctx context.Context, seq int, name string, args json.RawMessage) (string, bool) {
 			call := Call{ID: fmt.Sprintf("%s-wf-%d", parent, seq), Name: name, Input: args}
@@ -246,7 +294,7 @@ func (t *workflowTool) Execute(ctx context.Context, input json.RawMessage) Resul
 	}
 	// The one line a run leaves in the gateway's log: names and counts only.
 	mu.Lock()
-	out.Explores = explores
+	out.Explores, out.Agents = explores, jobs
 	if web {
 		out.UntrustedWeb, out.Warning = true, workflowWebWarning
 	}

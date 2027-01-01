@@ -57,6 +57,7 @@ func (e *Executor) runClaudeStreamWithAttachments(ctx context.Context, account a
 }
 
 func (e *Executor) buildClaudeAttachmentCommand(ctx context.Context, account accounts.Account, args []string, workDir, cliSessionID string, agent *agents.Agent) (*exec.Cmd, string, func() error, error) {
+	e.carrySession(account, cliSessionID)
 	env, err := e.accountEnv(account)
 	if err != nil {
 		return nil, "", nil, fmt.Errorf("cliexec: %s (account %s): %w", account.Command, account.ID, err)

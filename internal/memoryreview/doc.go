@@ -40,7 +40,7 @@ const (
 	// MaxFailures is how many failures in a row drop the batch.
 	MaxFailures = 3
 	// DailyCap is the most model calls in 24 hours, in all chats: a review is
-	// one, the merge that may come before it another.
+	// one, the tidying that may come before it another.
 	DailyCap = 20
 	// MaxChats bounds state.json; the chat quiet the longest goes first.
 	MaxChats = 500

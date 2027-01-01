@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { cancelChatWakeup, cancelSubagentWake, readChatWakeup, subscribeChatNoticeHints, wakeupErrorText, type ChatWakeup, type SubagentWake } from "@/lib/chat-wakeup";
+import { cancelChatWakeup, cancelSubagentWake, readChatWakeup, stopBackgroundWorkflow, subscribeChatNoticeHints, wakeupErrorText, type BackgroundWorkflow, type ChatWakeup, type SubagentWake } from "@/lib/chat-wakeup";
 import { targetOfSessionId } from "@/lib/session-ref";
 
 interface Options {
@@ -10,7 +10,7 @@ interface Options {
   turnActive?: boolean;
 }
 
-interface View { identity: string; gatewayId: string; wakeup: ChatWakeup | null; subagent: SubagentWake | null; error: string | null; busy: boolean }
+interface View { identity: string; gatewayId: string; wakeup: ChatWakeup | null; subagent: SubagentWake | null; workflow: BackgroundWorkflow | null; error: string | null; busy: boolean }
 
 // How long past its time the wakeup's one re-read waits: the gateway's clock and this one need not agree to the second.
 const REREAD_SLACK_MS = 1000;
@@ -19,6 +19,8 @@ const MAX_TIMER_MS = 2 ** 31 - 1;
 // While sub-agent results wait to wake the chat (H6.1d) the strip is read again at this gap: the wait is short (a busy chat's
 // turn, a few seconds of gathering) and nothing tells the client when it ends. Only while one is pending.
 const SUBAGENT_REREAD_MS = 5000;
+// The same while a background workflow goes on, which may take an hour.
+const WORKFLOW_REREAD_MS = 15_000;
 
 // The pending wakeup of the chat (H7.2e) for its strip above the composer.
 // - Read (GET /v1/chat/wakeup) when the chat opens, when its turn ends and when a notice reaches it (the model's "wakeup
@@ -30,7 +32,7 @@ const SUBAGENT_REREAD_MS = 5000;
 // - A gateway without wakeups (no route) draws nothing and says nothing; lib/chat-wakeup.ts remembers it.
 export function useChatWakeup({ sessionId, gatewaySessionId = null, cliSessionId = null, turnActive = false }: Options) {
   const identity = `${sessionId ?? ""}`;
-  const fresh: View = { identity, gatewayId: "", wakeup: null, subagent: null, error: null, busy: false };
+  const fresh: View = { identity, gatewayId: "", wakeup: null, subagent: null, workflow: null, error: null, busy: false };
   const [view, setView] = useState<View>(fresh);
   if (view.identity !== identity) setView(fresh);
   const current: View = view.identity === identity ? view : fresh;
@@ -56,7 +58,7 @@ export function useChatWakeup({ sessionId, gatewaySessionId = null, cliSessionId
 
   const update = useCallback((forIdentity: string, change: (view: View) => View) => {
     setView((previous) => {
-      const base = previous.identity === forIdentity ? previous : { identity: forIdentity, gatewayId: "", wakeup: null, subagent: null, error: null, busy: false };
+      const base = previous.identity === forIdentity ? previous : { identity: forIdentity, gatewayId: "", wakeup: null, subagent: null, workflow: null, error: null, busy: false };
       const next = change(base);
       viewRef.current = next;
       return next;
@@ -92,7 +94,8 @@ export function useChatWakeup({ sessionId, gatewaySessionId = null, cliSessionId
       stopTimer();
       const wakeup = answer?.wakeup ?? null;
       const subagent = answer?.subagent ?? null;
-      update(forIdentity, (previous) => ({ ...previous, wakeup, subagent, gatewayId: answer?.sessionId || previous.gatewayId,
+      const workflow = answer?.workflow ?? null;
+      update(forIdentity, (previous) => ({ ...previous, wakeup, subagent, workflow, gatewayId: answer?.sessionId || previous.gatewayId,
         error: clearError ? null : previous.error }));
       // One timer for whichever comes first: the wakeup's time, or the next look at waiting sub-agent results.
       let delay: number | null = null;
@@ -102,6 +105,7 @@ export function useChatWakeup({ sessionId, gatewaySessionId = null, cliSessionId
         if (wait > 0) delay = Math.min(wait + REREAD_SLACK_MS, MAX_TIMER_MS);
       }
       if (subagent) delay = delay === null ? SUBAGENT_REREAD_MS : Math.min(delay, SUBAGENT_REREAD_MS);
+      if (workflow) delay = delay === null ? WORKFLOW_REREAD_MS : Math.min(delay, WORKFLOW_REREAD_MS);
       if (delay === null) return;
       timer.current = setTimeout(() => {
         timer.current = null;
@@ -172,18 +176,20 @@ export function useChatWakeup({ sessionId, gatewaySessionId = null, cliSessionId
     }
   };
 
-  // Cancel the waiting sub-agent results: the chat is not woken for them. Same rules as cancel above.
-  const cancelSubagent = async (): Promise<boolean> => {
+  // Cancel the waiting sub-agent results (the chat is not woken for them) or stop the background workflow. Same rules as
+  // cancel above; the strip is read again, as the other of the two may still need its timer.
+  const end = async (request: typeof cancelSubagentWake): Promise<boolean> => {
     const forIdentity = identityRef.current;
     const target = viewRef.current.gatewayId || idsRef.current.gatewaySessionId;
     if (!target || viewRef.current.busy) return false;
     update(forIdentity, (previous) => ({ ...previous, busy: true, error: null }));
     const stale = () => !alive.current || identityRef.current !== forIdentity;
     try {
-      const answer = await cancelSubagentWake(target, envRef.current);
+      const answer = await request(target, envRef.current);
       if (stale()) return false;
       stopTimer();
-      update(forIdentity, (previous) => ({ ...previous, wakeup: answer.wakeup, subagent: answer.subagent, busy: false, error: null }));
+      update(forIdentity, (previous) => ({ ...previous, wakeup: answer.wakeup, subagent: answer.subagent, workflow: answer.workflow, busy: false, error: null }));
+      if (answer.wakeup || answer.subagent || answer.workflow) readRef.current(false);
       return true;
     } catch (error) {
       if (stale()) return false;
@@ -199,7 +205,9 @@ export function useChatWakeup({ sessionId, gatewaySessionId = null, cliSessionId
   const wakeup = current.wakeup;
   return {
     subagent: current.subagent,
-    cancelSubagent,
+    cancelSubagent: () => end(cancelSubagentWake),
+    workflow: current.workflow,
+    stopWorkflow: () => end(stopBackgroundWorkflow),
     wakeup,
     // Drawn only while its time is ahead: a past one is on its way (or gone) and the timer reads it again.
     visible: wakeup !== null && Date.parse(wakeup.wakeAt) > Date.now(),

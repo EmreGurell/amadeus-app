@@ -11,13 +11,15 @@
 # What is exposed: only the proxy publishes ports (80/443, or one loopback port
 # for a TLS-less trial; see AMADEUS_SITE_ADDRESS in prod.env.example). The
 # backend has no published port and the gateway has no listener beyond loopback
-# of the backend's network namespace, so neither can be reached from outside.
+# of the network namespace they share, so neither can be reached from outside.
+# That namespace belongs to `net`, which does nothing else: were it the
+# backend's, a backend restart would leave the gateway in a dead one.
 # Clients reach the gateway only through the backend's /gateway proxy, with a
 # sign-in session.
 #
 # Nothing here runs as root except volume-init, a one-shot that hands the
-# volumes to uid 1000 (node) and exits. claude/codex are not in the image
-# (see gateway.Dockerfile for the AGENT_CLIS build arg).
+# volumes to uid 1000 (node) and exits. claude/codex are installed into the
+# gateway image from AMADEUS_AGENT_CLIS.
 name: amadeus-prod
 
 x-logging: &logging
@@ -51,6 +53,19 @@ services:
       - caddy-config:/caddy-config
     restart: "no"
 
+  net:
+    image: caddy:2-alpine
+    user: "1000:1000"
+    <<: *hardening
+    read_only: true
+    init: true
+    entrypoint: ["sleep", "infinity"]
+    networks:
+      default:
+        aliases: [backend]
+    expose: ["3100"]
+    restart: unless-stopped
+
   backend:
     build:
       context: ../../apps/dashboard/backend
@@ -78,7 +93,7 @@ services:
       AMADEUS_GATEWAY_URL: http://127.0.0.1:8080
       AMADEUS_GATEWAY_PROXY: "on"
       PORT: "3100"
-    expose: ["3100"]
+    network_mode: "service:net"
     volumes:
       - backend-data:/data
       - gateway-secrets:/gateway/.secrets
@@ -87,6 +102,8 @@ services:
     depends_on:
       volume-init:
         condition: service_completed_successfully
+      net:
+        condition: service_started
     restart: unless-stopped
     healthcheck:
       # The backend rejects Host headers outside AMADEUS_PUBLIC_HOSTS, so the
@@ -101,11 +118,18 @@ services:
     build:
       context: ../..
       dockerfile: deploy/docker/gateway.Dockerfile
+      args:
+        AGENT_CLIS: ${AMADEUS_AGENT_CLIS-@anthropic-ai/claude-code @openai/codex}
     image: amadeus-gateway:${AMADEUS_IMAGE_TAG:-prod}
     user: node
     <<: *hardening
     read_only: true
-    tmpfs: [/tmp]
+    # /dev/shm and room for a browser page or two.
+    shm_size: 256m
+    # exec: Docker's default for tmpfs is noexec, and builds run what they put here.
+    tmpfs:
+      - /tmp:exec,mode=1777
+      - /gateway-tmp:exec,uid=1000,gid=1000,mode=0700
     env_file:
       - path: ${AMADEUS_ENV_FILE:-prod.env}
         required: true
@@ -113,10 +137,15 @@ services:
       # Shadow-write chat transcripts to <harness>/chat-journal.db (backed up
       # together with the other databases).
       AMADEUS_CHAT_JOURNAL: "1"
+      # Bash commands run in a cage (Landlock), the Browser tool in its own.
+      AMADEUS_BASH_SANDBOX: ${AMADEUS_BASH_SANDBOX-strict}
+      AMADEUS_BROWSER: ${AMADEUS_BROWSER-1}
+      # The gateway's private scratch files, away from the /tmp commands use.
+      TMPDIR: /gateway-tmp
     # Same network namespace as the backend: the gateway keeps its loopback-only
     # listener (-behind-tls-proxy is set in the Dockerfile) and the backend
     # finds it on 127.0.0.1:8080. No ports of its own.
-    network_mode: "service:backend"
+    network_mode: "service:net"
     depends_on:
       backend:
         condition: service_healthy
@@ -126,8 +155,9 @@ services:
       - gateway-accounts:/gateway/accounts
       - gateway-secrets:/gateway/.secrets
     healthcheck:
-      # Any HTTP answer (401 without a token) means the listener is up.
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/v1/accounts').then(() => process.exit(0), () => process.exit(1))"]
+      # Any HTTP answer means the listener is up; without the backend beside it
+      # the gateway is of no use, so that counts too.
+      test: ["CMD", "node", "-e", "Promise.all([8080, 3100].map((port) => fetch('http://127.0.0.1:' + port + '/'))).then(() => process.exit(0), () => process.exit(1))"]
       interval: 10s
       timeout: 3s
       retries: 6

@@ -1,4 +1,5 @@
 import { ApiError, apiJson } from "@/lib/api";
+import { bodylessTargetTail, targetTail } from "@/lib/session-ref";
 import { t } from "@amadeus/chat-core/i18n";
 
 export type PushChannel = "telegram" | "apns";
@@ -21,20 +22,21 @@ export interface TestResult { ok: boolean; sent?: number; reason?: string }
 
 const PATH: Record<PushChannel, string> = { telegram: "/push/telegram", apns: "/push/apns" };
 
-export function fetchChannel<T>(channel: PushChannel): Promise<T> {
-  return apiJson<T>("backend", "GET", PATH[channel]);
+// `env`: whose notifications these are, this computer's ("local") or a server's (its id).
+export function fetchChannel<T>(channel: PushChannel, env?: string): Promise<T> {
+  return apiJson<T>("backend", "GET", PATH[channel], ...bodylessTargetTail(env));
 }
 
-export function saveChannel<T>(channel: PushChannel, body: TelegramInput | ApnsInput): Promise<T> {
-  return apiJson<T>("backend", "PUT", PATH[channel], body);
+export function saveChannel<T>(channel: PushChannel, body: TelegramInput | ApnsInput, env?: string): Promise<T> {
+  return apiJson<T>("backend", "PUT", PATH[channel], body, ...targetTail(env));
 }
 
-export function removeChannel(channel: PushChannel): Promise<{ ok: true }> {
-  return apiJson<{ ok: true }>("backend", "DELETE", PATH[channel]);
+export function removeChannel(channel: PushChannel, env?: string): Promise<{ ok: true }> {
+  return apiJson<{ ok: true }>("backend", "DELETE", PATH[channel], ...bodylessTargetTail(env));
 }
 
-export function testChannel(channel: PushChannel): Promise<TestResult> {
-  return apiJson<TestResult>("backend", "POST", `${PATH[channel]}/test`);
+export function testChannel(channel: PushChannel, env?: string): Promise<TestResult> {
+  return apiJson<TestResult>("backend", "POST", `${PATH[channel]}/test`, ...bodylessTargetTail(env));
 }
 
 // Nest's error bodies carry a Turkish sentence; the request body (the secret) is never echoed into a message.

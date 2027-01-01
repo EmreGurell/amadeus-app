@@ -1,8 +1,11 @@
 package httpapi
 
 import (
+	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
+	"slices"
 	"strings"
 
 	"amadeus/internal/agents"
@@ -22,9 +25,46 @@ type memoryViewFile struct {
 
 // mountMemoryView serves GET /v1/harness/memory (H4.4d): what the bots
 // remember, layer by layer, to read. Open to a paired device: the owner's own
-// phone shows it. Nothing here writes.
+// phone shows it.
+//
+// POST /v1/harness/memory/forget {layer, id, text} takes one line out of a
+// layer's long-term memory (H4.3a) and answers with the same list: the
+// owner's alone.
 func mountMemoryView(mux *http.ServeMux, store *memory.Store, table *agents.Table) {
 	mux.HandleFunc("GET /v1/harness/memory", func(w http.ResponseWriter, _ *http.Request) {
+		files, err := memoryView(store, table)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "Bellek okunamadı")
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"files": files})
+	})
+	mux.HandleFunc("POST /v1/harness/memory/forget", func(w http.ResponseWriter, req *http.Request) {
+		if !ownerOnly(w, req) {
+			return
+		}
+		var body struct {
+			Layer memory.Layer `json:"layer"`
+			ID    string       `json:"id"`
+			Text  string       `json:"text"`
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(w, req.Body, 1<<20)).Decode(&body); err != nil {
+			writeError(w, http.StatusBadRequest, "İstek okunamadı")
+			return
+		}
+		err := store.Forget(memory.Scope{Layer: body.Layer, Key: body.ID}, body.Text)
+		switch {
+		case errors.Is(err, memory.ErrNoMatch):
+			writeError(w, http.StatusNotFound, "Bu kayıt artık yok")
+			return
+		case errors.Is(err, memory.ErrInvalidScope):
+			writeError(w, http.StatusBadRequest, "Böyle bir bellek yok")
+			return
+		case err != nil:
+			log.Printf("memory forget: %v", err)
+			writeError(w, http.StatusInternalServerError, "Kayıt silinemedi")
+			return
+		}
 		files, err := memoryView(store, table)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "Bellek okunamadı")
@@ -40,7 +80,7 @@ func memoryView(store *memory.Store, table *agents.Table) ([]memoryViewFile, err
 	files := []memoryViewFile{}
 	var failed error
 	add := func(sc memory.Scope, name string) {
-		for _, f := range sc.Files() {
+		for _, f := range slices.Concat(sc.Files(), []memory.File{memory.FileArchive}) {
 			text, err := store.ReadScope(sc, f)
 			if err != nil {
 				log.Printf("memory view: %v", err)

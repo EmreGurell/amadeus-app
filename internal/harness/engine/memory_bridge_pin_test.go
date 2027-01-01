@@ -54,7 +54,7 @@ func TestBuildBridgeKeepsAResolvedMemoryPolicy(t *testing.T) {
 	if got := scopeEnum(t, bridge.Registry); !reflect.DeepEqual(got, []string{"shared", "project", "agent"}) {
 		t.Fatalf("scope enum = %v, want the resolved view's", got)
 	}
-	if got := actionEnum(t, bridge.Registry); !reflect.DeepEqual(got, []string{"read"}) {
+	if got := actionEnum(t, bridge.Registry); !reflect.DeepEqual(got, []string{"read", "search"}) {
 		t.Fatalf("action enum = %v, want the resolved read-only policy", got)
 	}
 	// The gate is bound to the same view: a read-only one asks nothing about a

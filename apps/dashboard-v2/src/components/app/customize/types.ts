@@ -12,10 +12,12 @@ export interface BotDraft {
   skillIds: string[];
 }
 
+// `env` is the server the bot lives on; absent means this computer. It rides in the route so that coming back to
+// a page never opens a server's bot id on this computer.
 export type AgentEditorRoute =
-  | { mode: "create"; template?: BotTemplateId; detailed?: BotDraft; draft?: BotDraft }
-  | { mode: "edit"; id: string; from?: "profile" }
-  | { mode: "profile"; id: string };
+  | { mode: "create"; template?: BotTemplateId; detailed?: BotDraft; draft?: BotDraft; env?: string }
+  | { mode: "edit"; id: string; from?: "profile"; env?: string }
+  | { mode: "profile"; id: string; env?: string };
 
 // How the editor or the short form was left. `id` names the bot that was saved.
 export interface AgentLeave {

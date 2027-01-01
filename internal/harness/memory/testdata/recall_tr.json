@@ -1,0 +1,888 @@
+{
+ "facts": [
+  {
+   "id": 1,
+   "text": "Bulut Defter projesinde API NestJS ile yazılıyor, veritabanı PostgreSQL."
+  },
+  {
+   "id": 2,
+   "text": "Lale Market mobil uygulamasında state yönetimi Bloc ile yapılıyor."
+  },
+  {
+   "id": 3,
+   "text": "Bulut Defter staging sunucusu Frankfurt'ta, 4 vCPU ve 8 GB RAM."
+  },
+  {
+   "id": 4,
+   "text": "Bulut Defter production veritabanı yedeği her gece 03:00'te alınıyor."
+  },
+  {
+   "id": 5,
+   "text": "Redis önbellek süresi (TTL) 15 dakika olarak ayarlandı."
+  },
+  {
+   "id": 6,
+   "text": "JWT erişim tokenları 1 saat, refresh tokenlar 30 gün geçerli."
+  },
+  {
+   "id": 7,
+   "text": "Lale Market'te ödeme sağlayıcısı olarak uydurma 'PayNova' kullanılıyor."
+  },
+  {
+   "id": 8,
+   "text": "Lale Market ürün görselleri CDN üzerinden WebP biçiminde sunuluyor."
+  },
+  {
+   "id": 9,
+   "text": "Drizzle migration dosyaları her PR'da CI tarafından kontrol ediliyor."
+  },
+  {
+   "id": 10,
+   "text": "Hata takibi için Sentry kullanılıyor, örnekleme oranı yüzde 20."
+  },
+  {
+   "id": 11,
+   "text": "Nginx'te rate limit dakikada 120 istek olarak belirlendi."
+  },
+  {
+   "id": 12,
+   "text": "Staging sunucusuna SSH yalnızca anahtarla giriliyor, parola girişi kapalı."
+  },
+  {
+   "id": 13,
+   "text": "Sunucu logları 14 gün saklanıp sonra siliniyor."
+  },
+  {
+   "id": 14,
+   "text": "Docker imajlarının eski etiketleri her gece temizleniyor."
+  },
+  {
+   "id": 15,
+   "text": "Bulut Defter'de soft delete yerine arşiv tablosu kullanılmasına karar verildi."
+  },
+  {
+   "id": 16,
+   "text": "Lale Market'te soft delete tercih edildi, silinen kayıtlar 30 gün tutulur."
+  },
+  {
+   "id": 17,
+   "text": "Kod formatında satır uzunluğu sınırı 100 karakter."
+  },
+  {
+   "id": 18,
+   "text": "Commit mesajları İngilizce yazılıyor, Conventional Commits biçiminde."
+  },
+  {
+   "id": 19,
+   "text": "Branch adları feat/ ve fix/ önekiyle başlıyor."
+  },
+  {
+   "id": 20,
+   "text": "Yerel geliştirmede docker compose ile Postgres ve Redis ayağa kalkıyor."
+  },
+  {
+   "id": 21,
+   "text": "Go öğrenmek için haftada iki akşam alıştırma yapılıyor."
+  },
+  {
+   "id": 22,
+   "text": "İngilizce kelime tekrarı her sabah 15 dakika sürüyor."
+  },
+  {
+   "id": 23,
+   "text": "Kahve sütsüz ve şekersiz içiliyor, günde en fazla iki fincan."
+  },
+  {
+   "id": 24,
+   "text": "Akşam 21:00'den sonra kafein alınmıyor."
+  },
+  {
+   "id": 25,
+   "text": "Sabah 07:00'de kalkıp 30 dakika yürüyüş yapılıyor."
+  },
+  {
+   "id": 26,
+   "text": "Spor salonuna pazartesi, çarşamba ve cuma günleri gidiliyor."
+  },
+  {
+   "id": 27,
+   "text": "Yüzme salı ve perşembe akşamları saat 19:00'da."
+  },
+  {
+   "id": 28,
+   "text": "Günde en az 2 litre su içilmeye çalışılıyor."
+  },
+  {
+   "id": 29,
+   "text": "Gece en geç 23:30'da uyumaya çalışılıyor."
+  },
+  {
+   "id": 30,
+   "text": "D vitamini takviyesi kış aylarında her sabah alınıyor."
+  },
+  {
+   "id": 31,
+   "text": "Diş hekimi kontrolü altı ayda bir, sıradaki randevu Şubat'ta."
+  },
+  {
+   "id": 32,
+   "text": "Göz muayenesi geçen Ekim'de yapıldı, bir sonraki bir yıl sonra."
+  },
+  {
+   "id": 33,
+   "text": "Kedinin adı Pamuk, veteriner aşısı her Mart'ta yapılıyor."
+  },
+  {
+   "id": 34,
+   "text": "Köpeğin adı Karabaş, karma aşısı her Eylül'de yapılıyor."
+  },
+  {
+   "id": 35,
+   "text": "Pamuk somonlu kuru mama yiyor, ayda 2 paket gidiyor."
+  },
+  {
+   "id": 36,
+   "text": "Karabaş her sabah 08:00'de yürüyüşe çıkıyor."
+  },
+  {
+   "id": 37,
+   "text": "Arabanın kışlık lastikleri Kasım'da takıldı."
+  },
+  {
+   "id": 38,
+   "text": "Araç muayenesi Haziran'da, trafik sigortası yenilemesi Ağustos'ta."
+  },
+  {
+   "id": 39,
+   "text": "Araba her 10.000 km'de yağ değişimine giriyor."
+  },
+  {
+   "id": 40,
+   "text": "Arabanın yakıtı dizel, aylık ortalama 120 litre tüketiyor."
+  },
+  {
+   "id": 41,
+   "text": "Aylık market bütçesi 12.000 TL."
+  },
+  {
+   "id": 42,
+   "text": "Aylık eğlence bütçesi 3.000 TL."
+  },
+  {
+   "id": 43,
+   "text": "Her ay gelirin yüzde 20'si birikime ayrılıyor."
+  },
+  {
+   "id": 44,
+   "text": "Ev kirası her ayın 5'inde ödeniyor."
+  },
+  {
+   "id": 45,
+   "text": "Ev interneti fiber, 200 Mbit; fatura ayın 12'sinde kesiliyor."
+  },
+  {
+   "id": 46,
+   "text": "Yıllık yazılım abonelikleri toplamı yaklaşık 18.000 TL."
+  },
+  {
+   "id": 47,
+   "text": "Lizbon gezisi Mayıs'ta, uçak ve otel rezervasyonu yapıldı."
+  },
+  {
+   "id": 48,
+   "text": "Lizbon'da kalınacak otel şehir merkezinde, toplam 4 gece."
+  },
+  {
+   "id": 49,
+   "text": "Japonya gezisi 2028 baharına planlandı."
+  },
+  {
+   "id": 50,
+   "text": "Kapadokya hafta sonu gezisi Nisan'da; yüksekten korkulduğu için balon turu yok."
+  },
+  {
+   "id": 51,
+   "text": "Uçuşlarda koridor koltuğu tercih ediliyor."
+  },
+  {
+   "id": 52,
+   "text": "Pasaport yenileme tarihi gelecek yılın Ocak ayında."
+  },
+  {
+   "id": 53,
+   "text": "Haftalık ekip toplantısı pazartesi 10:00'da."
+  },
+  {
+   "id": 54,
+   "text": "Lale Market demo toplantısı cuma 16:00'da."
+  },
+  {
+   "id": 55,
+   "text": "Müşteri toplantıları Google Meet üzerinden yapılıyor."
+  },
+  {
+   "id": 56,
+   "text": "Toplantı notları Obsidian'a Türkçe yazılıyor."
+  },
+  {
+   "id": 57,
+   "text": "Sprint retrosu iki haftada bir çarşamba günü."
+  },
+  {
+   "id": 58,
+   "text": "En sevilen yemek mantı, sarımsaklı yoğurtla yeniyor."
+  },
+  {
+   "id": 59,
+   "text": "Karides sevilmiyor, balık seviliyor."
+  },
+  {
+   "id": 60,
+   "text": "Kahvaltıda soğanlı menemen tercih ediliyor."
+  },
+  {
+   "id": 61,
+   "text": "Cumartesi akşamları evde makarna yapılıyor."
+  },
+  {
+   "id": 62,
+   "text": "Fıstık alerjisi var, dışarıda yemek yerken mutlaka soruluyor."
+  },
+  {
+   "id": 63,
+   "text": "Tatlı olarak sütlaç seviliyor, baklava fazla tatlı bulunuyor."
+  },
+  {
+   "id": 64,
+   "text": "Balkondaki bitkiler haftada iki kez sulanıyor."
+  },
+  {
+   "id": 65,
+   "text": "Oturma odası için gri üçlü koltuk seçildi."
+  },
+  {
+   "id": 66,
+   "text": "Kombi bakımı Ekim'de yaptırıldı."
+  },
+  {
+   "id": 67,
+   "text": "Ev Wi-Fi şifresi üç ayda bir değiştiriliyor."
+  },
+  {
+   "id": 68,
+   "text": "Apartmanda çöp toplama günleri salı ve cumartesi."
+  },
+  {
+   "id": 69,
+   "text": "Bulut Defter'de Kysely sorguları repository katmanında tutuluyor."
+  },
+  {
+   "id": 70,
+   "text": "Lale Market'te Flutter sürümü 3.32'ye sabitlendi."
+  },
+  {
+   "id": 71,
+   "text": "Lale Market push bildirimleri Firebase ile gönderiliyor."
+  },
+  {
+   "id": 72,
+   "text": "Lale Market'te karanlık mod varsayılan olarak kapalı."
+  },
+  {
+   "id": 73,
+   "text": "Bulut Defter OpenAPI dokümanı /docs adresinde yayınlanıyor."
+  },
+  {
+   "id": 74,
+   "text": "Bulut Defter'de rate limit kullanıcı başına değil IP başınadır."
+  },
+  {
+   "id": 75,
+   "text": "Test kapsamı hedefi yüzde 80."
+  },
+  {
+   "id": 76,
+   "text": "Bulut Defter faturalama modülü Temmuz'da açılacak."
+  },
+  {
+   "id": 77,
+   "text": "Yedek sunucu İstanbul'da, 2 vCPU ve 4 GB RAM."
+  },
+  {
+   "id": 78,
+   "text": "SSL sertifikaları Let's Encrypt ile otomatik yenileniyor."
+  },
+  {
+   "id": 79,
+   "text": "İzleme Grafana ile yapılıyor, uyarılar Telegram botuna düşüyor."
+  },
+  {
+   "id": 80,
+   "text": "Gece deploy yapılmıyor; deploy penceresi salı-perşembe 11:00-15:00."
+  },
+  {
+   "id": 81,
+   "text": "Klavye mekanik, Türkçe Q düzeninde."
+  },
+  {
+   "id": 82,
+   "text": "Editör olarak Zed, kabuk olarak zsh kullanılıyor."
+  },
+  {
+   "id": 83,
+   "text": "Yazı tipi JetBrains Mono, 14 punto."
+  },
+  {
+   "id": 84,
+   "text": "Ekran mavi ışık filtresi akşam 20:00'de otomatik açılıyor."
+  },
+  {
+   "id": 85,
+   "text": "Podcast'ler yürüyüşte 1.5x hızda dinleniyor."
+  },
+  {
+   "id": 86,
+   "text": "Kitap okuma saati pazar sabahı."
+  },
+  {
+   "id": 87,
+   "text": "Şu an okunan kitap 'Tuz Gezegeni' adlı uydurma bir bilim kurgu romanı."
+  },
+  {
+   "id": 88,
+   "text": "Kardeşin doğum gününe kulaklık hediye edilecek."
+  },
+  {
+   "id": 89,
+   "text": "Anneler Günü için çiçek siparişi Mayıs'ın ikinci pazarına verilecek."
+  },
+  {
+   "id": 90,
+   "text": "Yıllık izin Ağustos'un ilk iki haftası olarak planlandı."
+  },
+  {
+   "id": 91,
+   "text": "Faturalar otomatik ödeme talimatıyla ödeniyor."
+  },
+  {
+   "id": 92,
+   "text": "Bisikletin ön lastiği patlak, tamirci hafta sonu da açık."
+  },
+  {
+   "id": 93,
+   "text": "Cumartesi sabahları bisikletle sahil turu yapılıyor."
+  },
+  {
+   "id": 94,
+   "text": "Kış aylarında sabah koşusu yerine yürüyüş yapılıyor."
+  },
+  {
+   "id": 95,
+   "text": "Tercih: cevaplar kısa olsun, övgü ve gereksiz giriş cümlesi olmasın."
+  },
+  {
+   "id": 96,
+   "text": "Tarihler gün.ay.yıl biçiminde yazılsın."
+  },
+  {
+   "id": 97,
+   "text": "Saat dilimi İstanbul, 24 saat formatı kullanılıyor."
+  },
+  {
+   "id": 98,
+   "text": "Para birimi TL, büyük tutarlar binlik noktasıyla yazılıyor."
+  },
+  {
+   "id": 99,
+   "text": "Lale Market kargo entegrasyonu uydurma 'HızlıYol' firmasıyla yapıldı."
+  },
+  {
+   "id": 100,
+   "text": "HızlıYol webhook'ları imza doğrulamasıyla kabul ediliyor."
+  },
+  {
+   "id": 101,
+   "text": "PayNova iade işlemleri 3 iş gününde tamamlanıyor."
+  },
+  {
+   "id": 102,
+   "text": "Bulut Defter dosya yüklemeleri S3 uyumlu depoda, sınır 10 MB."
+  },
+  {
+   "id": 103,
+   "text": "Lale Market e-posta şablonları Türkçe hazırlandı."
+  },
+  {
+   "id": 104,
+   "text": "Bulut Defter'de hesap silme isteği 7 gün beklemeli."
+  },
+  {
+   "id": 105,
+   "text": "Eski proje arşivi harici diskte duruyor, yılda bir kontrol ediliyor."
+  },
+  {
+   "id": 106,
+   "text": "Harici disk 2 TB, Time Machine yedeği haftalık alınıyor."
+  },
+  {
+   "id": 107,
+   "text": "Laptop 16 GB RAM; yeni model Eylül'de düşünülüyor."
+  },
+  {
+   "id": 108,
+   "text": "Telefonun depolama alanı doldu, bulut fotoğraf yedeği açılacak."
+  },
+  {
+   "id": 109,
+   "text": "Mutfaktaki kahve makinesi filtre tipi."
+  },
+  {
+   "id": 110,
+   "text": "Hafta içi öğle yemeği evde yeniyor, dışarıda haftada bir."
+  },
+  {
+   "id": 111,
+   "text": "Haftada bir gün, çarşambaları, et yenmiyor."
+  },
+  {
+   "id": 112,
+   "text": "Cuma akşamları arkadaşlarla basketbol oynanıyor."
+  },
+  {
+   "id": 113,
+   "text": "Gürültü engelleyicili kulaklık çalışırken takılıyor."
+  },
+  {
+   "id": 114,
+   "text": "Toplantılardan önce takvime 10 dakikalık hazırlık bloğu konuyor."
+  },
+  {
+   "id": 115,
+   "text": "Öğleden önceki saatler takvimde derin çalışmaya ayrılıyor."
+  },
+  {
+   "id": 116,
+   "text": "Müşteri faturaları ayın son iş günü kesiliyor."
+  },
+  {
+   "id": 117,
+   "text": "Vergi beyanı için muhasebeci randevusu Mart'ta."
+  },
+  {
+   "id": 118,
+   "text": "Sağlık sigortası yenilemesi Aralık'ta."
+  },
+  {
+   "id": 119,
+   "text": "Yaz için geniş kalıplı yeni koşu ayakkabısı alınacak."
+  },
+  {
+   "id": 120,
+   "text": "Robot süpürge pazartesi ve perşembe günleri çalışıyor."
+  }
+ ],
+ "asks": [
+  {
+   "q": "staging sunucusunun özellikleri neydi",
+   "want": [
+    3
+   ]
+  },
+  {
+   "q": "yedekleri kaçta alıyoruz",
+   "want": [
+    4
+   ]
+  },
+  {
+   "q": "redis önbelleği ne kadar tutuyodu",
+   "want": [
+    5
+   ]
+  },
+  {
+   "q": "kedinin aşısı ne zaman",
+   "want": [
+    33
+   ]
+  },
+  {
+   "q": "köpeğin aşıları ne zaman yapılıyo",
+   "want": [
+    34
+   ]
+  },
+  {
+   "q": "lastikleri ne zaman değiştirmiştik",
+   "want": [
+    37
+   ]
+  },
+  {
+   "q": "market bütçesi ne kadardı",
+   "want": [
+    41
+   ]
+  },
+  {
+   "q": "kira hangi gün ödeniyor",
+   "want": [
+    44
+   ]
+  },
+  {
+   "q": "lizbon otelini nerden ayırttık",
+   "want": [
+    47,
+    48
+   ]
+  },
+  {
+   "q": "pazartesi toplantısı saat kaçta",
+   "want": [
+    53
+   ]
+  },
+  {
+   "q": "cuma demosu kaçta",
+   "want": [
+    54
+   ]
+  },
+  {
+   "q": "mantıyı nasıl yiyorum",
+   "want": [
+    58
+   ]
+  },
+  {
+   "q": "fıstık alerjim vardı değil mi",
+   "want": [
+    62
+   ]
+  },
+  {
+   "q": "spor günlerim hangileri",
+   "want": [
+    26
+   ]
+  },
+  {
+   "q": "yüzmeye hangi akşamlar gidiyorum",
+   "want": [
+    27
+   ]
+  },
+  {
+   "q": "kahveyi nasıl içiyorum",
+   "want": [
+    23
+   ]
+  },
+  {
+   "q": "kafeini kaçtan sonra bırakıyorum",
+   "want": [
+    24
+   ]
+  },
+  {
+   "q": "lale market'te hangi state yönetimi var",
+   "want": [
+    2
+   ]
+  },
+  {
+   "q": "bulut defter veritabanı neydi",
+   "want": [
+    1
+   ]
+  },
+  {
+   "q": "jwt ne kadar geçerliydi",
+   "want": [
+    6
+   ]
+  },
+  {
+   "q": "commit mesajı kuralı neydi",
+   "want": [
+    18
+   ]
+  },
+  {
+   "q": "deploy ne zaman yapabiliyoruz",
+   "want": [
+    80
+   ]
+  },
+  {
+   "q": "arabanın muayenesi ne zaman",
+   "want": [
+    38
+   ]
+  },
+  {
+   "q": "dizel araba ayda ne kadar yakıyor",
+   "want": [
+    40
+   ]
+  },
+  {
+   "q": "japonya gezisi ne zaman",
+   "want": [
+    49
+   ]
+  },
+  {
+   "q": "uçakta hangi koltuğu seviyorum",
+   "want": [
+    51
+   ]
+  },
+  {
+   "q": "paynova iade kaç günde oluyo",
+   "want": [
+    101
+   ]
+  },
+  {
+   "q": "hızlıyol webhook nasıl doğrulanıyor",
+   "want": [
+    100
+   ]
+  },
+  {
+   "q": "robot süpürge hangi günler çalışıyor",
+   "want": [
+    120
+   ]
+  },
+  {
+   "q": "balkon bitkilerini ne sıklıkla suluyoruz",
+   "want": [
+    64
+   ]
+  },
+  {
+   "q": "dosya yükleme sınırı kaç mb",
+   "want": [
+    102
+   ]
+  },
+  {
+   "q": "yazı tipi hangisiydi",
+   "want": [
+    83
+   ]
+  },
+  {
+   "q": "loglar kaç gün saklanıyo",
+   "want": [
+    13
+   ]
+  },
+  {
+   "q": "vergi beyanı randevusu ne zaman",
+   "want": [
+    117
+   ]
+  },
+  {
+   "q": "sağlık sigortasını ne zaman yenilicez",
+   "want": [
+    118
+   ]
+  },
+  {
+   "q": "karabaş yürüyüşü kaçta",
+   "want": [
+    36
+   ]
+  },
+  {
+   "q": "pamuk ne yiyor",
+   "want": [
+    35
+   ]
+  },
+  {
+   "q": "sertifikalar nasıl yenileniyor",
+   "want": [
+    78
+   ]
+  },
+  {
+   "q": "test kapsamı hedefi kaçtı",
+   "want": [
+    75
+   ]
+  },
+  {
+   "q": "çöpler hangi gün alınıyor",
+   "want": [
+    68
+   ]
+  },
+  {
+   "q": "izne ne zaman çıkıcam",
+   "want": [
+    90
+   ]
+  },
+  {
+   "q": "sentry örnekleme oranı ne",
+   "want": [
+    10
+   ]
+  },
+  {
+   "q": "sabah erken kalkınca ne yapıyorum",
+   "want": [
+    25
+   ]
+  },
+  {
+   "q": "hayvan doktoruna ne zaman gidiyoruz",
+   "want": [
+    33,
+    34
+   ]
+  },
+  {
+   "q": "mayısta tatile nereye gidiyoruz",
+   "want": [
+    47
+   ]
+  },
+  {
+   "q": "eğlence için aylık harcama limitim ne",
+   "want": [
+    42
+   ]
+  },
+  {
+   "q": "gelirin ne kadarını kenara atıyorum",
+   "want": [
+    43
+   ]
+  },
+  {
+   "q": "dişçi randevusu ne zaman",
+   "want": [
+    31
+   ]
+  },
+  {
+   "q": "evdeki interneti hızı kaç",
+   "want": [
+    45
+   ]
+  },
+  {
+   "q": "çalışırken ne takıyorum kulağıma",
+   "want": [
+    113
+   ]
+  },
+  {
+   "q": "günde kaç litre sıvı içmem lazım",
+   "want": [
+    28
+   ]
+  },
+  {
+   "q": "hangi gün et yemiyorum",
+   "want": [
+    111
+   ]
+  },
+  {
+   "q": "saat kaçta yatmam gerekiyo",
+   "want": [
+    29
+   ]
+  },
+  {
+   "q": "ekibin haftalık görüşmesi ne zaman",
+   "want": [
+    53
+   ]
+  },
+  {
+   "q": "müşteriye fatura ne zaman kesiliyor",
+   "want": [
+    116
+   ]
+  },
+  {
+   "q": "ikinci sunucu nerede duruyor",
+   "want": [
+    77
+   ]
+  },
+  {
+   "q": "yeni dizüstü alıcak mıydım",
+   "want": [
+    107
+   ]
+  },
+  {
+   "q": "seninle yazışırken nasıl konuşmalısın",
+   "want": [
+    95
+   ]
+  },
+  {
+   "q": "bisikletin sorunu neydi",
+   "want": [
+    92
+   ]
+  }
+ ],
+ "neutral": [
+  "devam",
+  "teşekkürler",
+  "tamam",
+  "evet",
+  "hayır",
+  "anladım",
+  "tekrar dene",
+  "biraz daha açık yaz",
+  "şunu İngilizceye çevir: bu akşam dışarı çıkmak istemiyorum",
+  "şunu İngilizceye çevir: toplantıyı ertelememiz gerekiyor",
+  "python'da bir listeyi ters çevirmenin yolu ne",
+  "SQL'de LEFT JOIN ile INNER JOIN farkı nedir",
+  "bana bir bubble sort yaz",
+  "regex ile e-posta doğrulama örneği ver",
+  "git'te son commit'i nasıl geri alırım",
+  "dünyanın en uzun nehri hangisi",
+  "ışık hızı saniyede kaç km",
+  "fotosentez nasıl çalışır kısaca anlat",
+  "bu paragrafı daha resmi yap",
+  "'serendipity' kelimesi ne demek",
+  "bir haiku yaz",
+  "2 üzeri 10 kaç eder",
+  "markdown'da tablo nasıl yapılır",
+  "bash'te bir dosyanın satır sayısını nasıl bulurum",
+  "TCP ile UDP arasındaki fark nedir",
+  "JSON ile YAML'ı karşılaştır",
+  "merhaba",
+  "günaydın",
+  "iyi geceler",
+  "sonra konuşuruz",
+  "bunu özetle",
+  "bir de örnek ver",
+  "neden öyle oldu anlamadım",
+  "yukarıdakini madde madde yaz",
+  "rekürsiyon nedir basitçe anlat",
+  "JavaScript'te async await nasıl çalışır",
+  "bir şiirin ilk dörtlüğünü Türkçe yaz",
+  "Roma İmparatorluğu ne zaman yıkıldı",
+  "bir fonksiyonun zaman karmaşıklığı nasıl hesaplanır",
+  "iyi bir gün geçir",
+  "süper",
+  "olur",
+  "ok",
+  "bitti mi"
+ ]
+}

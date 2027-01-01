@@ -25,7 +25,7 @@ export PATH="$TEMP_DIR/bin:$PATH" TEST_RECORD="$TEMP_DIR/record"
 for TEST_UID in 1000 0; do
   export TEST_UID
   rm -rf "$TEMP_DIR/gateway/workspaces"
-  sh "$TEMP_DIR/entrypoint.sh" sh -c '[ -d "$1/workspaces/worktrees" ] && [ "$2" = forwarded ]' _ "$TEMP_DIR/gateway" forwarded
+  sh "$TEMP_DIR/entrypoint.sh" sh -c '[ -d "$1/workspaces/worktrees" ] && [ -L "$1/browser/manifest.json" ] && [ -L "$1/browser/versions" ] && [ "$2" = forwarded ]' _ "$TEMP_DIR/gateway" forwarded
 done
 test -s "$TEST_RECORD"
 rm -rf "$TEMP_DIR/gateway/workspaces"

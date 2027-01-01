@@ -28,8 +28,9 @@ function addressOf(provider: Provider, url: string | null | undefined): string {
   return (url ?? "").trim().replace(/\/+$/, "").replace(/\/chat\/completions$/, "").replace(/\/+$/, "") || provider.base_url || "";
 }
 
-function ApiAccountForm({ provider, account, accounts, onSave, onClose }: {
+function ApiAccountForm({ provider, account, accounts, env, onSave, onClose }: {
   provider: Provider;
+  env: string;
   // Absent while adding.
   account?: AccountStatus;
   accounts: AccountStatus[];
@@ -43,7 +44,7 @@ function ApiAccountForm({ provider, account, accounts, onSave, onClose }: {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // The list is the account's own, so there is one only once it is saved.
-  const catalog = useAgentModelCatalog(Boolean(account), provider.id, account?.id ?? "", account?.active ?? false, true);
+  const catalog = useAgentModelCatalog(Boolean(account), provider.id, account?.id ?? "", account?.active ?? false, true, env);
   const hasKey = account?.auth === "api-key" && Boolean(account.secret_ref);
   const needsUrl = !provider.base_url && !baseUrl.trim();
   // A stored key belongs to the address it was typed for.
@@ -92,8 +93,10 @@ function accountSummary(provider: Provider, account: AccountStatus): string {
 }
 
 // The accounts of a provider without a CLI: an address and, where it asks for one, an API key.
-export function ApiAccounts({ provider, accounts, errors, onCreate, onUpdate, onRemove }: {
+export function ApiAccounts({ provider, accounts, env = "local", errors, onCreate, onUpdate, onRemove }: {
   provider: Provider;
+  // The environment these accounts belong to; their model lists are asked there.
+  env?: string;
   accounts: AccountStatus[];
   errors: Record<string, string>;
   onCreate: (input: ApiAccountInput) => Promise<void>;
@@ -120,9 +123,9 @@ export function ApiAccounts({ provider, accounts, errors, onCreate, onUpdate, on
         </div>
       </div>
       {errors[account.id] && <p className="pb-2 pl-4 text-[12px] text-error-soft" role="alert">{errors[account.id]}</p>}
-      {form?.accountId === account.id && <ApiAccountForm account={account} accounts={accounts} onClose={close} onSave={onUpdate} provider={provider} />}
+      {form?.accountId === account.id && <ApiAccountForm account={account} accounts={accounts} env={env} onClose={close} onSave={onUpdate} provider={provider} />}
     </div>)}
-    {form && form.accountId === null ? <ApiAccountForm accounts={accounts} onClose={close} onSave={onCreate} provider={provider} />
+    {form && form.accountId === null ? <ApiAccountForm accounts={accounts} env={env} onClose={close} onSave={onCreate} provider={provider} />
       : <button className="my-2 inline-flex h-8 items-center gap-1.5 rounded-md text-[12px] font-medium text-foreground hover:underline" onClick={() => setForm({ accountId: null })} type="button"><Plus size={13} />{t("Hesap ekle")}</button>}
   </div>;
 }

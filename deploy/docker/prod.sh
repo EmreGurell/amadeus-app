@@ -8,6 +8,7 @@
 #                              tokens (password from a prompt, or stdin)
 #   ./prod.sh hash            print a password hash (password read from stdin)
 #   ./prod.sh preflight       check configuration and Docker without changes
+#   ./prod.sh dokploy-env      the environment for Dokploy (pipe it to pbcopy)
 #   ./prod.sh up               build and start, wait until healthy
 #   ./prod.sh update           back up, rebuild from the current checkout, restart
 #   ./prod.sh down             stop (data volumes stay; `down -v` deletes them!)
@@ -210,6 +211,14 @@ case "${1:-}" in
     build_backend_image
     hash_from_stdin
     ;;
+  dokploy-env)
+    # prod.env as Dokploy's environment box takes it. Holds secrets: pipe it to
+    # the clipboard (pbcopy), do not print it.
+    [ -f "$ENV_FILE" ] || die "$ENV_FILE yok. Önce ./prod.sh init"
+    [ ! -t 1 ] || die "sır içerir, ekrana yazılmaz: ./prod.sh dokploy-env | pbcopy"
+    echo "AMADEUS_ENV_FILE=.env"
+    grep -E '^[A-Z_]+=.' "$ENV_FILE" | grep -vE '^(AMADEUS_(ENV_FILE|HTTP_BIND|HTTP_PORT|HTTPS_PORT|BACKUP_DIR|BACKUP_KEEP)|COMPOSE_)'
+    ;;
   preflight)
     preflight
     ;;
@@ -229,7 +238,7 @@ case "${1:-}" in
     compose down "$@"
     ;;
   "" | -h | --help | help)
-    sed -n '2,19p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
     ;;
   *)
     [ -f "$ENV_FILE" ] || die "$ENV_FILE yok. Önce ./prod.sh init"

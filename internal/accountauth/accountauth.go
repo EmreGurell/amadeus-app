@@ -1,9 +1,10 @@
 // Package accountauth orchestrates real CLI login flows (claude auth login,
 // codex login --device-auth) so the dashboard can add a new cloud account
-// without the user ever touching a terminal (Amadeus#16). Both CLIs were
-// probed live before this was written: neither needs stdin injection - each
-// prints a URL (codex also prints a one-time device code) and then blocks
-// until the browser-side login completes, exiting 0 on success. That is
+// without the user ever touching a terminal (Amadeus#16). Each prints a URL
+// (codex also prints a one-time device code) and then blocks until the
+// browser-side login completes, exiting 0 on success. Claude's browser side
+// ends at a listener on this machine; when the browser is on another one (a
+// server's login) the page shows a code instead, and SendCode hands it over. That is
 // exactly internal/orchestrator's own "spawn, track status, poll" shape
 // (see jobs.go), so JobTable mirrors it rather than inventing a new pattern.
 package accountauth
@@ -57,10 +58,12 @@ type LoginJob struct {
 	// subprocess ran with - exposed so the caller (dashboard-backend, once
 	// it sees Status done) can echo it straight into the account it creates
 	// via POST /v1/accounts, no path reconstruction/guessing needed.
-	ConfigDir    string
-	Status       Status
-	AuthURL      string
-	UserCode     string
+	ConfigDir string
+	Status    Status
+	AuthURL   string
+	UserCode  string
+	// NeedsCode: the CLI takes the code the sign-in page may show (SendCode).
+	NeedsCode    bool
 	ErrorMessage string
 	// InstallCommand is set when the CLI is not on this computer, or too old:
 	// the vendor's own one-line installer, for the user to allow (StartInstall)
@@ -82,6 +85,13 @@ var ErrLoginInProgress = errors.New("accountauth: a login is already in progress
 // ErrNotFound is returned by Cancel when sessionID doesn't match the
 // currently tracked job (already finished, or never existed).
 var ErrNotFound = errors.New("accountauth: session not found")
+
+// ErrCodeInvalid is returned by SendCode for text that cannot be such a code,
+// ErrNoCodeWanted when the login does not wait for one.
+var (
+	ErrCodeInvalid  = errors.New("accountauth: not a sign-in code")
+	ErrNoCodeWanted = errors.New("accountauth: the login does not wait for a code")
+)
 
 // CommandBuilder returns the *exec.Cmd for one login attempt. RealCommand is
 // the production implementation; tests inject a fake builder that runs a
@@ -137,6 +147,7 @@ type JobTable struct {
 	mu      sync.Mutex
 	current *LoginJob
 	cancel  context.CancelFunc
+	stdin   io.WriteCloser // the running login's input
 }
 
 // NewJobTable returns a JobTable that spawns login subprocesses via build
@@ -191,6 +202,7 @@ func (t *JobTable) start(accountID, brand, configDir string, install bool) (stri
 	job := &LoginJob{SessionID: sessionID, AccountID: accountID, Brand: brand, ConfigDir: configDir, Status: StatusRunning, Installing: install, StartedAt: now, UpdatedAt: now}
 	t.current = job
 	t.cancel = cancel
+	t.stdin = nil
 	t.mu.Unlock()
 
 	// Both claude and codex refuse to run at all if their config dir
@@ -243,6 +255,12 @@ func (t *JobTable) login(ctx context.Context, cancel context.CancelFunc, job *Lo
 		t.finish(job, StatusError, fmt.Sprintf("stdout pipe: %v", err))
 		return
 	}
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		cancel()
+		t.finish(job, StatusError, fmt.Sprintf("stdin pipe: %v", err))
+		return
+	}
 	said := &tail{}
 	cmd.Stderr = said
 	cmd.WaitDelay = pipeGrace
@@ -254,6 +272,12 @@ func (t *JobTable) login(ctx context.Context, cancel context.CancelFunc, job *Lo
 		t.finish(job, StatusError, fmt.Sprintf("start: %v", err))
 		return
 	}
+
+	t.mu.Lock()
+	if t.current == job {
+		t.stdin = stdin
+	}
+	t.mu.Unlock()
 
 	// Wait closes StdoutPipe, so it must not race the scanner: a fast CLI
 	// can exit before its buffered URL/code has been consumed. Cancellation
@@ -293,6 +317,7 @@ func (t *JobTable) stream(job *LoginJob, stdout io.Reader, brand string, said *t
 		if u := urlRe.FindString(line); u != "" {
 			t.mu.Lock()
 			job.AuthURL = u
+			job.NeedsCode = brand == "claude"
 			job.UpdatedAt = time.Now()
 			t.mu.Unlock()
 		}
@@ -346,6 +371,7 @@ func (t *JobTable) finish(job *LoginJob, status Status, errMsg string) {
 	}
 	job.Status = status
 	job.Installing = false
+	job.NeedsCode = false
 	job.ErrorMessage = errMsg
 	job.UpdatedAt = time.Now()
 }
@@ -363,6 +389,34 @@ func (t *JobTable) Get(sessionID string) (LoginJob, bool) {
 	return *t.current, true
 }
 
+// signInCodeRe is Claude's code, two parts around a #, on one line: nothing
+// else may reach the CLI's input. (It answers half a code only on its terminal.)
+var signInCodeRe = regexp.MustCompile(`^[A-Za-z0-9._~%+/=-]{1,1000}#[A-Za-z0-9._~%+/=-]{1,1000}$`)
+
+// SendCode types the code the sign-in page showed into the waiting login. The
+// CLI's exit still says whether the login worked. The code is a credential: it
+// is kept nowhere and is in no error.
+func (t *JobTable) SendCode(sessionID, code string) error {
+	code = strings.TrimSpace(code)
+	if !signInCodeRe.MatchString(code) {
+		return ErrCodeInvalid
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.current == nil || t.current.SessionID != sessionID {
+		return ErrNotFound
+	}
+	if t.current.Status != StatusRunning || !t.current.NeedsCode || t.stdin == nil {
+		return ErrNoCodeWanted
+	}
+	// One short line fits the pipe's buffer, so this does not block.
+	if _, err := io.WriteString(t.stdin, code+"\n"); err != nil {
+		return ErrNoCodeWanted
+	}
+	t.current.UpdatedAt = time.Now()
+	return nil
+}
+
 // Cancel kills the in-flight subprocess for sessionID (via its context, so
 // the whole process tree started by exec.CommandContext dies) and marks the
 // job cancelled. Returns ErrNotFound if sessionID isn't the currently
@@ -378,6 +432,7 @@ func (t *JobTable) Cancel(sessionID string) error {
 	}
 	t.cancel()
 	t.current.Status = StatusCancelled
+	t.current.NeedsCode = false
 	t.current.Installing = false
 	t.current.UpdatedAt = time.Now()
 	return nil

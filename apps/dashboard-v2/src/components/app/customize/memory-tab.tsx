@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { Brain, Database } from "@/components/icons";
 import { CustomizeListMessage, CustomizeSection, matchesCustomizeSearch } from "@/components/app/customize/customize-list";
 import { GitHubLogoIcon } from "@/components/app/icons";
+import { LongMemorySection } from "@/components/app/customize/long-memory-section";
 import { MemoryReviewSection } from "@/components/app/customize/memory-review-section";
 import { MemorySyncDialog } from "@/components/app/customize/memory-sync-dialog";
 import { MemoryVaultDialog } from "@/components/app/customize/memory-vault-dialog";
@@ -152,6 +153,7 @@ export function MemoryTab({ query }: { query: string }) {
           tone="error"
         />}
       </CustomizeSection>
+      <div className="mt-10"><LongMemorySection query={query} /></div>
       <div className="mt-10"><MemoryReviewSection /></div>
       <MemorySyncDialog
         config={config}

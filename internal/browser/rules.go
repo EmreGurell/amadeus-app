@@ -5,17 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
-	"net"
 	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 
-	"golang.org/x/net/idna"
-	"golang.org/x/net/publicsuffix"
+	"amadeus/internal/guardproxy"
 )
 
 // What the person closed (H9.1d-2): sites no page of a bot may reach, and bots
@@ -32,7 +29,8 @@ var (
 	ErrOffLimits = errors.New("kullanıcı bu siteyi bota kapattı (Ayarlar > Güvenlik); başka yoldan deneme, gerekiyorsa kullanıcıya söyle")
 	ErrBotOff    = errors.New("kullanıcı bu bota tarayıcıyı kapattı (Ayarlar > Güvenlik)")
 	ErrRules     = errors.New("tarayıcı kuralları okunamadı; tarayıcı bu yüzden kapalı")
-	ErrBadSite   = errors.New("geçerli bir site yaz, örneğin ornek.com")
+	ErrBadSite   = guardproxy.ErrBadSite
+	ErrBlocked   = guardproxy.ErrBlocked
 	ErrRulesFull = errors.New("liste dolu")
 )
 
@@ -116,14 +114,8 @@ func (r *ruleStore) blocks(host string) error {
 	if len(r.rules.Blocked) == 0 {
 		return nil
 	}
-	if ascii, err := idna.Lookup.ToASCII(hostKey(host)); err == nil {
-		host = ascii
-	}
-	host = hostKey(host)
-	for _, b := range r.rules.Blocked {
-		if host == b || strings.HasSuffix(host, "."+b) {
-			return ErrOffLimits
-		}
+	if guardproxy.Under(host, r.rules.Blocked) {
+		return ErrOffLimits
 	}
 	return nil
 }
@@ -134,31 +126,6 @@ func (r *ruleStore) blocksURL(address string) error {
 		return ErrBadURL
 	}
 	return r.blocks(u.Hostname())
-}
-
-// siteRule is what the person typed (a host or an address) as a rule.
-func siteRule(raw string) (string, error) {
-	raw = strings.TrimSpace(raw)
-	if !strings.Contains(raw, "://") {
-		raw = "https://" + raw
-	}
-	u, err := url.Parse(raw)
-	if err != nil || len(raw) > maxURL {
-		return "", ErrBadSite
-	}
-	host := hostKey(u.Hostname())
-	if net.ParseIP(host) != nil {
-		return host, nil
-	}
-	host, err = idna.Lookup.ToASCII(host)
-	host = strings.TrimPrefix(host, "www.")
-	if err != nil || !strings.Contains(host, ".") || strings.HasPrefix(host, ".") {
-		return "", ErrBadSite
-	}
-	if suffix, icann := publicsuffix.PublicSuffix(host); icann && suffix == host { // all of com.tr
-		return "", ErrBadSite
-	}
-	return host, nil
 }
 
 // SiteBlocked is why the person's rules keep a bot from host; nil when they do
@@ -178,9 +145,7 @@ func (s *Service) Rules() (Rules, error) {
 		return Rules{}, err
 	}
 	for i, b := range r.Blocked {
-		if name, err := idna.Display.ToUnicode(b); err == nil {
-			r.Blocked[i] = name
-		}
+		r.Blocked[i] = guardproxy.ShownSite(b)
 	}
 	if r.Blocked == nil {
 		r.Blocked = []string{}
@@ -194,7 +159,7 @@ func (s *Service) Rules() (Rules, error) {
 // BlockSite closes or opens a site. Closed, its connections are cut and the
 // pages on it go.
 func (s *Service) BlockSite(raw string, blocked bool) error {
-	site, err := siteRule(raw)
+	site, err := guardproxy.ParseSite(raw)
 	if err != nil {
 		return err
 	}
@@ -254,7 +219,7 @@ func (s *Service) leaveBlocked() {
 }
 
 func (s *Service) leaveBlockedIn(br *browserProc) {
-	br.proxy.cut()
+	br.proxy.Cut()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	var all struct {

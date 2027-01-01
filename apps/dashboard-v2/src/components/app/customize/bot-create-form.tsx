@@ -5,6 +5,7 @@ import { APP_TITLEBAR_CONTENT_INSET } from "@/components/app/app-titlebar-layout
 import { agentFormFrom } from "@/components/app/customize/agent-dialog-types";
 import { apiErrorText, validationIssue } from "@/components/app/customize/agent-dialog-helpers";
 import { saveAgentWithSkills } from "@/components/app/customize/agent-save-flow";
+import { useBotEnvironment } from "@/components/app/customize/bot-environment";
 import { mcpIcon } from "@/components/app/customize/mcp-icon";
 import type { AgentEditorRoute, AgentLeave, BotDraft } from "@/components/app/customize/types";
 import { useAgentModelCatalog } from "@/components/app/customize/use-agent-model-catalog";
@@ -33,12 +34,13 @@ export function BotCreateForm({ templateId, draft: carried, sidebarCollapsed = f
   onOpenAgent: (editor: AgentEditorRoute) => void;
 }) {
   const template = botTemplateById(templateId);
-  const { agents, status: agentsStatus, refresh } = useAgentsAdmin();
-  const { skills, status: skillsStatus, refresh: refreshSkills } = useSkills();
-  const catalog = useModelPickerCatalog();
+  const { env, available } = useBotEnvironment();
+  const { agents, status: agentsStatus, refresh } = useAgentsAdmin(env);
+  const { skills, status: skillsStatus, refresh: refreshSkills } = useSkills(env);
+  const catalog = useModelPickerCatalog(env);
   const brand = template?.brand ?? "claude";
   const account = catalog.accounts.find((item) => item.brand === brand && item.active)?.id ?? "";
-  const modelCatalog = useAgentModelCatalog(true, brand, account, true, isNativeOnlyBrand(brand, catalog.providers));
+  const modelCatalog = useAgentModelCatalog(true, brand, account, true, isNativeOnlyBrand(brand, catalog.providers), env);
   const [name, setName] = useState(carried?.name ?? template?.name ?? "");
   const [task, setTask] = useState(carried?.task ?? template?.task ?? "");
   // Until the user touches the list, it is what the template asks for.
@@ -82,6 +84,8 @@ export function BotCreateForm({ templateId, draft: carried, sidebarCollapsed = f
   async function handleSave(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (busy || blockedHint) return;
+    // Nothing is sent when the server is gone; what was typed stays.
+    if (!available) { setError(t("Bu sunucu kayıtlı değil ya da girişi kapalı. Başka bir ortam seç ya da Sunucular sayfasından giriş yap.")); return; }
     const values = draft();
     if (!values.name) { setError(t("Bir ad yaz.")); return; }
     if (!values.task) { setError(t("Botun ne yapacağını yaz.")); return; }
@@ -93,7 +97,7 @@ export function BotCreateForm({ templateId, draft: carried, sidebarCollapsed = f
     setError(null);
     try {
       // After a partial failure the bot exists: save onto it and assign only what is still missing.
-      const saved = await saveAgentWithSkills({ target: created, form, originalSkillIds: assigned });
+      const saved = await saveAgentWithSkills({ target: created, form, originalSkillIds: assigned, env });
       setCreated(saved.agent);
       if (saved.stopped) return;
       setAssigned(saved.skillIds);

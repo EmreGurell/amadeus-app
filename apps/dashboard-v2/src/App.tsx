@@ -381,9 +381,9 @@ function App() {
   const navigateToNewChat = useCallback(() => {
     return navigateTo(newChatRoute(++nextDraftId.current));
   }, [navigateTo]);
-  const openBotChat = useCallback((agentId: string, text?: string) => {
+  const openBotChat = useCallback((agentId: string, text?: string, env?: string) => {
     const draftId = ++nextDraftId.current;
-    seedBotChatDraft(draftId, agentId, text);
+    seedBotChatDraft(draftId, agentId, text, env);
     return navigateTo(newChatRoute(draftId));
   }, [navigateTo]);
   const acceptQuickChatSubmission = useCallback((payload: QuickChatHandoffDraft, requestedDraftId?: number,
@@ -1065,7 +1065,7 @@ function App() {
               navigateTo({ page: "customize", tab: "agents", editor });
             }}
             onAgentLeave={(leave) => dispatch(agentLeaveAction(route.editor, leave, history.routes[history.index - 1]))}
-            onTalk={(agentId, text) => { void openBotChat(agentId, text); }}
+            onTalk={(agentId, text, env) => { void openBotChat(agentId, text, env); }}
             onAgentDirtyChange={setAgentEditorDirty}
             onTabChange={(tab) => { if (route.tab !== tab || route.editor) navigateTo({ page: "customize", tab }); }}
             tab={route.tab}

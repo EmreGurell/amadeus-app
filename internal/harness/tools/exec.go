@@ -140,7 +140,7 @@ func (t *bashTool) Execute(ctx context.Context, input json.RawMessage) Result {
 
 	// The sandbox setting is read once for the whole call: it can change while the
 	// gateway runs (H5.2e), and a call must not see half of a change.
-	use := cageUse{view: sandbox.Snapshot()}
+	use := newCageUse()
 
 	// -bash-sandbox=strict: no cage, no command (H5.2b).
 	if res, ok := sandboxRequired(use.view); !ok {
@@ -163,7 +163,7 @@ func (t *bashTool) Execute(ctx context.Context, input json.RawMessage) Result {
 		if res, ok := t.confirmUnsandboxed(ctx, in.Command, dir, in.RunInBackground); !ok {
 			return res
 		}
-		use.bypass = true
+		use.bypass, use.net = true, nil
 	}
 
 	if in.RunInBackground {
@@ -177,7 +177,7 @@ func (t *bashTool) Execute(ctx context.Context, input json.RawMessage) Result {
 // manager alive (H2.4), so no context may kill it behind the tool's back.
 // The call's own cancellation is handled explicitly in runForeground.
 func (t *bashTool) command(ctx context.Context, command, dir string) (*exec.Cmd, error) {
-	return t.commandUnder(ctx, command, dir, cageUse{view: sandbox.Snapshot()})
+	return t.commandUnder(ctx, command, dir, newCageUse())
 }
 
 // commandUnder is command for a call that has read the sandbox setting already.
@@ -188,20 +188,31 @@ func (t *bashTool) commandUnder(ctx context.Context, command, dir string, use ca
 	}
 	argv := []string{sh, "-c", command}
 	var cleanup func()
-	if use.caged() {
-		// One call, one policy: derived from the session's boundary as it is
-		// now, so a root granted a minute ago is in it.
-		argv, cleanup, err = sandbox.Wrap(t.wd.sandboxPolicy(use.view.Config.Keychain), sh, command)
-		if err != nil {
-			return nil, err
-		}
-	}
-	cmd := exec.Command(argv[0], argv[1:]...)
-	cmd.Dir = dir
 	// The command runs on behalf of the session: an `amadeus` it starts knows who is calling.
 	// envfilter drops the gateway's own credentials first (H5.2a). The user's own
 	// variables stay in the default mode: see the envfilter package doc.
-	cmd.Env = callerenv.Append(ctx, envfilter.Environ())
+	env := callerenv.Append(ctx, envfilter.Environ())
+	if use.caged() {
+		// One call, one policy: derived from the session's boundary as it is
+		// now, so a root granted a minute ago is in it.
+		policy := t.wd.sandboxPolicy(use.view.Config.Keychain)
+		done := func() {}
+		if use.net != nil {
+			if env, done, err = use.net.limit(&policy, env); err != nil {
+				return nil, err
+			}
+		}
+		argv, cleanup, err = sandbox.Wrap(policy, sh, command)
+		if err != nil {
+			done()
+			return nil, err
+		}
+		profile := cleanup
+		cleanup = func() { profile(); done() }
+	}
+	cmd := exec.Command(argv[0], argv[1:]...)
+	cmd.Dir = dir
+	cmd.Env = env
 	configureCommandProcess(cmd)
 	// After the shell exits, wait this long for the output pipe to drain and
 	// then close it. Without it a child that inherited the pipe (a command
@@ -308,10 +319,10 @@ func (t *bashTool) runForeground(ctx context.Context, jobs JobScope, command, di
 			if use.caged() {
 				// A command that failed inside the cage is the one thing that may
 				// later be asked for outside it (H5.2e).
-				t.wd.cageFailures().record(command, dir, strings.Contains(output, sandboxDenialMarker))
+				t.wd.cageFailures().record(command, dir, strings.Contains(output, sandboxDenialMarker), use.net.refused()...)
 			}
 			return Fail(ClassCommandFailed, "komut %d koduyla çıktı (%s)%s%s",
-				exitErr.ExitCode(), elapsed.Round(time.Millisecond), withOutput(output), sandboxNoteUse(use, output))
+				exitErr.ExitCode(), elapsed.Round(time.Millisecond), withOutput(output), sandboxNoteUse(use, output)+use.net.note(output, true))
 		}
 		return Fail(ClassCommandFailed, "komut çalıştırılamadı: %v%s", err, withOutput(output))
 	}
@@ -319,9 +330,9 @@ func (t *bashTool) runForeground(ctx context.Context, jobs JobScope, command, di
 	if output == "" {
 		// Empty stdout on success is ambiguous to a model ("did it run?"), so
 		// say what happened instead of returning nothing.
-		return Ok(fmt.Sprintf("(çıktı yok, komut başarıyla bitti - %s)", elapsed.Round(time.Millisecond)))
+		return Ok(fmt.Sprintf("(çıktı yok, komut başarıyla bitti - %s)", elapsed.Round(time.Millisecond)) + use.net.note("", false))
 	}
-	return Ok(output)
+	return Ok(output + use.net.note("", false))
 }
 
 type noJobHandoffKey struct{}
@@ -384,7 +395,7 @@ func (t *bashTool) timedOut(ctx context.Context, jobs JobScope, cmd *exec.Cmd, c
 		note = fmt.Sprintf("dosya %s sınırında kesildi, sonrası dosyada yok", formatSize(file.max))
 	}
 	out := newJobOutput(file, note, capture.lines())
-	out.bypassed = use.bypass
+	out.bypassed, out.net = use.bypass, use.net
 	t.watchCageFailure(out, command, dir, use)
 	// The line the command was in the middle of printing continues in the
 	// job: a pattern must see it whole when it completes.
@@ -437,7 +448,7 @@ func (t *bashTool) startBackground(ctx context.Context, jobs JobScope, command, 
 		}
 	}
 	out := newJobOutput(file, note, 0)
-	out.bypassed = use.bypass
+	out.bypassed, out.net = use.bypass, use.net
 	t.watchCageFailure(out, command, dir, use)
 	cmd, err := t.commandUnder(ctx, command, dir, use)
 	if err != nil {

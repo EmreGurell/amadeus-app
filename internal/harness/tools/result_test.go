@@ -981,3 +981,40 @@ func TestInviteAgentSameCallDifferentContentIsRefused(t *testing.T) {
 		t.Fatalf("the same call again must stay a no-op: %s", res.Output)
 	}
 }
+
+// The first invites of a chat may come at once (a workflow's agent() calls):
+// they must all land in one room.
+func TestFirstInvitesAtOnceShareOneRoom(t *testing.T) {
+	for range 10 {
+		store := newRoomStore(t)
+		names := []string{"w1", "w2", "w3", "w4"}
+		table := fixtureAgents(t, append([]string{"boss"}, names...)...)
+		start, results := make(chan struct{}), make(chan Result)
+		for _, name := range names {
+			invite := NewInviteAgent(store, nopDispatcher{}, table, "boss", "chat-boss", "wd", 0, 0, nil)
+			go func() {
+				<-start
+				results <- invite.Execute(context.Background(), json.RawMessage(fmt.Sprintf(`{"agent_id":%q,"task":"do it"}`, name)))
+			}()
+		}
+		close(start)
+		for range names {
+			if res := <-results; res.IsError {
+				t.Error(res.Output)
+			}
+		}
+		rooms, err := store.ListRooms(context.Background(), 10)
+		if err != nil || len(rooms) != 1 {
+			t.Fatalf("rooms: %+v, %v", rooms, err)
+		}
+		if members, err := store.Participants(context.Background(), rooms[0].ID); err != nil || len(members) != len(names)+1 {
+			t.Fatalf("members: %+v, %v", members, err)
+		}
+	}
+}
+
+type nopDispatcher struct{}
+
+func (nopDispatcher) Dispatch(context.Context, string, string, string, string, []string) error {
+	return nil
+}

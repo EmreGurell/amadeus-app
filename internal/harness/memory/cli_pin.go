@@ -1,6 +1,9 @@
 package memory
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // CLIPin is the memory block a CLI-owned session (the desktop's Claude and
 // Codex bridge chats, H4.1e) pinned to its identity text, with what the
@@ -22,6 +25,9 @@ type CLIPin struct {
 	// Full counts the whole-text updates sent since the pin, against
 	// MaxFullUpdates.
 	Full int `json:"full,omitempty"`
+	// Recalled are the long-term lines the session already has next to one of
+	// its messages (ArchiveLine.ID): each goes once per pin.
+	Recalled []string `json:"recalled,omitempty"`
 }
 
 // Pinned reports whether p holds a pin.
@@ -30,7 +36,7 @@ func (p CLIPin) Pinned() bool { return p.View != "" }
 // EqualCLIPin reports whether a and b hold the same pin and know the same
 // digests (a key one set lacks stands for an empty file, as in Digests).
 func EqualCLIPin(a, b CLIPin) bool {
-	if a.View != b.View || a.Block != b.Block || a.Full != b.Full {
+	if a.View != b.View || a.Block != b.Block || a.Full != b.Full || !slices.Equal(a.Recalled, b.Recalled) {
 		return false
 	}
 	for key := range a.Known.Merge(b.Known) {
@@ -87,6 +93,33 @@ func (s *Store) AdvanceCLIPin(p CLIPin, v View, update bool) (CLIPin, string, er
 	return p, up.Note, nil
 }
 
+// RecallCLIPin is p with the long-term lines that go with message, and the
+// note they go in ("" for none). Like an update, the result is what the
+// session knows once the prompt reached the CLI.
+func (s *Store) RecallCLIPin(p CLIPin, v View, message string) (CLIPin, string, error) {
+	lines, err := s.Recall(v, message, p.Recalled)
+	if err != nil || len(lines) == 0 {
+		return p, "", err
+	}
+	p.Recalled = addIDs(p.Recalled, LineIDs(lines)...)
+	return p, RecallNote(lines), nil
+}
+
+// maxRecalled bounds a session's list; the oldest leave first and may be sent
+// once more.
+const maxRecalled = 400
+
+// addIDs is have with the ids it lacks, in a new slice.
+func addIDs(have []string, ids ...string) []string {
+	out := slices.Clone(have)
+	for _, id := range ids {
+		if !slices.Contains(out, id) {
+			out = append(out, id)
+		}
+	}
+	return out[max(0, len(out)-maxRecalled):]
+}
+
 // CommitCLIPin is the pin a session's record holds once a turn's prompt
 // reached the CLI: next is what AdvanceCLIPin made of base, the record's pin
 // at the turn's start, and current is the record's pin now.
@@ -109,6 +142,9 @@ func CommitCLIPin(current, base, next CLIPin) CLIPin {
 		}
 	}
 	out.Full += next.Full - base.Full
+	if !slices.Equal(next.Recalled, base.Recalled) {
+		out.Recalled = addIDs(current.Recalled, next.Recalled...)
+	}
 	return out
 }
 
@@ -129,6 +165,9 @@ func (p CLIPin) OwnWrite(ch Change) CLIPin {
 	}
 	key := ch.Key()
 	p.Known = ApplyOwnWrite(p.Known, Digests{key: ch.Before}, Digests{key: ch.After})
+	if ids := ch.ArchivedIDs(); len(ids) > 0 {
+		p.Recalled = addIDs(p.Recalled, ids...)
+	}
 	return p
 }
 

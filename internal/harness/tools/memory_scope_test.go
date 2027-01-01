@@ -58,19 +58,19 @@ func TestMemorySchemaFollowsTheView(t *testing.T) {
 		not   []string
 	}{
 		{"agent and project", memory.View{AgentID: "a", ProjectID: 4},
-			[]string{"shared", "project", "agent"}, []string{"MEMORY", "USER"},
+			[]string{"shared", "project", "agent"}, []string{"MEMORY", "USER", "ARCHIVE"},
 			[]string{"→ shared + file: USER", "→ project", "→ agent", "kullanıcıya sor"}, nil},
 		{"no project", memory.View{AgentID: "a"},
-			[]string{"shared", "agent"}, []string{"MEMORY", "USER"},
+			[]string{"shared", "agent"}, []string{"MEMORY", "USER", "ARCHIVE"},
 			[]string{"Bu projeye ait kararlar ve gerçekler → shared", "→ agent"}, []string{"→ project"}},
 		{"brand chat", memory.View{AgentID: "brand:claude", ProjectID: 4},
-			[]string{"shared", "project"}, []string{"MEMORY", "USER"},
+			[]string{"shared", "project"}, []string{"MEMORY", "USER", "ARCHIVE"},
 			[]string{"→ project"}, []string{"→ agent"}},
 		{"no agent", memory.View{},
-			[]string{"shared"}, []string{"MEMORY", "USER"},
+			[]string{"shared"}, []string{"MEMORY", "USER", "ARCHIVE"},
 			[]string{"→ shared + file: USER"}, []string{"→ agent", "→ project", "kullanıcıya sor"}},
 		{"isolated", memory.View{AgentID: "a", Isolated: true},
-			[]string{"agent"}, []string{"MEMORY"},
+			[]string{"agent"}, []string{"MEMORY", "ARCHIVE"},
 			[]string{"→ agent"}, []string{"shared", "USER"}},
 	}
 	for _, tc := range cases {
@@ -83,7 +83,7 @@ func TestMemorySchemaFollowsTheView(t *testing.T) {
 			if got := s.Properties["file"].Enum; !reflect.DeepEqual(got, tc.file) {
 				t.Fatalf("file enum = %v, want %v", got, tc.file)
 			}
-			if got := s.Properties["action"].Enum; !reflect.DeepEqual(got, []string{"read", "add", "replace", "remove", "write"}) {
+			if got := s.Properties["action"].Enum; !reflect.DeepEqual(got, []string{"read", "search", "add", "replace", "remove", "write"}) {
 				t.Fatalf("action enum = %v", got)
 			}
 			desc := tool.Schema().Description
@@ -229,7 +229,7 @@ func TestMemoryBudgetErrorCarriesTheCurrentContent(t *testing.T) {
 	if res := run(t, tool, map[string]any{"action": "write", "scope": "agent", "content": start}); res.IsError {
 		t.Fatal(res.Output)
 	}
-	res := run(t, tool, map[string]any{"action": "add", "scope": "agent", "content": "taşan kayıt"})
+	res := run(t, tool, map[string]any{"action": "write", "scope": "agent", "content": start + "taşan kayıt"})
 	if !res.IsError || !strings.HasPrefix(res.Output, ClassBudgetExceeded+":") {
 		t.Fatalf("Output = %q", res.Output)
 	}

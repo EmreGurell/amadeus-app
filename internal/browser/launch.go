@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -45,7 +46,8 @@ func (p *process) kill() {
 // --no-sandbox turns off Chromium's own inner sandbox: macOS does not let a
 // caged process build another cage (it crashes, measured on 159). The cage
 // here is therefore the boundary, and closes what the inner one would have:
-// the person's files and every address but the proxy.
+// the person's files and every address but the proxy. A container has no rights
+// for the inner one either.
 func launch(cage CageFunc, m Manifest, dir string, proxyPort int) (*process, error) {
 	if cage == nil {
 		return nil, errors.New("browser: no cage configured")
@@ -110,7 +112,7 @@ func launch(cage CageFunc, m Manifest, dir string, proxyPort int) (*process, err
 }
 
 func chromiumArgs(run string, proxyPort int) []string {
-	return []string{
+	args := []string{
 		"--remote-debugging-pipe",
 		"--user-data-dir=" + filepath.Join(run, "profile"),
 		"--proxy-server=http://127.0.0.1:" + strconv.Itoa(proxyPort),
@@ -122,8 +124,12 @@ func chromiumArgs(run string, proxyPort int) []string {
 		"--disable-background-networking", "--disable-component-update", "--disable-default-apps",
 		"--disable-domain-reliability", "--disable-sync", "--disable-breakpad", "--disable-crash-reporter", "--disable-extensions",
 		"--metrics-recording-only", "--window-size=" + strconv.Itoa(viewWidth) + "," + strconv.Itoa(viewHeight),
-		"about:blank",
 	}
+	if runtime.GOOS == "linux" {
+		// /dev/shm is outside its cage; its own directory holds the shared memory.
+		args = append(args, "--disable-dev-shm-usage")
+	}
+	return append(args, "about:blank")
 }
 
 const runPrefix = "run-"

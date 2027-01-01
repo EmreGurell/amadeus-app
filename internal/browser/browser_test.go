@@ -1,6 +1,7 @@
 package browser
 
 import (
+	"amadeus/internal/guardproxy"
 	"bufio"
 	"context"
 	"encoding/json"
@@ -13,13 +14,14 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 )
 
-func proxyClient(t *testing.T, p *guardProxy) *http.Client {
-	u, _ := url.Parse(fmt.Sprintf("http://127.0.0.1:%d", p.port()))
+func proxyClient(t *testing.T, p *guardproxy.Proxy) *http.Client {
+	u, _ := url.Parse(fmt.Sprintf("http://127.0.0.1:%d", p.Port()))
 	tr := &http.Transport{Proxy: http.ProxyURL(u)}
 	t.Cleanup(tr.CloseIdleConnections)
 	return &http.Client{Transport: tr, Timeout: 5 * time.Second}
@@ -37,11 +39,11 @@ func TestProxyChecksTheAddressItConnectsTo(t *testing.T) {
 	defer site.Close()
 	loopback := func(ip net.IP) bool { return ip.IsLoopback() }
 	began := time.Now()
-	p, err := startProxy(loopback, nil)
+	p, err := startTestProxy(loopback, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer p.close()
+	defer p.Close()
 	c := proxyClient(t, p)
 	port := site.Listener.Addr().(*net.TCPAddr).Port
 	// localhost is a name: it is refused for the address behind it.
@@ -50,21 +52,21 @@ func TestProxyChecksTheAddressItConnectsTo(t *testing.T) {
 		t.Fatal(err)
 	}
 	res.Body.Close()
-	if res.StatusCode != http.StatusForbidden || !p.wasBlocked("LOCALHOST", began) || p.wasBlocked("localhost", time.Now().Add(time.Second)) {
+	if res.StatusCode != http.StatusForbidden || !p.WasBlocked("LOCALHOST", began) || p.WasBlocked("localhost", time.Now().Add(time.Second)) {
 		t.Fatalf("status %d", res.StatusCode)
 	}
-	if _, err := c.Get(fmt.Sprintf("https://127.0.0.1:%d/", port)); err == nil || !p.wasBlocked("127.0.0.1", began) {
+	if _, err := c.Get(fmt.Sprintf("https://127.0.0.1:%d/", port)); err == nil || !p.WasBlocked("127.0.0.1", began) {
 		t.Fatalf("a tunnel inward was opened: %v", err)
 	}
 	if hits != 0 {
 		t.Fatal("the server was reached")
 	}
 
-	open, err := startProxy(func(net.IP) bool { return false }, nil)
+	open, err := startTestProxy(func(net.IP) bool { return false }, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer open.close()
+	defer open.Close()
 	req, _ := http.NewRequest("GET", site.URL, nil)
 	req.Header.Set("Connection", "X-Hop")
 	req.Header.Set("X-Hop", "1")
@@ -78,11 +80,11 @@ func TestProxyChecksTheAddressItConnectsTo(t *testing.T) {
 		t.Fatalf("%q", body)
 	}
 	// No check configured: nothing is reached.
-	shut, err := startProxy(nil, nil)
+	shut, err := startTestProxy(nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer shut.close()
+	defer shut.Close()
 	if res, err = proxyClient(t, shut).Get(site.URL); err != nil || res.StatusCode != http.StatusForbidden {
 		t.Fatalf("%v %v", res, err)
 	}
@@ -104,11 +106,11 @@ func TestProxyCloseEndsOpenTunnels(t *testing.T) {
 			go io.Copy(c, c)
 		}
 	}()
-	p, err := startProxy(func(net.IP) bool { return false }, nil)
+	p, err := startTestProxy(func(net.IP) bool { return false }, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	c, err := net.Dial("tcp", p.ln.Addr().String())
+	c, err := net.Dial("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(p.Port())))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +127,7 @@ func TestProxyCloseEndsOpenTunnels(t *testing.T) {
 	if _, err := io.ReadFull(r, buf); err != nil || string(buf) != "merhaba" {
 		t.Fatalf("%q %v", buf, err)
 	}
-	p.close()
+	p.Close()
 	if _, err := r.ReadByte(); err == nil || errors.Is(err, os.ErrDeadlineExceeded) {
 		t.Fatalf("the tunnel outlived the proxy: %v", err)
 	}
@@ -338,4 +340,8 @@ func TestAcquireDoesNotUseAPageThatWasLetGo(t *testing.T) {
 	if err := <-got; !errors.Is(err, ErrNoPage) {
 		t.Fatal(err)
 	}
+}
+
+func startTestProxy(blockedIP func(net.IP) bool, off func(string) error) (*guardproxy.Proxy, error) {
+	return guardproxy.Start(guardproxy.Config{BlockedIP: blockedIP, Off: off})
 }

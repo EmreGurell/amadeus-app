@@ -325,6 +325,9 @@ func jobReport(m *JobManager, j *job, reason, outputLabel string) string {
 	if snap.state == jobExited && !snap.signaled && snap.exitCode != 0 && !j.out.bypassed {
 		b.WriteString(sandboxNoteIf(j.out.sawDenial() || strings.Contains(output, sandboxDenialMarker)))
 	}
+	if !j.out.bypassed {
+		b.WriteString(j.out.net.note(output, snap.state == jobExited && !snap.signaled && snap.exitCode != 0))
+	}
 	return b.String()
 }
 

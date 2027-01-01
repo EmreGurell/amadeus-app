@@ -1,8 +1,8 @@
-//go:build !darwin
+//go:build !darwin && !linux
 
 package sandbox
 
-// probeSystem: only macOS has a cage in this slice (Linux is H5.2d).
+// probeSystem: there is no cage here.
 func probeSystem() (bool, string) {
-	return false, "the Bash sandbox is only available on macOS"
+	return false, "the Bash sandbox is only available on macOS and Linux"
 }

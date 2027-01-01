@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 )
@@ -78,7 +79,7 @@ func TestProxyKeepsTheRules(t *testing.T) {
 	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { hits++ }))
 	defer site.Close()
 	closed := false
-	p, err := startProxy(func(net.IP) bool { return false }, func(host string) error {
+	p, err := startTestProxy(func(net.IP) bool { return false }, func(host string) error {
 		if closed && host == "127.0.0.1" {
 			return ErrOffLimits
 		}
@@ -87,8 +88,8 @@ func TestProxyKeepsTheRules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer p.close()
-	via := &http.Client{Transport: &http.Transport{Proxy: http.ProxyURL(&url.URL{Scheme: "http", Host: p.ln.Addr().String()})}}
+	defer p.Close()
+	via := &http.Client{Transport: &http.Transport{Proxy: http.ProxyURL(&url.URL{Scheme: "http", Host: net.JoinHostPort("127.0.0.1", strconv.Itoa(p.Port()))})}}
 	get := func() int {
 		res, err := via.Get(site.URL)
 		if err != nil {
@@ -98,7 +99,7 @@ func TestProxyKeepsTheRules(t *testing.T) {
 		return res.StatusCode
 	}
 	tunnel := func() (net.Conn, string) {
-		c, err := net.Dial("tcp", p.ln.Addr().String())
+		c, err := net.Dial("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(p.Port())))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -117,7 +118,7 @@ func TestProxyKeepsTheRules(t *testing.T) {
 		t.Fatal(line)
 	}
 	closed = true
-	p.cut()
+	p.Cut()
 	if _, err := open.Read(make([]byte, 100)); err == nil {
 		// the end of the header may still be there
 		if _, err := open.Read(make([]byte, 100)); err == nil {

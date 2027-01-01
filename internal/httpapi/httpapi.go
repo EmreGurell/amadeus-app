@@ -366,13 +366,15 @@ type AccountAuthDeps struct {
 // accountLoginJobResponse mirrors accountauth.LoginJob's JSON shape for
 // POST /v1/accounts/login and GET /v1/accounts/login/{session_id}.
 type accountLoginJobResponse struct {
-	SessionID    string `json:"session_id"`
-	AccountID    string `json:"account_id"`
-	Brand        string `json:"brand"`
-	ConfigDir    string `json:"config_dir"`
-	Status       string `json:"status"`
-	AuthURL      string `json:"auth_url,omitempty"`
-	UserCode     string `json:"user_code,omitempty"`
+	SessionID string `json:"session_id"`
+	AccountID string `json:"account_id"`
+	Brand     string `json:"brand"`
+	ConfigDir string `json:"config_dir"`
+	Status    string `json:"status"`
+	AuthURL   string `json:"auth_url,omitempty"`
+	UserCode  string `json:"user_code,omitempty"`
+	// NeedsCode: the CLI takes a code the sign-in page may show (POST .../code).
+	NeedsCode    bool   `json:"needs_code,omitempty"`
 	ErrorMessage string `json:"error_message,omitempty"`
 	// InstallCommand: the CLI is not installed; the vendor's installer line.
 	InstallCommand string `json:"install_command,omitempty"`
@@ -385,7 +387,7 @@ func toAccountLoginJobResponse(j accountauth.LoginJob) accountLoginJobResponse {
 	return accountLoginJobResponse{
 		SessionID: j.SessionID, AccountID: j.AccountID, Brand: j.Brand, ConfigDir: j.ConfigDir,
 		Status: string(j.Status), AuthURL: j.AuthURL, UserCode: j.UserCode, ErrorMessage: j.ErrorMessage,
-		InstallCommand: j.InstallCommand, Outdated: j.Outdated, Installing: j.Installing,
+		InstallCommand: j.InstallCommand, Outdated: j.Outdated, Installing: j.Installing, NeedsCode: j.NeedsCode,
 	}
 }
 
@@ -1023,6 +1025,9 @@ func NewHandler(r *router.Router, vaultCfg *vaultconfig.Store, bearerToken strin
 	})
 	mux.HandleFunc("/v1/accounts/login/{session_id}", func(w http.ResponseWriter, req *http.Request) {
 		handleAccountLoginStatus(w, req, accountAuth)
+	})
+	mux.HandleFunc("/v1/accounts/login/{session_id}/code", func(w http.ResponseWriter, req *http.Request) {
+		handleAccountLoginCode(w, req, accountAuth)
 	})
 	mux.HandleFunc("/v1/accounts/login/{session_id}/cancel", func(w http.ResponseWriter, req *http.Request) {
 		handleAccountLoginCancel(w, req, accountAuth)
@@ -2205,6 +2210,40 @@ func handleAccountLoginCancel(w http.ResponseWriter, req *http.Request, deps *Ac
 		return
 	}
 
+	job, _ := deps.Jobs.Get(sessionID)
+	writeJSON(w, http.StatusOK, toAccountLoginJobResponse(job))
+}
+
+// handleAccountLoginCode handles POST /v1/accounts/login/{session_id}/code: the
+// code the sign-in page showed, for a browser on another machine than this one.
+func handleAccountLoginCode(w http.ResponseWriter, req *http.Request, deps *AccountAuthDeps) {
+	if req.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "only POST is supported")
+		return
+	}
+	if deps == nil || deps.Jobs == nil {
+		writeError(w, http.StatusInternalServerError, "account login not configured")
+		return
+	}
+	var body struct {
+		Code string `json:"code"`
+	}
+	if json.NewDecoder(http.MaxBytesReader(w, req.Body, 8<<10)).Decode(&body) != nil {
+		writeError(w, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+	sessionID := req.PathValue("session_id")
+	switch err := deps.Jobs.SendCode(sessionID, body.Code); {
+	case errors.Is(err, accountauth.ErrNotFound):
+		writeError(w, http.StatusNotFound, err.Error())
+		return
+	case errors.Is(err, accountauth.ErrNoCodeWanted):
+		writeError(w, http.StatusConflict, err.Error())
+		return
+	case err != nil:
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	job, _ := deps.Jobs.Get(sessionID)
 	writeJSON(w, http.StatusOK, toAccountLoginJobResponse(job))
 }

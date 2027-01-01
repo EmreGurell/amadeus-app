@@ -32,6 +32,9 @@ type Section struct {
 // Snapshot is a view's files read at one moment, in block order.
 type Snapshot struct {
 	Sections []Section
+	// Archived is how many lines the view's long-term memory holds
+	// (FileArchive): the block says so, the lines themselves are not in it.
+	Archived int
 }
 
 // Snapshot reads the files of v's layers.
@@ -45,6 +48,10 @@ func (s *Store) Snapshot(v View) (Snapshot, error) {
 			}
 			snap.Sections = append(snap.Sections, Section{Scope: sc, File: f, Content: content})
 		}
+	}
+	// A long-term memory that cannot be read costs its one line, not the block.
+	if lines, err := s.Archive(v); err == nil {
+		snap.Archived = len(lines)
 	}
 	return snap, nil
 }
@@ -137,7 +144,7 @@ func NewPin(snap Snapshot) Pin {
 // of it is the prompt) and that memory is information, not instruction: other
 // agents write the shared layer too.
 func RenderBlock(snap Snapshot) string {
-	if snap.empty() {
+	if snap.empty() && snap.Archived == 0 {
 		return ""
 	}
 	var b strings.Builder
@@ -153,6 +160,10 @@ func RenderBlock(snap Snapshot) string {
 		for _, sec := range group.sections {
 			writeSection(&b, sec)
 		}
+	}
+	if snap.Archived > 0 {
+		fmt.Fprintf(&b, "\nUzun süreli bellekte (ARCHIVE) %d kayıt daha var. Mesajla ilgili görünenler mesajın yanında gelir;\n"+
+			"gelmeyen bir şeyi hatırlaman gerekiyorsa `Memory` ile ara (action: search), gerekirse eş anlamlısıyla da dene.\n", snap.Archived)
 	}
 	b.WriteString("</kalici_bellek>")
 	return b.String()

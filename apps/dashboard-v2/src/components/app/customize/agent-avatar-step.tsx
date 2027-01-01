@@ -1,7 +1,9 @@
 import { useRef, useState } from "react";
 import { Pencil, Plus, Upload } from "@/components/icons";
 import { AgentAvatar } from "@/components/app/agent-avatar";
+import { useBotEnvironment } from "@/components/app/customize/bot-environment";
 import { CharacterStudio } from "@/components/app/customize/character-studio";
+import { LOCAL_ENV } from "@/lib/connection-client";
 import type { Agent, AvatarLibraryEntry, StoredAvatar } from "@/lib/api";
 import { parseCharacter } from "@/lib/bot-character";
 import { CHARACTER_PRESETS } from "@/lib/bot-character-presets";
@@ -65,6 +67,7 @@ export function AgentAvatarStep({ agentId, agentName, avatar, library, loading, 
   onSaveToLibrary: (definition: unknown) => Promise<void>;
   onRemoveFromLibrary: (entry: AvatarLibraryEntry) => void;
 }) {
+  const remote = useBotEnvironment().env !== LOCAL_ENV;
   const fileInput = useRef<HTMLInputElement>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   // What the bot looked like when the studio opened, for "Değişiklikleri geri al"; undefined while it is closed.
@@ -116,12 +119,13 @@ export function AgentAvatarStep({ agentId, agentName, avatar, library, loading, 
         onCancel={() => { selectAvatar(before); setBefore(undefined); }}
         onChange={(next) => selectAvatar({ kind: "character", definition: next })}
         onDone={() => setBefore(undefined)}
-        onSaveToLibrary={() => { setSaving(true); void onSaveToLibrary(character).finally(() => setSaving(false)); }} />
+        onSaveToLibrary={remote ? undefined : () => { setSaving(true); void onSaveToLibrary(character).finally(() => setSaving(false)); }} />
       {problemLine}
     </fieldset>;
   }
 
   return <div className="grid gap-5">
+    {remote && <p className="rounded-lg border border-[var(--customize-divider)] px-3 py-2 text-[12px] leading-4 text-[var(--customize-hint)]" role="status">{t("Sunucudaki avatar burada gösterilmez. Yeni bir avatar seçersen sunucuya yüklenir.")}</p>}
     {storageUnavailableMessage && <p className="rounded-lg border border-[var(--customize-divider)] px-3 py-2 text-[12px] leading-4 text-[var(--customize-hint)]" role="status">{storageUnavailableMessage}</p>}
     <fieldset className="m-0 min-w-0 border-0 p-0" disabled={!storageAvailable}>
     <div className="grid items-start gap-6 sm:grid-cols-[240px_minmax(0,1fr)]">
@@ -147,7 +151,7 @@ export function AgentAvatarStep({ agentId, agentName, avatar, library, loading, 
             event.currentTarget.value = "";
           }} ref={fileInput} type="file" />
           {avatar && <button className="inline-flex h-8 items-center px-2 text-[13px] text-muted-foreground hover:text-foreground" onClick={() => selectAvatar(null)} type="button">{t("Avatarı kaldır")}</button>}
-          {selectedEntry && <button className="inline-flex h-8 items-center px-2 text-[13px] text-muted-foreground hover:text-foreground" onClick={() => onRemoveFromLibrary(selectedEntry)} type="button">{t("Listeden sil")}</button>}
+          {selectedEntry && !remote && <button className="inline-flex h-8 items-center px-2 text-[13px] text-muted-foreground hover:text-foreground" onClick={() => onRemoveFromLibrary(selectedEntry)} type="button">{t("Listeden sil")}</button>}
         </div>
         <p className="mt-2 text-[12px] leading-4 text-[var(--customize-hint)]">{t("PNG, JPG, WebP ya da .avatar.json · en fazla 5 MB")}</p>
         {problemLine}

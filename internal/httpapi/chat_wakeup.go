@@ -366,7 +366,7 @@ func (w *chatWakeup) cancel(rw http.ResponseWriter, sessionID string, sub *chatS
 	w.say(cancelled.ChatID, cancelled.ConversationID, "wakeup-cancelled:"+cancelled.WakeID, "Zamanlanmış uyandırma iptal edildi")
 	out := w.body(sessionID)
 	if sub != nil {
-		out["subagent"] = sub.pending(sessionID)
+		out["subagent"], out["workflow"] = sub.pending(sessionID), sub.running(sessionID)
 	}
 	writeJSON(rw, http.StatusOK, out)
 }

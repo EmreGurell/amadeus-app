@@ -35,6 +35,17 @@ test("a run that searched says how many searches; none or a bad count keeps the 
   }
 });
 
+test("a run that gave jobs to helper bots says how many", () => {
+  assert.equal(workflowActivity({ input, completed: true, output: result({ calls: 5, agents: 3 }) }).description, "5 araç çağrısı, 3 yardımcı bot işi");
+  assert.equal(workflowActivity({ input, completed: true, output: result({ calls: 5, explores: 1, agents: 3 }) }).description, "5 araç çağrısı, 1 arama, 3 yardımcı bot işi");
+  assert.equal(workflowActivity({ input, completed: true, output: result({ agents: "3" }) }).description, "31 araç çağrısı");
+});
+
+test("a run that goes on in the background is neither done nor failed", () => {
+  const output = JSON.stringify({ status: "running", run_id: "wf-1", note: "sürüyor" });
+  assert.deepEqual(workflowActivity({ input, completed: true, output }), { label: "İş akışı arka planda sürüyor: TODO sayımı" });
+});
+
 test("broken, status-less and oversized outputs stay plain text", () => {
   for (const output of ["{", "[]", "{}", JSON.stringify({ calls: 1 }), 5, undefined, result({ logs: ["x".repeat(70_000)] })]) {
     assert.equal(isWorkflowResult(output), false);

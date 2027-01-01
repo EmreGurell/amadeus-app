@@ -370,3 +370,31 @@ func TestNoNewRunWhileAnInnerCallIsLeftBehind(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 	}
 }
+
+// The run's own time stands still while a helper works; the wall does not.
+func TestAgentTimeIsNotTheScripts(t *testing.T) {
+	h, _ := testHost()
+	h.Limits.Timeout = 400 * time.Millisecond
+	slow := func(d time.Duration) func(context.Context, int, json.RawMessage) (string, bool) {
+		return func(ctx context.Context, _ int, _ json.RawMessage) (string, bool) {
+			select {
+			case <-time.After(d):
+			case <-ctx.Done():
+			}
+			return `{"status":"ok"}`, false
+		}
+	}
+	out := h.Run(context.Background(), Spec{Agent: slow(700 * time.Millisecond), Script: `
+const both = await Promise.all([agent("a"), agent("b")]);
+return both.map(x => x.status).join()`})
+	if out.Status != StatusOK || string(out.Result) != `"ok,ok"` {
+		t.Fatalf("%+v", out)
+	}
+	if out = h.Run(context.Background(), Spec{Agent: slow(time.Millisecond), Script: `await agent("a"); for (;;) {}`}); out.Status != StatusTimeout {
+		t.Fatalf("after the helper: %+v", out)
+	}
+	h.Limits.Wall = 300 * time.Millisecond
+	if out = h.Run(context.Background(), Spec{Agent: slow(time.Minute), Script: `await agent("a")`}); out.Status != StatusTimeout || !strings.Contains(strings.Join(out.Notes, ""), "300ms") {
+		t.Fatalf("wall: %+v", out)
+	}
+}

@@ -2,13 +2,13 @@ import { apiJson } from "@/lib/api";
 import { t } from "@amadeus/chat-core/i18n";
 
 export type MemoryReviewResult = "ok" | "empty" | "limit" | "error" | "no_source";
-export type MemoryReviewAction = "add" | "replace" | "remove" | "merge";
+export type MemoryReviewAction = "add" | "replace" | "remove" | "merge" | "move";
 
 export interface MemoryReviewChange {
   id: string;
   at: string;
   scope: "shared" | "project" | "agent";
-  file: "MEMORY" | "USER";
+  file: "MEMORY" | "USER" | "ARCHIVE";
   action: MemoryReviewAction;
   old_text?: string;
   new_text?: string;
@@ -64,6 +64,7 @@ export function memoryReviewErrorText(error: unknown, fallback: string): string 
 }
 
 export function memoryReviewLayerName(scope: MemoryReviewChange["scope"], file: MemoryReviewChange["file"]): string {
+  if (file === "ARCHIVE") return t("Uzun süreli bellek");
   if (scope === "project") return t("Proje belleği");
   if (scope === "agent") return t("Bot belleği");
   return file === "USER" ? t("Kullanıcı bilgisi") : t("Ortak bellek");
