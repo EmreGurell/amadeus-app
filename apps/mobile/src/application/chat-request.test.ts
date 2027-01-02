@@ -8,7 +8,7 @@ const config = { baseUrl: 'https://example.test', deviceToken: 'tok', sessionId:
 
 const record = (extra: Partial<ChatSessionRecord>): ChatSessionRecord => ({
   id: 1, title: 't', createdAt: '', chatProjectId: null, parentSessionId: null, agentId: null, brand: 'claude',
-  model: null, accountId: null, effort: null, fast: false, cliSessionId: 'c', projectId: null, adhocWorkdir: null, ...extra,
+  model: null, accountId: null, effort: null, fast: false, cliSessionId: 'c', projectId: null, adhocWorkdir: null, approvalMode: null, ...extra,
 });
 
 test('an agent target sends only agent_id', () => {

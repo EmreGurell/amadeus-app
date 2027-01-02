@@ -23,7 +23,7 @@ function renderComposer(props: Record<string, unknown>): Element[] {
     '../font.ts': { font: { sans: 'System' }, sans },
     '../navigation.ts': { icons: { send: 'arrow-up', stop: 'square' } },
     '../theme.ts': theme,
-    './Icon.tsx': { Icon: 'Icon' }, './Motion.tsx': { Beam: 'Beam', Press: 'Press' },
+    './Icon.tsx': { Icon: 'Icon' }, './AgentAvatar.tsx': { AgentAvatar: 'AgentAvatar' }, './ProviderLogo.tsx': { ProviderLogo: 'ProviderLogo' }, './Motion.tsx': { Beam: 'Beam', Press: 'Press' },
   };
   const code = ts.transpileModule(readFileSync(new URL('./components/Composer.tsx', import.meta.url), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
@@ -51,6 +51,10 @@ test('"+" needs something to open, and the model is a button only while it can b
   const fixed = renderComposer({ model });
   assert.equal(pressed(fixed, 'Model: Opus, Yüksek'), undefined);
   assert.ok(fixed.some((n) => n.type === 'Text' && n.props.children === 'Opus'));
+  assert.ok(!fixed.some((n) => n.type === 'ProviderLogo'));
+  assert.equal(renderComposer({ model: { ...model, brand: 'claude' } }).find((n) => n.type === 'ProviderLogo')!.props.brand, 'claude');
+  const bot = renderComposer({ model: { ...model, brand: 'claude', avatar: { kind: 'portrait', name: 'Asistan', portrait: 'yildiz' } } });
+  assert.ok(bot.some((n) => n.type === 'AgentAvatar') && !bot.some((n) => n.type === 'ProviderLogo'));
 });
 
 test('an empty draft offers to stop a running turn, a typed one is sent; without text there is nothing to send', () => {

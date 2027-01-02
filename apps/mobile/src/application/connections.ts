@@ -20,7 +20,12 @@ export interface ConnectionsState {
 }
 
 // The app's one copy of what the phone is paired with; every screen reads this, none reads the keychain itself.
-export function createConnections(servers: ConnectionConfigStore, macs: MacLinkStore) {
+export interface PlaceStore {
+  load(): Promise<string | null>;
+  save(place: Place): Promise<void>;
+}
+
+export function createConnections(servers: ConnectionConfigStore, macs: MacLinkStore, places?: PlaceStore) {
   let state: ConnectionsState = { server: undefined, mac: null, macConfig: null, active: 'server' };
   const listeners = new Set<() => void>();
   const put = (server: ConnectionsState['server'], link: MacLink | null, active: Place) => {
@@ -35,8 +40,8 @@ export function createConnections(servers: ConnectionConfigStore, macs: MacLinkS
     get: () => state,
     subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; },
     async load(): Promise<void> {
-      const [server, mac] = await Promise.all([servers.load().catch(() => null), macs.load().catch(() => null)]);
-      put(server, mac, state.active);
+      const [server, mac, place] = await Promise.all([servers.load().catch(() => null), macs.load().catch(() => null), places?.load().catch(() => null)]);
+      put(server, mac, place === 'mac' ? 'mac' : state.active);
     },
     async pairMac(link: MacLink): Promise<void> {
       await macs.save(link);
@@ -50,7 +55,11 @@ export function createConnections(servers: ConnectionConfigStore, macs: MacLinkS
       await Promise.all([servers.clear(), macs.clear()]);
       put(null, null, 'server');
     },
-    setActive(place: Place): void { if (place !== state.active) put(state.server, state.mac, place); },
+    setActive(place: Place): void {
+      if (place === state.active) return;
+      put(state.server, state.mac, place);
+      void places?.save(state.active).catch(() => {});
+    },
   };
 }
 export type Connections = ReturnType<typeof createConnections>;

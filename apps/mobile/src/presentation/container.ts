@@ -18,6 +18,7 @@ import { createHttpMemoryRepository, createHttpNotesRepository } from '../data/h
 import { createHttpAttachmentsRepository } from '../data/http-attachments-repository.ts';
 import { createHttpProjectSourcesRepository } from '../data/http-project-sources-repository.ts';
 import { createHttpSkillsRepository } from '../data/http-skills-repository.ts';
+import { createHttpBotsRepository } from '../data/http-bots-repository.ts';
 import { createHttpAgentsRepository } from '../data/http-agents-repository.ts';
 import { createHttpDeviceEnrollmentRepository } from '../data/http-device-enrollment-repository.ts';
 import { createHttpHarnessEventsRepository } from '../data/http-harness-events-repository.ts';
@@ -38,6 +39,8 @@ import { createServerResumeCapability } from '../application/server-resume-capab
 import { createPairDeviceUseCase } from '../application/pair-device.ts';
 import { bindPlanModeStorage } from '../application/chat-plan-mode.ts';
 import { createThemeChoice } from '../application/theme-choice.ts';
+import { createOpenTurns } from '../application/open-turns.ts';
+import { createUnread } from '../application/unread.ts';
 import { bindSubagentNoticeStorage } from '../application/subagent-notices-seen.ts';
 
 const chatMessages = createHttpChatMessagesRepository();
@@ -48,9 +51,14 @@ const tasksRepository = createHttpTasksRepository();
 const preferences = createAsyncKeyValueStore();
 bindPlanModeStorage(preferences);
 void bindSubagentNoticeStorage(preferences);
+export const unread = createUnread(preferences);
+export const openTurns = createOpenTurns(preferences);
 
+const PLACE_KEY = 'amadeus.place';
 // What the phone is paired with: the server, and the owner's computer through it.
-export const connections = createConnections(connectionStore, createSecureMacLinkStore());
+export const connections = createConnections(connectionStore, createSecureMacLinkStore(), {
+  load: () => preferences.get(PLACE_KEY), save: (place) => preferences.set(PLACE_KEY, place),
+});
 bindMacTunnel(connections);
 void connections.load();
 
@@ -67,6 +75,7 @@ export const serverResumeCapability = createServerResumeCapability({ fetchMeta: 
 export const container = {
   chatLibrary: createHttpChatLibraryRepository(),
   agents: agentsRepository,
+  bots: createHttpBotsRepository(),
   skills: createHttpSkillsRepository(),
   chatProjects: createHttpChatProjectsRepository(),
   projectSources: createHttpProjectSourcesRepository(),

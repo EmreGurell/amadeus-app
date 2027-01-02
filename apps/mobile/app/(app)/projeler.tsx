@@ -19,7 +19,7 @@ export default function Projects() {
   const { groups, status, refresh, createProject } = useSidebarActions();
   const activity = useSyncExternalStore(chatActivity.subscribe, chatActivity.getSnapshot);
   return <Screen tabs>
-    <ScreenHeader title="Projeler" actions={[{ icon: icons.search, label: 'Ara', onPress: () => router.push('/ara' as never) }, { icon: icons.add, label: 'Yeni proje', onPress: createProject }]} />
+    <ScreenHeader title="Projeler" actions={[{ icon: icons.search, label: 'Ara', onPress: () => router.push('/sohbetler?ara=1' as never) }, { icon: icons.add, label: 'Yeni proje', onPress: createProject }]} />
     {status === 'error' ? <LoadFailed title="Projeler yüklenemedi" onRetry={refresh} />
       : status === 'ready' && groups.projects.length === 0 ? <EmptyState icon={icons.project} title="Henüz proje yok" />
         : <FlatList data={groups.projects} keyExtractor={({ project }) => String(project.id)} contentContainerStyle={styles.content}

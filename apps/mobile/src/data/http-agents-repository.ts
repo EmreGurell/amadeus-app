@@ -1,4 +1,5 @@
 import { appFetch } from './app-fetch.ts';
+import { parseApprovalMode } from '../domain/approval-mode.ts';
 import type { Agent, MobileConnectionConfig } from '../domain/entities.ts';
 import type { AgentsRepository } from '../domain/repositories.ts';
 import { authorizedGet } from './http-client.ts';
@@ -16,6 +17,7 @@ interface AgentDto {
   avatar_rev?: string | null;
   model?: string | null;
   account_id?: string | null;
+  approval_mode?: string | null;
 }
 
 export function createHttpAgentsRepository(fetcher: typeof fetch = appFetch): AgentsRepository {
@@ -25,7 +27,7 @@ export function createHttpAgentsRepository(fetcher: typeof fetch = appFetch): Ag
       return dtos.map((dto) => ({
         id: dto.id, name: dto.name, brand: dto.brand, task: dto.task,
         engine: dto.engine ?? null, skillIds: dto.skill_ids ?? [], avatarRev: dto.avatar_rev ?? null, model: dto.model ?? null,
-        accountId: dto.account_id ?? null,
+        accountId: dto.account_id ?? null, approvalMode: parseApprovalMode(dto.approval_mode),
       }));
     },
   };

@@ -37,7 +37,7 @@ const react = {
 // On the computer's address the picture is read by the app (use-image-uri.ts); this stands for what it has read.
 let read: string | null = null;
 const { AgentAvatar } = renderModule('./components/AgentAvatar.tsx', {
-  react, 'react-native': native, '../font.ts': { sans }, '../subagent-model.ts': subagentModel, '../theme.ts': theme,
+  react, 'react-native': native, '../bot-portraits.ts': { PORTRAITS: { yazilimci: 'yazilimci.webp', test: 'test.webp' } }, '../font.ts': { sans }, '../subagent-model.ts': subagentModel, '../theme.ts': theme,
   './ProviderLogo.tsx': { ProviderLogo: 'ProviderLogo' }, './Icon.tsx': { Icon: 'Icon' },
   '../hooks/use-image-uri.ts': { useImageUri: (uri: string | null) => (uri?.startsWith(places.MAC_ORIGIN) ? read : uri) },
 });
@@ -49,7 +49,7 @@ const agents: Agent[] = [
 ];
 const avatarOf = (agentId: string) => avatarModel.avatarFor({ agents, config, agentId });
 
-test('image avatar draws an Image with the authorized, cache-pinned source and falls back to the initial on error', () => {
+test('image avatar draws an Image with the authorized, cache-pinned source and falls back to the portrait on error', () => {
   slot = undefined;
   const avatar = avatarOf('coder');
   assert.equal(avatar.kind, 'image');
@@ -68,9 +68,8 @@ test('image avatar draws an Image with the authorized, cache-pinned source and f
 
   image.props.onError();
   const fallback = AgentAvatar({ avatar, size: 28 });
-  assert.equal(fallback.type, 'View');
+  assert.equal(fallback.props.source, 'yazilimci.webp');
   assert.equal(fallback.props.accessibilityLabel, 'Coder');
-  assert.equal(fallback.props.children.props.children, 'C');
 
   // A new rev is a new URL and gets its own attempt.
   const next = AgentAvatar({ avatar: { ...avatar, uri: `${avatar.uri}0`, rev: `${avatar.rev}0` }, size: 28 });
@@ -78,19 +77,20 @@ test('image avatar draws an Image with the authorized, cache-pinned source and f
   slot = undefined;
 });
 
-test("a picture on the computer shows as its initial until read, and its device key never goes to the image loader", () => {
+test("a picture on the computer shows as the portrait until read, and its device key never goes to the image loader", () => {
   slot = undefined;
   const avatar = avatarModel.avatarFor({ agents, config: { ...config, baseUrl: places.MAC_ORIGIN }, agentId: 'coder' });
-  assert.equal(AgentAvatar({ avatar }).type, 'View');
+  assert.equal(AgentAvatar({ avatar }).props.source, 'yazilimci.webp');
   read = 'data:image/png;base64,AA==';
   assert.deepEqual(plain(AgentAvatar({ avatar }).props.source), { uri: read });
 });
 
 test('initial and logo avatars keep the size; circle shape rounds fully', () => {
   slot = undefined;
-  const initial = AgentAvatar({ avatar: avatarOf('qa'), size: 24 });
+  assert.equal(AgentAvatar({ avatar: avatarOf('qa') }).props.source, 'test.webp');
+  const initial = AgentAvatar({ avatar: avatarOf('ghost'), size: 24 });
   assert.equal(initial.type, 'View');
-  assert.equal(initial.props.children.props.children, 'Q');
+  assert.equal(initial.props.children.props.children, 'G');
   assert.equal(flatten(initial.props.style).borderRadius, theme.radius.md);
   assert.equal(flatten(AgentAvatar({ avatar: avatarOf('qa'), size: 36, shape: 'circle' }).props.style).borderRadius, 18);
   const logo = AgentAvatar({ avatar: avatarOf('brand:claude'), size: 28 });
@@ -107,15 +107,4 @@ test('the search worker avatar is a labelled box with the search icon', () => {
   assert.equal(flatten(search.props.style).width, 30);
   assert.equal(search.props.children.type, 'Icon');
   assert.equal(search.props.children.props.name, 'Search');
-});
-
-test('a fallback replaces the initial after a load error and when there is no picture', () => {
-  slot = undefined;
-  const avatar = avatarOf('coder');
-  const image = AgentAvatar({ avatar, size: 16, fallback: 'Logo' });
-  assert.equal(image.type, 'Image');
-  image.props.onError();
-  assert.equal(AgentAvatar({ avatar, size: 16, fallback: 'Logo' }), 'Logo');
-  assert.equal(AgentAvatar({ avatar: avatarOf('qa'), fallback: 'Logo' }), 'Logo');
-  slot = undefined;
 });

@@ -125,11 +125,11 @@ function render(row: ChatRow) {
     'react-native-svg': { __esModule: true, default: 'Svg', Line: 'Line' },
     './sidebar/ChatActivity.tsx': { useActivityMotion: () => ({ interpolate: () => 1 }) },
     '../font.ts': { font: { mono: 'Menlo', sans: 'System' }, sans },
-    '../theme.ts': theme, './MarkdownText.tsx': { MarkdownText: 'MarkdownText' },
+    '../theme.ts': theme, './LiveText.tsx': { LiveText: 'LiveText' }, './MarkdownText.tsx': { MarkdownText: 'MarkdownText' },
     './ContextGauge.tsx': { ContextGauge: 'ContextGauge' }, './PlanApprovalCard.tsx': { PlanApprovalCard: 'PlanApprovalCard' },
     './QuestionCard.tsx': { QuestionCard: 'QuestionCard' },
     './PluginInstallCard.tsx': { PluginInstallCard: 'PluginInstallCard' },
-    './Steps.tsx': { Steps: 'Steps' },
+    './Steps.tsx': { Steps: 'Steps' }, '../confirm-owner.ts': { confirmOwner: async () => true },
   };
   const code = ts.transpileModule(readFileSync(new URL('./components/MessageRow.tsx', import.meta.url), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },

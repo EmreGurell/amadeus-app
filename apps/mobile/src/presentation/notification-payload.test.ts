@@ -5,6 +5,7 @@ import { URL } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { chatHrefFromData } from '../application/notification-payload.ts';
+import { createLiveChats } from '../application/live-chats.ts';
 import * as policy from '../application/notification-policy.ts';
 import * as places from '../domain/places.ts';
 
@@ -36,9 +37,11 @@ async function scheduledFor(event: object, record: object | null, config: object
   });
   let onEvent!: (event: object) => void;
   const { useChatConversation } = load('./hooks/use-chat-conversation.ts', {
-    react: { useCallback: (fn: unknown) => fn, useRef: (current: unknown) => ({ current }), useSyncExternalStore: () => ({}) },
+    react: { useCallback: (fn: unknown) => fn, useEffect: () => {}, useRef: (current: unknown) => ({ current }), useSyncExternalStore: () => ({}) },
     '@amadeus/chat-core': { toWire: () => [] },
     '../container.ts': { container: {}, serverResumeCapability: {} },
+    '../../application/live-chats.ts': { createLiveChats },
+    '../../application/chat-persister.ts': { createChatPersister: (_deps: unknown, init: { sessionId: number | null }) => ({ sessionId: init.sessionId }) },
     '../../application/chat-session.ts': { createChatSession: (options: any) => { onEvent = options.onEvent; return {}; } },
     '../../application/notification-policy.ts': policy,
     '../notifications.ts': notifications, '../../domain/places.ts': places,

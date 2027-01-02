@@ -1,14 +1,26 @@
+import type { BotDetail, BotForm, BotSkill } from './bot.ts';
 // Ports the application layer depends on. The data layer implements these
 // against the real gateway/backend; tests implement them in-memory - the
 // application layer and presentation hooks never import `fetch` or
 // `expo-secure-store` directly.
 import type { AttachmentMetadata, ServerResume, ServerResumeAnswer, WireItem } from '@amadeus/chat-core';
 import type {
-  AccountSummary, Agent, AttachmentCapabilities, AttachmentTarget, BrandAccount, ChatProject, ChatProjectInput, ChatProjectPatch, ChatProjectSummary, ChatSearchHit, ChatSessionRecord, DeviceEnrollmentInput, MemoryFile, MobileConnectionConfig, ModelCatalog, NewChatSessionInput, NoteEntry, NoteLink, NoteText, PickedFile, ProjectSession, ProjectSource, ProjectSourceDetail, PromptSkill, ReplayPage, ReviewTaskInput, Task, TranscriptHead, TranscriptSnapshot, VaultSearchHit, VaultSearchResult,
+  AccountSummary, Agent, AttachmentCapabilities, AttachmentTarget, BrandAccount, ChatProject, ChatProjectInput, ChatProjectPatch, ChatProjectSummary, ChatSearchHit, ChatSessionChange, ChatSessionRecord, DeviceEnrollmentInput, MemoryFile, MobileConnectionConfig, ModelCatalog, NewChatSessionInput, NoteEntry, NoteLink, NoteText, PickedFile, ProjectSession, ProjectSource, ProjectSourceDetail, PromptSkill, ReplayPage, ReviewTaskInput, Task, TranscriptHead, TranscriptSnapshot, VaultSearchHit, VaultSearchResult,
 } from './entities.ts';
 
 export interface AgentsRepository {
   list(config: MobileConnectionConfig): Promise<Agent[]>;
+}
+
+export interface BotsRepository {
+  get(config: MobileConnectionConfig, id: string): Promise<BotDetail>;
+  create(config: MobileConnectionConfig, id: string, form: BotForm): Promise<BotDetail>;
+  // `brandChanged`: what belongs to the former provider (account, engine, extra arguments) is cleared.
+  update(config: MobileConnectionConfig, id: string, form: BotForm, brandChanged: boolean): Promise<BotDetail>;
+  remove(config: MobileConnectionConfig, id: string): Promise<void>;
+  // Everything a bot can be given.
+  skills(config: MobileConnectionConfig): Promise<BotSkill[]>;
+  setSkill(config: MobileConnectionConfig, id: string, skillId: string, on: boolean): Promise<void>;
 }
 
 export interface TasksRepository {
@@ -20,6 +32,8 @@ export interface TasksRepository {
 export interface ChatLibraryRepository {
   sessions(config: MobileConnectionConfig): Promise<ChatSessionRecord[]>;
   createSession(config: MobileConnectionConfig, input: NewChatSessionInput): Promise<ChatSessionRecord>;
+  updateSession(config: MobileConnectionConfig, id: number, change: ChatSessionChange): Promise<void>;
+  removeSession(config: MobileConnectionConfig, id: number): Promise<void>;
   // The checkout folder a repository-bound chat runs in; null when the project has none.
   repoPath(config: MobileConnectionConfig, projectId: number): Promise<string | null>;
   projects(config: MobileConnectionConfig): Promise<ChatProjectSummary[]>;

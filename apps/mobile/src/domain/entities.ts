@@ -2,6 +2,9 @@
 // storage, no React here - the data layer maps wire DTOs onto these, the
 // presentation layer renders them.
 
+// How much a chat's bot may do without asking (the gateway's approval modes).
+export type ApprovalMode = 'ask' | 'auto_risky' | 'full_auto';
+
 export interface Agent {
   id: string;
   name: string;
@@ -16,6 +19,8 @@ export interface Agent {
   model?: string | null;
   // The account the agent is pinned to (AgentView.account_id); null or absent: the first active account of its brand.
   accountId?: string | null;
+  // The mode its chats start in; null or absent: it asks every time.
+  approvalMode?: ApprovalMode | null;
 }
 
 export const TASK_STATUSES = ['pending', 'running', 'paused', 'done', 'error'] as const;
@@ -86,6 +91,8 @@ export interface ChatSessionSummary {
   // When a message last landed in the chat; the list sorts by it. Absent or null: createdAt stands in.
   lastActivityAt?: string | null;
   chatProjectId: number | null;
+  // When it was put away; such a chat is only in the archive.
+  archivedAt?: string | null;
   parentSessionId: number | null;
   brand?: string | null;
   // The chat's agent; sidebar rows show its avatar when it has one.
@@ -109,7 +116,12 @@ export interface ChatSessionRecord extends ChatSessionSummary {
   cliSessionId: string;
   projectId: number | null;
   adhocWorkdir: string | null;
+  // The mode chosen for this chat; null: its agent's.
+  approvalMode: ApprovalMode | null;
 }
+
+// What can be changed about a stored chat.
+export interface ChatSessionChange { title?: string; archived?: boolean; chatProjectId?: number | null; approvalMode?: ApprovalMode }
 
 export interface NewChatSessionInput {
   agentId: string | null;
@@ -118,6 +130,7 @@ export interface NewChatSessionInput {
   model?: string;
   accountId?: string;
   effort?: string;
+  approvalMode?: ApprovalMode;
   cliSessionId: string;
   title: string;
   // A chat started inside a chat project; the backend keeps it with the project's instructions and sources.

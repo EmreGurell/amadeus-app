@@ -19,7 +19,7 @@ function renderModule(file: string, mocks: Record<string, unknown>) {
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   const exports: Record<string, any> = {};
   const jsx = (type: string, props: Element['props']) => ({ type, props });
-  runInNewContext(code, { exports, require: (id: string) => {
+  runInNewContext(code, { setTimeout() {}, exports, require: (id: string) => {
     if (id === 'react/jsx-runtime') return { jsx, jsxs: jsx };
     if (!(id in mocks)) throw new Error(`Unexpected import: ${id}`);
     return mocks[id];
@@ -73,7 +73,7 @@ function harness(overrides: Record<string, any> = {}) {
     },
     'react-native': { ...native, TextInput: 'TextInput' }, './Icon.tsx': { Icon: 'Icon' },
     '../font.ts': { font: {}, sans }, '../theme.ts': theme, '../model-picker.ts': picker,
-    './BottomSheet.tsx': { BottomSheet: 'BottomSheet' }, './SheetRow.tsx': { SheetRow: 'SheetRow' },
+    './AgentAvatar.tsx': { AgentAvatar: 'AgentAvatar' }, './BottomSheet.tsx': { BottomSheet: 'BottomSheet' }, './SheetRow.tsx': { SheetRow: 'SheetRow' },
     './ProviderLogo.tsx': { ProviderLogo: 'ProviderLogo' }, '../../application/chat-target.ts': targets,
   });
   const render = (): Element => {
@@ -380,21 +380,27 @@ test('fixed sheet keeps the 78 percent frame and scrolls internally with safe-ar
     { os: 'android', rootHeight: 800, keyboard: 300, lift: 300 },
     { os: 'android', rootHeight: 500, keyboard: 300, lift: 0 },
   ]) {
+    // Every setting of the gesture gives the gesture itself.
+    const drag: any = new Proxy({}, { get: (_target, name) => (handler: unknown) => { handlers[String(name)] = handler as never; return drag; } });
+    const handlers: Record<string, (event: object, done?: boolean) => void> = {};
+    const moved: number[] = [];
     const { BottomSheet } = renderModule('./components/BottomSheet.tsx', {
+      'react-native-gesture-handler': { Gesture: { Pan: () => drag }, GestureDetector: 'GestureDetector', GestureHandlerRootView: 'GestureHandlerRootView', ScrollView: 'ScrollView' },
       react: { useState: () => [scenario.rootHeight, () => {}], useEffect: () => {}, useRef: (current: unknown) => ({ current }) },
-      'react-native': { ...native, Animated: { View: 'Animated.View', Value: class { interpolate() { return 0; } } }, useWindowDimensions: () => ({ height: 800 }), Platform: { OS: scenario.os } },
+      'react-native': { ...native, Animated: { View: 'Animated.View', Value: class { interpolate() { return 0; } setValue(to: number) { moved.push(to); } }, spring: () => ({ start() {} }), timing: () => ({ start: (done: () => void) => done() }) }, useWindowDimensions: () => ({ height: 800 }), Platform: { OS: scenario.os } },
       'react-native-safe-area-context': { useSafeAreaInsets: () => ({ bottom: 34 }) },
       '../hooks/use-keyboard-height.ts': { useKeyboardHeight: () => scenario.keyboard },
       '../font.ts': { font: {}, sans }, '../theme.ts': theme,
     });
+    let closed = 0;
     const header = { type: 'PinnedHeader', props: {} };
     const scrollRef = { current: null };
-    const modal: Element = BottomSheet({ visible: true, fixedHeight, onClose() {}, children: 'content', header, scrollRef });
-    const root: Element = modal.props.children;
+    const modal: Element = BottomSheet({ visible: true, fixedHeight, onClose() { closed += 1; }, children: 'content', header, scrollRef });
+    const root: Element = modal.props.children.props.children;
     assert.equal(root.type, scenario.os === 'ios' ? 'KeyboardAvoidingView' : 'View');
     assert.equal(root.props.behavior, scenario.os === 'ios' ? 'padding' : undefined);
     assert.equal(flatten(root.props.style).paddingBottom, scenario.lift);
-    const sheet: Element = root.props.children[1];
+    const sheet: Element = root.props.children[1].props.children;
     const style = flatten(sheet.props.style);
     assert.equal(style.maxHeight, '78%');
     assert.equal(style.height, fixedHeight ? '78%' : undefined);
@@ -406,5 +412,17 @@ test('fixed sheet keeps the 78 percent frame and scrolls internally with safe-ar
     assert.equal(scroll.props.keyboardShouldPersistTaps, 'handled');
     if (fixedHeight) assert.equal(flatten(scroll.props.style).flex, 1);
     assert.equal(scroll.props.children, 'content');
+    // A short pull comes back; a long or a quick one closes. While the content still scrolls, only what follows its top counts.
+    const pull = (to: number, velocityY = 0) => { handlers.onStart!({}); handlers.onUpdate!({ translationY: 8 }); handlers.onUpdate!({ translationY: to }); handlers.onEnd!({ translationY: to, velocityY }); };
+    pull(60);
+    assert.equal(closed, 0);
+    assert.equal(moved.at(-1), 52);
+    pull(60, 1500);
+    pull(200);
+    assert.equal(closed, 2);
+    scroll.props.onScroll({ nativeEvent: { contentOffset: { y: 90 } } });
+    pull(200);
+    assert.equal(closed, 2);
+    assert.equal(moved.at(-1), 0);
   }
 });

@@ -628,10 +628,14 @@ export class ChatService {
       .orderBy(...byLastActivity());
   }
 
-  updateSession(sessionId: number, input: { chat_project_id?: unknown; approval_mode?: unknown; account_id?: unknown; archived?: unknown }): ChatSessionRow {
+  updateSession(sessionId: number, input: { title?: unknown; chat_project_id?: unknown; approval_mode?: unknown; account_id?: unknown; archived?: unknown }): ChatSessionRow {
     const session = this.getRow(sessionId);
     if (session.cli_session_id.startsWith(ROUTINE_RESULT_PREFIX) && (input.approval_mode !== undefined || input.account_id !== undefined)) throw new ConflictException('Rutin sonucu salt okunurdur');
     const changes: Partial<typeof chatSessions.$inferInsert> = {};
+    if (input.title !== undefined) {
+      assertNonEmptyString(input.title, 'title');
+      changes.title = (input.title as string).trim().slice(0, 60);
+    }
     if (input.account_id !== undefined) {
       // The account a chat's next turn is sent with follows a move to another
       // account (H8.5b). Checked as insertSession does; an agent's chat takes

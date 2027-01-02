@@ -1,5 +1,5 @@
 import { toWire, type TranscriptItem } from '@amadeus/chat-core';
-import type { MobileConnectionConfig } from '../domain/entities.ts';
+import type { ApprovalMode, MobileConnectionConfig } from '../domain/entities.ts';
 import { TranscriptConflictError } from '../domain/errors.ts';
 import type { ChatLibraryRepository, ChatMessagesRepository } from '../domain/repositories.ts';
 
@@ -16,7 +16,9 @@ export interface ChatPersister {
   settled(): Promise<void>;
   // The transcript on screen was replaced by the stored one (`count` wire items): those are saved, the next save
   // appends only what comes after them. Queued behind earlier saves.
-  resync(count: number): Promise<void>;
+  // `reconcile`: some of what comes after them may be stored
+  // already (another client writes the same turn), so the next save looks at the stored ids.
+  resync(count: number, reconcile?: boolean): Promise<void>;
 }
 
 // The gateway stream does not store the chat; the client writes it, as the
@@ -25,8 +27,10 @@ export interface ChatPersister {
 // only (mobile never edits stored items), so a conflict re-reads the head and
 // puts the new tail after whatever another client wrote.
 export function createChatPersister(
-  deps: { library: ChatLibraryRepository; messages: ChatMessagesRepository; getConfig: () => MobileConnectionConfig | null },
-  init: { sessionId: number | null; savedCount: number; target: ChatPersistTarget },
+  deps: { library: Pick<ChatLibraryRepository, 'sessions' | 'createSession'>; messages: ChatMessagesRepository; getConfig: () => MobileConnectionConfig | null },
+  init: { sessionId: number | null; savedCount: number; target: ChatPersistTarget;
+    // Asked when the row is created.
+    approvalMode?: () => ApprovalMode },
 ): ChatPersister {
   let sessionId = init.sessionId;
   let saved = init.savedCount;
@@ -55,6 +59,7 @@ export function createChatPersister(
           ...(init.target.accountId ? { accountId: init.target.accountId } : {}),
           ...(init.target.effort ? { effort: init.target.effort } : {}),
           ...(init.target.chatProjectId !== undefined ? { chatProjectId: init.target.chatProjectId } : {}),
+          ...(init.approvalMode ? { approvalMode: init.approvalMode() } : {}),
           cliSessionId: snapshot.cliSessionId, title,
         });
         sessionId = record.id;
@@ -95,8 +100,8 @@ export function createChatPersister(
       return run;
     },
     settled() { return queue; },
-    resync(count) {
-      const run = queue.then(() => { saved = count; uncertain = false; });
+    resync(count, reconcile = false) {
+      const run = queue.then(() => { saved = count; uncertain = reconcile; });
       queue = run;
       return run;
     },

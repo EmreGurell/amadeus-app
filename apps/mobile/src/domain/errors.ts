@@ -7,6 +7,14 @@ export class TranscriptConflictError extends Error {
   }
 }
 
+// Raised when the other side does not let a phone do this (HTTP 403): an Amadeus from before the phone could.
+export class NotAllowedError extends Error {
+  constructor(message = 'Karşı taraftaki Amadeus eski sürüm, güncellenince bu telefondan da yapılabilir') {
+    super(message);
+    this.name = 'NotAllowedError';
+  }
+}
+
 // Raised when an approval can no longer be answered (HTTP 404): it was answered elsewhere, or the call waiting on it went away.
 export class ApprovalGoneError extends Error {
   constructor(message = 'İzin artık beklemiyor') {

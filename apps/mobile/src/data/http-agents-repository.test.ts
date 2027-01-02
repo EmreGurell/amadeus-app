@@ -10,7 +10,7 @@ test('lists agents with the device bearer token', async () => {
     calls.push({ url: String(url), auth: (init?.headers as Record<string, string> | undefined)?.Authorization ?? null });
     return response([
       { id: 'hera', name: 'Hera', brand: 'ollama', task: 'general' },
-      { id: 'zeus', name: 'Zeus', brand: 'claude', task: 'code', engine: 'cli', skill_ids: ['plugin'], avatar_rev: '0123456789abcdef', model: 'opus' },
+      { id: 'zeus', name: 'Zeus', brand: 'claude', task: 'code', engine: 'cli', skill_ids: ['plugin'], avatar_rev: '0123456789abcdef', model: 'opus', approval_mode: 'auto_risky' },
       { id: 'iris', name: 'Iris', brand: 'deepseek', task: 'chat', engine: 'native', model: 'deepseek-reasoner', account_id: 'deepseek-1' },
     ]);
   }) as typeof fetch;
@@ -20,9 +20,9 @@ test('lists agents with the device bearer token', async () => {
   assert.equal(calls[0]?.url, 'https://amadeus.example.com/agents');
   assert.equal(calls[0]?.auth, 'Bearer amd_device_secret');
   assert.deepEqual(agents, [
-    { id: 'hera', name: 'Hera', brand: 'ollama', task: 'general', engine: null, skillIds: [], avatarRev: null, model: null, accountId: null },
-    { id: 'zeus', name: 'Zeus', brand: 'claude', task: 'code', engine: 'cli', skillIds: ['plugin'], avatarRev: '0123456789abcdef', model: 'opus', accountId: null },
-    { id: 'iris', name: 'Iris', brand: 'deepseek', task: 'chat', engine: 'native', skillIds: [], avatarRev: null, model: 'deepseek-reasoner', accountId: 'deepseek-1' },
+    { id: 'hera', name: 'Hera', brand: 'ollama', task: 'general', engine: null, skillIds: [], avatarRev: null, model: null, accountId: null, approvalMode: null },
+    { id: 'zeus', name: 'Zeus', brand: 'claude', task: 'code', engine: 'cli', skillIds: ['plugin'], avatarRev: '0123456789abcdef', model: 'opus', accountId: null, approvalMode: 'auto_risky' },
+    { id: 'iris', name: 'Iris', brand: 'deepseek', task: 'chat', engine: 'native', skillIds: [], avatarRev: null, model: 'deepseek-reasoner', accountId: 'deepseek-1', approvalMode: null },
   ]);
 });
 

@@ -57,15 +57,16 @@ export function ProjectView({ config, projectId, title }: { config: MobileConnec
     }
   };
 
+  const chats = detail.sessions.filter((row) => !row.archivedAt).map((row) => ({ ...row, id: appChatIdFor(config, row.id) }));
   const newChat = () => router.push(`/?project=${projectId}&name=${encodeURIComponent(project.name)}${project.repoPath ? `&repo=${encodeURIComponent(project.repoPath)}` : ''}` as never);
   return <Screen>
     <ScreenHeader title={project.name} subtitle={project.repoName ?? undefined} back="/projeler" actions={[{ icon: icons.more, label: 'Diğer', onPress: () => setMenu(true) }]} />
     <ScrollView style={styles.list} contentContainerStyle={styles.content}>
       <Section title="Talimat"><Text selectable style={project.instructions ? styles.body : styles.muted}>{project.instructions || 'Bu projede talimat yok.'}</Text></Section>
       <Section title="Sohbetler">
-        {detail.sessions.length === 0 && <Text style={styles.muted}>Henüz sohbet yok</Text>}
-        {detail.sessions.map((row) => ({ ...row, id: appChatIdFor(config, row.id) })).map((session) => <ChatListRow key={session.id} session={session} now={now}
-          preview={session.lastMessagePreview}
+        {chats.length === 0 && <Text style={styles.muted}>Henüz sohbet yok</Text>}
+        {chats.map((session) => <ChatListRow key={session.id} session={session} now={now}
+          preview={session.lastMessagePreview} onMenu={(y) => sidebar.chatMenu(session, y, detail.retry)}
           onOpen={() => router.push(`/sohbet/${session.id}?title=${encodeURIComponent(session.title)}` as never)} />)}
       </Section>
       <ProjectSourcesSection config={config} projectId={projectId} />

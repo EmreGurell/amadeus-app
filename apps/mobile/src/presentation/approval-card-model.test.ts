@@ -77,3 +77,11 @@ test('only a once-only request carries the note; cards without an approval id ar
   assert.equal(approvalCardModel({ id: 'x', kind: 'approval' }), null);
   assert.equal(approvalCardModel({ id: 'x', kind: 'text', approvalId: 'a' }), null);
 });
+
+test('a lasting yes is offered only where the gateway allows one, and says what it covers', () => {
+  const card = (extra: object) => approvalCardModel({ id: 'a', kind: 'approval', approvalId: 'ap', tool: 'Bash', input: { command: 'npm test' }, signatures: ['Bash:npm test'], ...extra } as never)!;
+  assert.deepEqual(card({ onceOnly: false }).always, { note: 'Her zaman izin ver şunu kapsar: Bash:npm test' });
+  assert.equal(card({ onceOnly: true }).always, null);
+  assert.equal(card({}).always, null);
+  assert.equal(card({ onceOnly: false, tool: 'ext_0123456789abcdef01234567_gmail_send_new' }).always, null);
+});

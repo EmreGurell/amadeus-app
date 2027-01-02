@@ -23,7 +23,7 @@ test('lists chat sessions with the device bearer token and maps the wire fields'
 
   assert.equal(calls[0]?.url, 'https://amadeus.example.com/chat/sessions');
   assert.equal(calls[0]?.auth, 'Bearer amd_device_secret');
-  const defaults = { lastActivityAt: null, agentId: null, brand: '', accountId: null, effort: null, fast: false, cliSessionId: '', projectId: null, adhocWorkdir: null };
+  const defaults = { lastActivityAt: null, agentId: null, brand: '', accountId: null, effort: null, fast: false, cliSessionId: '', projectId: null, adhocWorkdir: null, archivedAt: null, approvalMode: null };
   assert.deepEqual(sessions, [
     { id: 7, title: 'Plan', createdAt: '2026-10-24T10:00:00Z', chatProjectId: 3, parentSessionId: null, ...defaults, brand: 'codex', model: 'x' },
     { id: 8, title: 'Dal', createdAt: '2026-10-24T11:00:00Z', chatProjectId: null, parentSessionId: 7, ...defaults, model: null },
@@ -84,4 +84,19 @@ test('createSession sends chat_project_id only for a chat started inside a proje
   assert.equal((bodies[0] as { chat_project_id?: number }).chat_project_id, 4);
   assert.equal('chat_project_id' in (bodies[1] as object), false);
   assert.equal(record.chatProjectId, 4);
+});
+
+test('a change sends only what changed; deleting names the chat', async () => {
+  const seen: unknown[] = [];
+  const fetcher = (async (url: string, init?: RequestInit) => {
+    seen.push([init?.method, url.replace(config.baseUrl, ''), init?.body ? JSON.parse(String(init.body)) : null]);
+    return { ok: true, json: async () => ({}) } as Response;
+  }) as unknown as typeof fetch;
+  const repo = createHttpChatLibraryRepository(fetcher);
+  await repo.updateSession(config, 4, { archived: false });
+  await repo.updateSession(config, 4, { chatProjectId: null });
+  await repo.updateSession(config, 4, { approvalMode: 'full_auto' });
+  await repo.removeSession(config, 4);
+  assert.deepEqual(seen, [['PATCH', '/chat/sessions/4', { archived: false }], ['PATCH', '/chat/sessions/4', { chat_project_id: null }],
+    ['PATCH', '/chat/sessions/4', { approval_mode: 'full_auto' }], ['DELETE', '/chat/sessions/4', null]]);
 });

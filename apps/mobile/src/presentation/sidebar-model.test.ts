@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ChatSessionSummary } from '../domain/entities.ts';
-import { filterSidebar, groupSidebar, snippetParts } from './sidebar-model.ts';
+import { archivedChats, filterSidebar, groupSidebar, snippetParts } from './sidebar-model.ts';
 
 const session = (id: number, createdAt: string, chatProjectId: number | null, title = `Sohbet ${id}`): ChatSessionSummary =>
   ({ id, title, createdAt, chatProjectId, parentSessionId: null });
@@ -53,4 +53,19 @@ test('orders by the last activity, falls back to creation, and settles equal tim
     [],
   );
   assert.deepEqual(groups.loose.map((s) => s.id), [1, 4, 2, 3]);
+});
+
+test('chats stand under the day they were last used on', async () => {
+  const { chatDays } = await import('./sidebar-model.ts');
+  const now = new Date(2027, 0, 10, 9).getTime();
+  const chat = (id: number, day: number, hour = 12) => ({ id, title: `${id}`, createdAt: '2026-01-01T00:00:00Z', lastActivityAt: new Date(2027, 0, day, hour).toISOString(), chatProjectId: null, parentSessionId: null });
+  const days = chatDays([chat(1, 10, 8), chat(2, 9, 23), chat(3, 9, 1), chat(4, 5), chat(5, 3), chat(6, 1)], now);
+  assert.deepEqual(days.map((day) => [day.title, day.chats.map((row) => row.id)]), [['Bugün', [1]], ['Dün', [2, 3]], ['Son 7 gün', [4]], ['Daha eski', [5, 6]]]);
+});
+
+test('a chat that was put away leaves the lists and is in the archive', () => {
+  const chats = [{ id: 1, title: 'a', createdAt: '2027-01-01T00:00:00Z', chatProjectId: 5, parentSessionId: null, archivedAt: '2027-01-02T00:00:00Z' },
+    { id: 2, title: 'b', createdAt: '2027-01-01T00:00:00Z', chatProjectId: 5, parentSessionId: null }];
+  assert.deepEqual(groupSidebar(chats, [{ id: 5, name: 'p' }]).projects[0]!.sessions.map((chat) => chat.id), [2]);
+  assert.deepEqual(archivedChats(chats).map((chat) => chat.id), [1]);
 });

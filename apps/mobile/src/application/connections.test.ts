@@ -3,7 +3,7 @@ import test from 'node:test';
 import { MAC_ORIGIN, appChatId, ownChatId, placeOfChat } from '../domain/places.ts';
 import type { ChatSearchHit, MobileConnectionConfig } from '../domain/entities.ts';
 import type { MacLink } from '../link/mac-link.ts';
-import { chatsOfPlaces, groupSidebar } from '../presentation/sidebar-model.ts';
+import { chatsOfPlace, groupSidebar } from '../presentation/sidebar-model.ts';
 import { createConnections } from './connections.ts';
 import { searchPlaces } from './search-places.ts';
 
@@ -47,16 +47,30 @@ test('the computer goes with its server', async () => {
   assert.equal(connections.get().server, null);
 });
 
-test('chats with the same number stay apart, and only the active place keeps its projects', () => {
+test('chats with the same number stay apart, and a place shows its own only', () => {
   for (const id of [1, 999_999]) {
     assert.deepEqual([placeOfChat(appChatId('mac', id)), ownChatId(appChatId('mac', id))], ['mac', id]);
     assert.deepEqual([placeOfChat(appChatId('server', id)), ownChatId(appChatId('server', id))], ['server', id]);
   }
   const chat = (id: number, chatProjectId: number | null, createdAt: string) => ({ id, title: `${id}`, createdAt, chatProjectId, parentSessionId: null });
-  const chats = { server: [chat(1, 7, '2027-01-01'), chat(2, null, '2027-01-03')], mac: [chat(1, 7, '2027-01-02')] };
-  const groups = groupSidebar(chatsOfPlaces('server', chats), [{ id: 7, name: 'P' }]);
-  assert.deepEqual(groups.projects[0]!.sessions.map((row) => row.id), [1]);
-  assert.deepEqual(groups.loose.map((row) => row.id), [2, appChatId('mac', 1)]);
+  const groups = groupSidebar(chatsOfPlace('mac', [chat(1, 7, '2027-01-01'), chat(2, null, '2027-01-03')]), [{ id: 7, name: 'P' }]);
+  assert.deepEqual(groups.projects[0]!.sessions.map((row) => row.id), [appChatId('mac', 1)]);
+  assert.deepEqual(groups.loose.map((row) => row.id), [appChatId('mac', 2)]);
+});
+
+test('the chosen place is there again at the next start, unless its computer is gone', async () => {
+  let kept: string | null = null;
+  const places = { load: async () => kept, save: async (place: string) => { kept = place; } };
+  const start = (mac: MacLink | null) => createConnections({ load: async () => server, save: async (c) => c, clear: async () => {} },
+    { load: async () => mac, save: async () => {}, clear: async () => {} }, places);
+  const first = start(link);
+  await first.load();
+  first.setActive('mac');
+  assert.equal(kept, 'mac');
+  const [again, gone] = [start(link), start(null)];
+  await again.load();
+  await gone.load();
+  assert.deepEqual([again.get().active, gone.get().active], ['mac', 'server']);
 });
 
 test('search asks both; a silent or failing computer does not hurt it', async () => {

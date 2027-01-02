@@ -22,7 +22,44 @@ export function runningStep(parts: readonly GroupPart[]): string | null {
   return now.kind === 'tool' ? named(now.entry) : 'Düşünüyor';
 }
 
-/** "5 adım, 2 dosya düzenlendi"; a single step says its own name. */
+type StepKind = ToolEntry['kind'] | 'thinking';
+const DONE: Record<StepKind, string> = {
+  command: 'komut çalıştırıldı', read: 'okuma yapıldı', search: 'arama yapıldı', edit: 'dosya düzenlendi', web: 'web işlemi yapıldı',
+  mcp: 'bağlı araç kullanıldı', other: 'araç kullanıldı', thinking: 'kez düşündü',
+};
+// What changed something first, what was only looked at after it.
+const WEIGHT: readonly StepKind[] = ['edit', 'command', 'web', 'mcp', 'other', 'search', 'read', 'thinking'];
+const HINTS = 3;
+
+/** Steps of one kind, told in one line until they are opened. */
+export interface StepGroup { kind: StepKind; title: string; hint: string | null; failed: string | null; running: boolean; parts: GroupPart[] }
+
+function groupOf(kind: StepKind, parts: GroupPart[]): StepGroup {
+  const entries = parts.flatMap((part) => (part.kind === 'tool' ? [part.entry] : []));
+  const running = parts.some((part) => (part.kind === 'tool' ? part.entry.status === 'running' : part.streaming));
+  const errors = entries.filter((entry) => entry.status === 'error').length;
+  const files = new Set(entries.filter((entry) => entry.status !== 'error').map((entry) => fileOf(entry) ?? entry.key)).size;
+  const reads = kind === 'read' && entries.every((entry) => entry.label === 'Dosya oku');
+  const title = kind === 'thinking' ? (parts.length === 1 ? 'Düşündü' : `${parts.length} ${DONE.thinking}`)
+    : kind === 'edit' && files > 0 ? `${files} ${DONE.edit}` : kind === 'edit' ? `${entries.length} düzenleme olmadı`
+      : `${entries.length} ${reads ? 'dosya okundu' : DONE[kind]}`;
+  // What each was for, in its own words.
+  const said = [...new Set(entries.map((entry) => entry.description ?? fileOf(entry)?.split('/').at(-1) ?? entry.command?.trim().split('\n', 1)[0]).filter((words): words is string => Boolean(words)))];
+  return { kind, title, hint: said.length > 0 ? said.slice(0, HINTS).join(', ') + (said.length > HINTS ? '…' : '') : null,
+    failed: errors === 0 ? null : entries.length === 1 ? 'Hata' : `${errors} hata`, running, parts };
+}
+
+/** The steps by kind, in the order the kinds first came. */
+export function stepGroups(parts: readonly GroupPart[]): StepGroup[] {
+  const kinds = new Map<StepKind, GroupPart[]>();
+  for (const part of parts) {
+    const kind = part.kind === 'tool' ? part.entry.kind : 'thinking';
+    kinds.set(kind, [...(kinds.get(kind) ?? []), part]);
+  }
+  return [...kinds].map(([kind, of]) => groupOf(kind, of));
+}
+
+/** "2 dosya düzenlendi, 4 komut çalıştırıldı"; a single step says its own name. */
 export function stepSummary(parts: readonly GroupPart[]): { text: string; failed: string | null; stopped: boolean } {
   const tools = parts.flatMap((part) => (part.kind === 'tool' ? [part.entry] : []));
   const failures = tools.filter((entry) => entry.status === 'error').length;
@@ -30,8 +67,18 @@ export function stepSummary(parts: readonly GroupPart[]): { text: string; failed
   const stopped = tools.some((entry) => entry.status === 'stopped');
   if (tools.length === 0) return { text: 'Düşündü', failed, stopped };
   if (tools.length === 1) return { text: named(tools[0]!), failed, stopped };
-  const edited = new Set(tools.filter((entry) => entry.kind === 'edit' && entry.status === 'done').map((entry) => fileOf(entry) ?? entry.key)).size;
-  return { text: `${tools.length} adım${edited > 0 ? `, ${edited} dosya düzenlendi` : ''}`, failed, stopped };
+  const groups = stepGroups(parts).filter((group) => group.kind !== 'thinking').sort((left, right) => WEIGHT.indexOf(left.kind) - WEIGHT.indexOf(right.kind));
+  return { text: groups.map((group) => group.title).join(', '), failed, stopped };
+}
+
+/** The bot's own words right above a run of steps: what the steps were for. */
+export function saidAbove(rows: readonly ChatRow[], key: string): string | undefined {
+  for (let at = rows.findIndex((row) => row.key === key) - 1; at >= 0; at -= 1) {
+    const row = rows[at]!;
+    if (row.kind === 'text') return row.source === undefined ? row.text : undefined;
+    if (row.kind === 'user') return undefined;
+  }
+  return undefined;
 }
 
 /** The line under a step's name in the sheet. */

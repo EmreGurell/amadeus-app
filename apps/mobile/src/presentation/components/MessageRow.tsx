@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { Animated, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { font, sans } from '../font.ts';
-import type { AnswerQuestion, DecideApproval } from '../../domain/chat-transport.ts';
+import type { AnswerQuestion, ApprovalDecisionChoice, DecideApproval } from '../../domain/chat-transport.ts';
+import { confirmOwner } from '../confirm-owner.ts';
 import { QuestionCard } from './QuestionCard.tsx';
 import { PluginInstallCard } from './PluginInstallCard.tsx';
 import type { ApprovalCardModel } from '../approval-card-model.ts';
@@ -9,6 +10,7 @@ import type { ChatRow, TodoCard as TodoCardModel } from '../chat-view-model.ts';
 import { colors, radius, spacing, typography } from '../theme.ts';
 import { Button } from './Button.tsx';
 import { Icon } from './Icon.tsx';
+import { LiveText } from './LiveText.tsx';
 import { MarkdownText } from './MarkdownText.tsx';
 import { PlanApprovalCard } from './PlanApprovalCard.tsx';
 import { Steps } from './Steps.tsx';
@@ -48,16 +50,21 @@ function TodoCard({ card }: { card: TodoCardModel }) {
   </View>;
 }
 
-// A tool waiting for the person's answer. Only "once" and "deny" are offered on the phone.
+// A tool waiting for the person's answer. A lasting yes asks who is holding the phone first.
 function ApprovalCard({ card, onDecide }: {
   card: ApprovalCardModel;
   onDecide?: DecideApproval;
 }) {
   const [sending, setSending] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const answer = (decision: 'once' | 'deny') => {
+  const answer = (decision: ApprovalDecisionChoice) => {
     setSending(true);
     Promise.resolve(onDecide?.(card.approvalId, decision)).finally(() => setSending(false));
+  };
+  const always = async () => {
+    setSending(true);
+    if (await confirmOwner('Bu izni kalıcı olarak ver')) answer('always');
+    else setSending(false);
   };
   if (card.decision) {
     return <View style={styles.decidedRow}>
@@ -97,6 +104,10 @@ function ApprovalCard({ card, onDecide }: {
       <Button label="Reddet" variant="outline" disabled={sending} style={styles.action} onPress={() => answer('deny')} />
       <Button label="Sadece bu seferlik" disabled={sending} style={styles.mainAction} onPress={() => answer('once')} />
     </View>
+    {card.always && <>
+      <Button label="Her zaman izin ver" variant="outline" disabled={sending} onPress={() => void always()} />
+      {card.always.note && <Text style={styles.cardNote}>{card.always.note}</Text>}
+    </>}
     {card.onceOnlyNote && <Text style={styles.cardNote}>
       {`Bu komut yalnız tek seferlik onaylanabilir.${card.alwaysUnavailableReason ? ` Neden: ${card.alwaysUnavailableReason}` : ''}`}
     </Text>}
@@ -110,8 +121,12 @@ const withSource = (source: string | undefined, text: string) =>
 
 // ChatGPT-like: the person's messages in a soft bubble on the right, the
 // assistant's text unframed; tools and thinking collapse to one muted line.
-export function MessageRow({ row, onDecide, onAnswer, onReveal }: {
+export function MessageRow({ row, onDecide, onAnswer, onReveal, live = false, after, onWritten, said }: {
   row: ChatRow; onDecide?: DecideApproval; onAnswer?: AnswerQuestion; onReveal?: () => void;
+  // A text only: it comes in now (LiveText), and what stands under it.
+  live?: boolean; after?: ReactNode; onWritten?: () => void;
+  // Steps only: the bot's words above them.
+  said?: string;
 }) {
   switch (row.kind) {
     case 'user': return <View style={styles.userWrap}>
@@ -123,9 +138,9 @@ export function MessageRow({ row, onDecide, onAnswer, onReveal }: {
       <View style={styles.user}><Text selectable style={styles.userText}>{row.text}</Text></View>
     </View>;
     case 'text': return row.source
-      ? <View><Text selectable style={styles.source}>{row.source}</Text><MarkdownText text={row.text} /></View>
-      : <MarkdownText text={row.text} />;
-    case 'thinking': return <Steps parts={[{ key: row.key, kind: 'thinking', text: row.text, streaming: row.streaming }]} />;
+      ? <View style={styles.answer}><View><Text selectable style={styles.source}>{row.source}</Text><MarkdownText text={row.text} /></View>{after}</View>
+      : <View style={styles.answer}><LiveText text={row.text} live={live} after={after} onWritten={onWritten} /></View>;
+    case 'thinking': return <Steps parts={[{ key: row.key, kind: 'thinking', text: row.text, streaming: row.streaming }]} said={said} />;
     // Desktop user-notice-line.tsx: a small bell, the title in medium weight, the plain text and the time.
     case 'notice': return <View style={styles.notice}>
       <View style={styles.noticeIcon}><Icon name="Bell" size={18} color={colors.textDim} /></View>
@@ -164,13 +179,13 @@ export function MessageRow({ row, onDecide, onAnswer, onReveal }: {
     </View>;
     case 'stopped': return <Text selectable style={styles.stopped}>{row.text}</Text>;
     case 'error': return <Text selectable style={styles.error}>{row.text}</Text>;
-    case 'tool': return <Steps parts={[{ key: row.key, kind: 'tool', entry: row.entry }]} />;
+    case 'tool': return <Steps parts={[{ key: row.key, kind: 'tool', entry: row.entry }]} said={said} />;
     case 'approval': return <ApprovalCard card={row.card} onDecide={onDecide} />;
     case 'plan': return <PlanApprovalCard card={row.card} onDecide={onDecide} onReveal={onReveal} />;
     case 'question': return <QuestionCard card={row.card} onAnswer={onAnswer} onReveal={onReveal} />;
     case 'plugin_install': return <PluginInstallCard card={row.card} onAnswer={onAnswer} />;
     case 'todo': return <TodoCard card={row.card} />;
-    case 'tools': return <Steps parts={row.parts} />;
+    case 'tools': return <Steps parts={row.parts} said={said} />;
     // Said in the chat's own menu (ChatMenu), not between the messages.
     case 'context': return null;
   }
@@ -181,6 +196,7 @@ const plain = { fontFamily: font.sans, fontSize: typography.fontSize.base, lineH
 const code = { fontFamily: font.mono, fontSize: 13, lineHeight: 19 } as const;
 
 const styles = StyleSheet.create({
+  answer: { gap: spacing.sm },
   card: { backgroundColor: colors.surface, borderRadius: radius['2xl'], padding: spacing.lg, gap: spacing.md },
   cardHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   cardTitle: { flex: 1, color: colors.foreground, ...plain, ...sans('500') },

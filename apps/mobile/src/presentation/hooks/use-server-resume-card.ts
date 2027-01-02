@@ -19,7 +19,7 @@ export function useAppActive(): boolean {
   return active;
 }
 
-// Whether the chat screen has focus. Leaving it lets a watched server turn go (ChatSession.detach) and puts its limit
+// Whether the chat screen has focus. Leaving it lets a watched server turn go (ChatSession.detachWatched) and puts its limit
 // card back; the card must not bring the turn in again behind the next screen, only when the chat is shown again.
 export function useScreenFocused(): boolean {
   const [focused, setFocused] = useState(true);

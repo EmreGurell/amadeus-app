@@ -96,6 +96,16 @@ describe('ChatService', () => {
     });
   });
 
+  describe('rename', () => {
+    it('takes a new name, trimmed and no longer than a title, and leaves the rest alone', () => {
+      const row = service.create({ brand: 'claude', cli_session_id: 'name', title: 'Eski' });
+      expect(service.updateSession(row.id, { title: '  Yeni ad ' })).toEqual({ ...row, title: 'Yeni ad' });
+      expect(service.updateSession(row.id, { title: 'x'.repeat(80) }).title).toHaveLength(60);
+      expect(() => service.updateSession(row.id, { title: '  ' })).toThrow(BadRequestException);
+      expect(() => service.updateSession(row.id, { title: 5 })).toThrow(BadRequestException);
+    });
+  });
+
   describe('session account (H8.5b: a chat moved to another account)', () => {
     it('follows the account of a brand chat and leaves the rest of the row alone', () => {
       const row = service.create({ brand: 'claude', cli_session_id: 'acct', title: 'Acct', account_id: 'claude-1', model: 'sonnet' });

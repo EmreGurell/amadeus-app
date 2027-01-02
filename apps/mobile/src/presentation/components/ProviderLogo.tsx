@@ -169,15 +169,16 @@ function providerLogo(logoId: string | undefined) {
 }
 
 // SidebarChatBrand: 16px slot / 14px mark; larger slots use the desktop round plate.
-export function ProviderLogo({ brand, size = 16 }: { brand?: string | null; size?: number }) {
+// `plain`: the mark alone, as large as it is asked for.
+export function ProviderLogo({ brand, size = 16, plain = false }: { brand?: string | null; size?: number; plain?: boolean }) {
   const provider = providerBrand(brand);
   const Logo = providerLogo(provider?.logo_id);
-  const large = size > 16;
+  const large = size > 16 && !plain;
   return <View testID="chat-brand-slot" accessible accessibilityRole="image"
     accessibilityLabel={provider?.label ?? UNKNOWN_PROVIDER_LABEL}
     style={[styles.slot, { width: size, height: size }, large && styles.plate]}>
-    {Logo ? <Logo size={large ? Math.round(size * 0.55) : 14} />
-      : <Icon name="MessageSquare" size={large ? Math.round(size * 0.5) : 14} color={colors.mutedForeground} />}
+    {Logo ? <Logo size={plain ? size : large ? Math.round(size * 0.55) : 14} />
+      : <Icon name="MessageSquare" size={plain ? size : large ? Math.round(size * 0.5) : 14} color={colors.mutedForeground} />}
   </View>;
 }
 

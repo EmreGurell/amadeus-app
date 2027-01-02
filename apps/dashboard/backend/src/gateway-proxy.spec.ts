@@ -239,6 +239,7 @@ describe('gateway proxy', () => {
       ['POST', '/gateway/v1/chat/turns/t1/cancel'],
       ['POST', '/gateway/v1/chat/turns/t1/ack'],
       ['POST', '/gateway/v1/harness/approvals/a1'],
+      ['GET', '/gateway/v1/chat/approval-mode?cli_session_id=c1'],
       ['GET', '/gateway/v1/chat/subagents?session_id=s'],
       ['POST', '/gateway/v1/rooms/r1/agents/coder/interrupt'],
       ['GET', '/gateway/v1/chat/attachment-capabilities'],
@@ -263,8 +264,8 @@ describe('gateway proxy', () => {
     });
 
     it.each([
-      ['POST', '/gateway/v1/chat/approval-mode'],
-      ['GET', '/gateway/v1/chat/approval-mode'],
+      ['PUT', '/gateway/v1/chat/approval-mode'],
+      ['POST', '/gateway/v1/chat/permission-preset'],
       ['POST', '/gateway/v1/models'],
       ['DELETE', '/gateway/v1/models'],
       ['GET', '/gateway/v1/models/'],
@@ -333,7 +334,7 @@ describe('gateway proxy', () => {
       },
     );
 
-    it.each(['full_auto', 'auto_risky', 'FULL_AUTO', 'bogus', 1, true])(
+    it.each(['FULL_AUTO', 'plan', 'bogus', 1, true])(
       'refuses a device chat turn that sets approval_mode %p',
       async (mode) => {
         await start();
@@ -369,11 +370,13 @@ describe('gateway proxy', () => {
       },
     );
 
-    it('forwards a device chat turn body unchanged when the mode is ask or absent', async () => {
+    it('forwards a device chat turn body unchanged when the mode is a known one or absent', async () => {
       await start();
       for (const extra of [
         {},
         { approval_mode: 'ask' },
+        { approval_mode: 'auto_risky' },
+        { approval_mode: 'full_auto' },
         { approval_mode: '' },
       ]) {
         seen = [];
@@ -392,7 +395,40 @@ describe('gateway proxy', () => {
       }
     });
 
-    it.each(['once', 'deny'])(
+    it.each([
+      [200, '{"session_id":"chat-stream:1","mode":"ask"}'],
+      [200, '{"session_id":"chat-stream:1","mode":"auto_risky"}'],
+      [200, '{"session_id":"chat-stream:1","mode":"full_auto"}'],
+      [403, ''],
+      [403, '[]'],
+      [403, '{"session_id":"s"}'],
+      [403, '{"mode":"ask"}'],
+      [403, '{"session_id":"","mode":"ask"}'],
+      [403, '{"session_id":7,"mode":"ask"}'],
+      [403, '{"session_id":"s","mode":"plan"}'],
+      [403, '{"session_id":"s","mode":"ask","extra":1}'],
+      [403, '{"session_id":"s","mode":"ask","MODE":"full_auto"}'],
+    ])(
+      'answers %i to a device mode change with the body %s',
+      async (status, body) => {
+        await start();
+        const res = await request(
+          frontPort,
+          {
+            method: 'POST',
+            path: '/gateway/v1/chat/approval-mode',
+            headers: device,
+          },
+          body,
+        );
+        expect(res.status).toBe(status);
+        expect(seen.map((call) => call.body.toString('utf8'))).toEqual(
+          status === 200 ? [body] : [],
+        );
+      },
+    );
+
+    it.each(['once', 'always', 'deny'])(
       'lets a device answer an approval with %s',
       async (decision) => {
         await start();
@@ -433,9 +469,9 @@ describe('gateway proxy', () => {
     });
 
     it.each([
-      JSON.stringify({ decision: 'always' }),
       JSON.stringify({ decision: 'session' }),
       JSON.stringify({ decision: 'always', mode: 'default' }),
+      JSON.stringify({ decision: 'always', message: 'note' }),
       JSON.stringify({ decision: 'session', message: 'note' }),
       JSON.stringify({ decision: 'deny', mode: 'default' }),
       JSON.stringify({ decision: 'deny', mode: 'acceptEdits' }),
@@ -638,7 +674,10 @@ describe('gateway proxy', () => {
         );
         if (res.status === 200) {
           // Forwarded only in a form with one unambiguous value.
-          expect(seen[0].body.toString('utf8')).not.toMatch(/full_auto/);
+          const keys = topLevelKeys(seen[0].body.toString('utf8'))!;
+          expect(keys.filter((key) => /approval/i.test(key))).toEqual([
+            'approval_mode',
+          ]);
         } else {
           expect(res.status).toBe(403);
           expect(seen).toHaveLength(0);
@@ -670,7 +709,11 @@ describe('gateway proxy', () => {
           body,
         );
         if (res.status === 200) {
-          expect(seen[0].body.toString('utf8')).not.toMatch(/always|session/);
+          const keys = topLevelKeys(seen[0].body.toString('utf8'))!;
+          expect(new Set(keys.map((key) => key.toLowerCase())).size).toBe(
+            keys.length,
+          );
+          expect(keys).toContain('decision');
         } else {
           expect(res.status).toBe(403);
           expect(seen).toHaveLength(0);
@@ -713,7 +756,7 @@ describe('gateway proxy', () => {
       });
       await request(frontPort, {
         method: 'POST',
-        path: '/gateway/v1/chat/approval-mode',
+        path: '/gateway/v1/chat/permission-preset',
         headers: device,
       });
       const lines = (log.mock.calls as unknown[][]).map((call) =>
@@ -721,7 +764,7 @@ describe('gateway proxy', () => {
       );
       expect(lines).toEqual([
         'device "phone" called GET /v1/chat/turns',
-        'device "phone" refused POST /v1/chat/approval-mode',
+        'device "phone" refused POST /v1/chat/permission-preset',
       ]);
     });
 

@@ -1,14 +1,14 @@
 import { useRouter } from 'expo-router';
+import { APPROVAL_MODES, approvalModeLabel, widensApproval } from '../../domain/approval-mode.ts';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Keyboard, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { findActiveUsageLimit, SERVER_RESUME_PROMPT, type TranscriptItem } from '@amadeus/chat-core';
 import { appChatIdFor, placeOfConfig } from '../../domain/places.ts';
-import type { Agent, ChatSessionRecord, MobileConnectionConfig, PickedFile, PromptSkill } from '../../domain/entities.ts';
-import { avatarFor } from '../agent-avatar-model.ts';
+import type { Agent, ApprovalMode, ChatSessionRecord, MobileConnectionConfig, PickedFile, PromptSkill } from '../../domain/entities.ts';
+import { avatarFor, chatRowAvatar } from '../agent-avatar-model.ts';
 import { toChatRows } from '../chat-view-model.ts';
 import { font } from '../font.ts';
-import { useDrawer } from '../drawer-context.ts';
 import { useKeyboardOpen } from '../hooks/use-keyboard-open.ts';
 import { useAgents } from '../hooks/use-agents.ts';
 import { useAppActive, useScreenFocused, useServerOwnsResume } from '../hooks/use-server-resume-card.ts';
@@ -23,7 +23,10 @@ import { useStoredAgentCheck } from '../hooks/use-stored-agent-check.ts';
 import { useSubagentNotices } from '../hooks/use-subagent-notices.ts';
 import { agentEffortOptions, nativeAgentEfforts } from '../../application/native-agent-effort.ts';
 import type { StoredAgentCheck } from '../../application/chat-request.ts';
-import { container } from '../container.ts';
+import { container, unread } from '../container.ts';
+import { confirmOwner } from '../confirm-owner.ts';
+import { ChatSheet } from './ChatSheet.tsx';
+import { chatHref } from './sidebar/SidebarSections.tsx';
 import { pickDocuments, pickPhotos } from '../pick-files.ts';
 import { useStoredChat } from '../hooks/use-stored-chat.ts';
 import { createAttachmentDrafts, type AttachmentDrafts } from '../../application/attachment-drafts.ts';
@@ -68,6 +71,8 @@ interface ConversationProps {
   // Under the greeting: the project or the computer a new chat belongs to.
   place?: string;
   onNewChat: () => void;
+  // Reads the stored chat again (its project changed).
+  onReload?: () => void;
   // New chats only: what can be picked before the first message, and what to do with the choice.
   agents?: Agent[];
   // False while the agent list is still loading: a stored chat's target (and so its skills) is not known yet.
@@ -93,25 +98,26 @@ interface ComposerState {
   setDraft: (text: string) => void;
   chosen: PromptSkill[];
   setChosen: (skills: PromptSkill[]) => void;
+  // The approval mode chosen on this screen; null: the chat's or the bot's own.
+  mode: ApprovalMode | null;
+  setMode: (mode: ApprovalMode | null) => void;
   // Files for the next message; they survive a target change like the draft does.
   drafts: AttachmentDrafts;
 }
 function useComposerState(config: MobileConnectionConfig): ComposerState {
   const [draft, setDraft] = useState('');
   const [chosen, setChosen] = useState<PromptSkill[]>([]);
+  const [mode, setMode] = useState<ApprovalMode | null>(null);
   const configRef = useRef(config);
   configRef.current = config;
   const [drafts] = useState(() => createAttachmentDrafts({ repository: container.attachments, getConfig: () => configRef.current }));
   // Leaving the chat screen for good: files uploaded for a message that was never sent go back to the gateway.
   useEffect(() => () => drafts.dispose(), [drafts]);
-  return { draft, setDraft, chosen, setChosen, drafts };
+  return { draft, setDraft, chosen, setChosen, mode, setMode, drafts };
 }
 
-// Approval mode is fixed for a phone: devices may only run in the gateway's default, which asks for every permission.
-const APPROVAL_MODE_TEXT = { label: 'Onay modu', detail: 'Her seferinde sor' };
-
 // Header, messages, status lines and composer for one live conversation.
-function Conversation({ config, record, workdir = null, history, target, title, answers, place, onNewChat, agents = [], agentsReady = true, agentsFailed = false, agentCheck, onPickTarget, catalogs, composer, chatProject, draftScope = 'draft:0' }: ConversationProps) {
+function Conversation({ config, record, workdir = null, history, target, title, answers, place, onNewChat, onReload, agents = [], agentsReady = true, agentsFailed = false, agentCheck, onPickTarget, catalogs, composer, chatProject, draftScope = 'draft:0' }: ConversationProps) {
   const { draft, setDraft: onDraftChange, chosen, setChosen, drafts } = composer;
   const { items: files, uploading, failed } = useAttachmentDrafts(drafts);
   const [plusOpen, setPlusOpen] = useState(false);
@@ -130,7 +136,12 @@ function Conversation({ config, record, workdir = null, history, target, title, 
   useEffect(() => () => unlinkPlanMode(draftScope), [draftScope]);
   // Re-renders when the server's provider catalog replaces the built-in native brand list (plan mode, effort below).
   useNativeBrands(config);
-  const { session, state, persister } = useChatConversation({ config, record, workdir, history, target, chatProject, planScope, brand, agentChat, agentCheck });
+  // Most specific first, as on the desktop (chat-approval-default.ts).
+  const botMode = (target?.kind === 'agent' ? target.agent : agents.find((agent) => agent.id === record?.agentId))?.approvalMode;
+  const approvalMode = composer.mode ?? record?.approvalMode ?? botMode ?? 'ask';
+  const modeNow = useRef(approvalMode);
+  modeNow.current = approvalMode;
+  const { session, state, persister } = useChatConversation({ approvalMode: () => modeNow.current, config, record, workdir, history, target, chatProject, planScope, brand, agentChat, agentCheck });
   // A usage limit at the end of the chat: its card above the composer (VPS-3). A limit already in the loaded history is
   // not "live" (its reset time was not seen now); the time a limit was first seen places a wall-clock reset text.
   const appActive = useAppActive();
@@ -140,7 +151,6 @@ function Conversation({ config, record, workdir = null, history, target, title, 
   useEffect(() => { if (!appActive) session.detachWatched(); }, [appActive, session]);
   const resumeOwner = useServerOwnsResume(config, appActive);
   const screenFocused = useScreenFocused();
-  const { isOpen: drawerOpen } = useDrawer();
   const [historyIds] = useState(() => new Set(history.map((item) => item.id)));
   const seenAt = useRef(new Map<string, Date>());
   const limit = useMemo(() => (state.streaming ? null : findActiveUsageLimit(state.transcript.items)),
@@ -149,6 +159,8 @@ function Conversation({ config, record, workdir = null, history, target, title, 
   const planMode = useSyncExternalStore(subscribePlanMode, () => readPlanMode(planScope));
   // A saved chat's stored choice loads asynchronously; it counts as off until then.
   useEffect(() => { void loadPlanMode(planScope); }, [planScope]);
+  const [modeOpen, setModeOpen] = useState(false);
+  const [modeError, setModeError] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [effortOpen, setEffortOpen] = useState(false);
   const [scrollTo, setScrollTo] = useState<ScrollTarget | null>(null);
@@ -181,6 +193,37 @@ function Conversation({ config, record, workdir = null, history, target, title, 
     setChosen(kept);
     setSkillNotice(removalNotice(removed.map((skill) => skill.name)));
   }, [skillsReady, eligibleSkills, chosen, setChosen, removalNotice]);
+  // Whether anything new here was seen: while the chat is in front, and once more as it goes.
+  const savedId = persister.sessionId;
+  useEffect(() => {
+    if (savedId === null || !appActive || !screenFocused) return;
+    const mark = () => unread.markSeen(appChatIdFor(config, savedId), record ?? undefined);
+    mark();
+    return mark;
+  }, [savedId, appActive, screenFocused, state.streaming]);
+  // More freedom asks who is holding the phone; the choice is kept with the chat and reaches a turn already going.
+  const pickMode = async (next: ApprovalMode) => {
+    setModeOpen(false);
+    const before = modeNow.current;
+    if (next === before) return;
+    if (widensApproval(before, next)) {
+      await new Promise((resolve) => setTimeout(resolve, SHEET_SWAP_MS));
+      if (!await confirmOwner(`Onay modunu "${approvalModeLabel(next)}" yap`)) return;
+    }
+    setModeError(null);
+    composer.setMode(next);
+    try {
+      if (persister.sessionId !== null) await container.chatLibrary.updateSession(config, persister.sessionId, { approvalMode: next });
+    } catch {
+      composer.setMode(before);
+      setModeError('Onay modu değiştirilemedi. Karşı taraftaki Amadeus eski olabilir.');
+      return;
+    }
+    const running = session.getState();
+    if (!running.streaming || !running.cliSessionId) return;
+    await container.chatTransport.setApprovalMode?.(config, running.cliSessionId, next)
+      .catch(() => setModeError('Çalışan iş eski onay moduyla sürebilir. Yeni mod sonraki mesajda geçerli.'));
+  };
   const submit = () => {
     void ensureNotificationPermission();
     // Like desktop preparePrompt: the text leads with `/name` tokens for exactly the skill ids that go out.
@@ -231,8 +274,8 @@ function Conversation({ config, record, workdir = null, history, target, title, 
       commands.push({ id: 'effort', label: 'Akıl yürütme', detail: currentEffort ? effortTitle(currentEffort) : 'Varsayılan',
         onPress: () => { onDraftChange(''); setEffortOpen(true); } });
     }
-    if (matchesSlashQuery([APPROVAL_MODE_TEXT.label, APPROVAL_MODE_TEXT.detail], query)) {
-      commands.push({ id: 'approval-mode', label: APPROVAL_MODE_TEXT.label, detail: APPROVAL_MODE_TEXT.detail });
+    if (matchesSlashQuery(['Onay modu', ...APPROVAL_MODES.map((mode) => mode.label)], query)) {
+      commands.push({ id: 'approval-mode', label: 'Onay modu', detail: approvalModeLabel(approvalMode), onPress: () => { onDraftChange(''); setModeOpen(true); } });
     }
     if (commands.length > 0) groups.push({ title: 'Komutlar', options: commands });
     const options = pickableSkills(eligibleSkills, query, chosen.map((skill) => skill.id)).map((skill) => ({
@@ -241,13 +284,15 @@ function Conversation({ config, record, workdir = null, history, target, title, 
     }));
     if (options.length > 0) groups.push({ title: 'Beceriler', options });
     return groups;
-  }, [query, canPick, efforts.length, currentEffort, eligibleSkills, chosen, onDraftChange]);
+  }, [query, canPick, efforts.length, currentEffort, approvalMode, eligibleSkills, chosen, onDraftChange]);
   const words = target ? targetWords(target, brandTarget && catalogs ? catalogs.catalogs[brandTarget.brand] ?? null : null) : answers;
   const pickEffort = (effort?: string) => {
     setEffortOpen(false);
     if (brandTarget) { const { effort: _dropped, ...rest } = brandTarget; onPickTarget?.(effort ? { ...rest, effort } : rest); }
     else if (agentTarget) onPickTarget?.({ kind: 'agent', agent: agentTarget.agent, ...(effort ? { effort } : {}) });
   };
+  const botId = record ? record.agentId : target?.kind === 'agent' ? target.agent.id : null;
+  const face = chatRowAvatar(botId, (agentId) => avatarFor({ agents: target?.kind === 'agent' ? [target.agent] : agents, config, agentId }));
   const fresh = rows.length === 0;
   const top = insets.top + 54;
   return <SafeAreaView style={styles.root} edges={['bottom']}>
@@ -255,7 +300,7 @@ function Conversation({ config, record, workdir = null, history, target, title, 
       {!fresh ? <MessageList rows={rows} busy={state.streaming} top={top} scrollTo={scrollTo} onDecide={(id, decision, answer) => session.decide(id, decision, answer)}
         onAnswer={(id, body) => session.answer(id, body)} onRetry={canSend ? (question) => void askAgain(question) : undefined} />
         : record ? <View style={styles.fill} />
-          : <HomeGreeting moving={appActive && screenFocused && !drawerOpen} small={keyboardOpen} note={place} avatar={agentTarget ? avatarFor({ agents, config, agentId: agentTarget.agent.id }) : null} />}
+          : <HomeGreeting typing={keyboardOpen} note={place} />}
       <View style={styles.dock} onLayout={(event) => setDockHeight(event.nativeEvent.layout.height)}>
         {limit && <UsageLimitSection key={limit.id} config={config} limit={limit} brand={brand || undefined}
           live={!historyIds.has(limit.id)} observedAt={seenAt.current.get(limit.id)!} owns={resumeOwner.owns} active={appActive && screenFocused}
@@ -268,8 +313,10 @@ function Conversation({ config, record, workdir = null, history, target, title, 
         <PendingApprovalStrip count={pending.length} onView={() => setScrollTo({ key: pending[0]!.key, nonce: Date.now() })} />
         {state.cliSessionId && <SubagentNotices config={config} agents={agents} cliSessionId={state.cliSessionId} chatId={record ? appChatIdFor(config, record.id) : null} />}
         {state.persistError && <Text style={styles.error}>Kaydedilemedi: {state.persistError}</Text>}
+        {state.watching && <Text style={styles.note}>Başka bir yerde başlatıldı, soru iş bitince görünür</Text>}
         {state.queue.length > 0 && <Text style={styles.note}>{state.queue.length} mesaj sırada</Text>}
         <SlashPanel groups={slashGroups} />
+        {modeError && <Text accessibilityRole="alert" style={styles.error}>{modeError}</Text>}
         {skillNotice && <Text style={styles.note}>{skillNotice}</Text>}
         {chosen.length > 0 && <View style={styles.chips}>
           {chosen.map((skill) => <TouchableOpacity key={skill.id} accessibilityRole="button" accessibilityLabel={`${skill.name} becerisini kaldır`}
@@ -281,7 +328,7 @@ function Conversation({ config, record, workdir = null, history, target, title, 
         <AttachmentChips items={files} onRemove={(key) => drafts.remove(key)} />
         <Composer value={draft} onChangeText={onDraftChange} onSubmit={submit} onStop={() => session.stop()}
           onPlus={canSend ? () => { Keyboard.dismiss(); setPlusOpen(true); } : undefined} plusOpen={plusOpen}
-          model={words ? { ...words, ...(canPick ? { onPress: () => { Keyboard.dismiss(); setPickerOpen(true); } } : {}) } : canPick ? { name: 'Model seç', onPress: () => setPickerOpen(true) } : undefined}
+          model={words ? { ...words, ...(brand ? { brand } : {}), avatar: face, ...(canPick ? { onPress: () => { Keyboard.dismiss(); setPickerOpen(true); } } : {}) } : canPick ? { name: 'Model seç', onPress: () => setPickerOpen(true) } : undefined}
           planMode={planMode && canSend && planModeAvailable(brand, agentChat)} onPlanOff={() => writePlanMode(planScope, false)} sendBlocked={uploading || failed}
           streaming={state.streaming} disabled={!canSend} placeholder={ollama ? 'Ollama sohbeti burada yazılamaz' : !canSend ? 'Model seçilmedi' : fresh ? 'Mesaj yaz' : 'Yanıtla'} />
       </View>
@@ -289,19 +336,27 @@ function Conversation({ config, record, workdir = null, history, target, title, 
     </KeyboardAware>
     <View pointerEvents="none" style={[styles.statusStrip, { height: insets.top }]} />
     <View pointerEvents="box-none" style={[styles.top, { top: insets.top + spacing.xs }]}>
-      <TopButtons actions={fresh && !record ? [{ icon: icons.search, label: 'Ara', onPress: () => router.push('/ara' as never) }]
+      <TopButtons actions={fresh && !record ? [{ icon: icons.search, label: 'Ara', onPress: () => router.push('/sohbetler?ara=1' as never) }]
         : [{ icon: 'SquarePen', label: 'Yeni sohbet', onPress: onNewChat }, { icon: icons.more, label: 'Diğer', onPress: () => { Keyboard.dismiss(); setMenuOpen(true); } }]} />
     </View>
     {plusOpen && <PlusMenu bottom={insets.bottom + TAB_HEIGHT + dockHeight + spacing.sm} onClose={() => setPlusOpen(false)}
       onPhoto={() => addFiles(() => pickPhotos(MAX_ATTACHMENTS_PER_MESSAGE))} onFile={() => addFiles(pickDocuments)}
-      onSkills={() => { ensureLoaded(); setSkillsOpen(true); }} approval={APPROVAL_MODE_TEXT.detail}
+      onSkills={() => { ensureLoaded(); setSkillsOpen(true); }} approval={{ label: approvalModeLabel(approvalMode), onPress: () => setModeOpen(true) }}
       plan={planModeAvailable(brand, agentChat) ? { on: planMode, onChange: (on) => writePlanMode(planScope, on) } : undefined} />}
     <BottomSheet visible={skillsOpen} title="Beceriler" onClose={() => setSkillsOpen(false)}>
       {pickable.length === 0 ? <Text style={styles.note}>Bu sohbette kullanılabilecek beceri yok</Text>
         : <SheetGroup>{pickable.map((skill) => <SheetRow key={skill.id} label={skill.name} detail={skill.description}
           onPress={() => { setSkillNotice(null); setChosen([...chosen, skill]); setSkillsOpen(false); }} />)}</SheetGroup>}
     </BottomSheet>
-    <BottomSheet visible={menuOpen} title={title} onClose={() => setMenuOpen(false)}>
+    <BottomSheet visible={modeOpen} title="Onay modu" onClose={() => setModeOpen(false)}>
+      <SheetGroup>
+        {APPROVAL_MODES.map((mode) => <SheetRow key={mode.id} label={mode.label} detail={mode.detail} detailLines={4} selected={mode.id === approvalMode} onPress={() => void pickMode(mode.id)} />)}
+      </SheetGroup>
+    </BottomSheet>
+    <ChatSheet visible={menuOpen} onClose={() => setMenuOpen(false)} config={config} title={title} busy={state.streaming}
+      chat={savedId === null ? null : { id: savedId, chatProjectId: record ? record.chatProjectId : chatProject?.id ?? null, archivedAt: record?.archivedAt }}
+      onMoved={() => (onReload ? onReload() : savedId !== null && router.replace(chatHref({ id: appChatIdFor(config, savedId), title }) as never))} 
+      onRenamed={(name) => (record ? router.setParams({ title: name }) : savedId !== null && router.replace(chatHref({ id: appChatIdFor(config, savedId), title: name }) as never))} onGone={onNewChat}>
       <SheetGroup>
         {cli && <SheetRow icon="RobotHead" label="Yardımcı botlar" chevron onPress={() => {
           setMenuOpen(false);
@@ -310,9 +365,9 @@ function Conversation({ config, record, workdir = null, history, target, title, 
         {words && <SheetRow icon="Chat" label={words.name} detail={[words.effort, place].filter(Boolean).join(' · ') || undefined} />}
         {usage && <SheetRow icon="Brain" label="Sohbet belleği" trailing={<ContextGauge usage={usage} />} />}
       </SheetGroup>
-    </BottomSheet>
+    </ChatSheet>
     {onPickTarget && catalogs && <TargetSheet visible={pickerOpen} onClose={() => setPickerOpen(false)} agents={agents} current={target}
-      accounts={catalogs.accounts} accountsFailed={catalogs.accountsFailed} catalogs={catalogs.catalogs} status={catalogs.status} ensure={catalogs.ensure}
+      avatarOf={(agentId) => avatarFor({ agents, config, agentId })} accounts={catalogs.accounts} accountsFailed={catalogs.accountsFailed} catalogs={catalogs.catalogs} status={catalogs.status} ensure={catalogs.ensure}
       ensureAccounts={catalogs.ensureAccounts} onSelect={onPickTarget}
       effort={efforts.length > 0 ? { value: currentEffort ? effortTitle(currentEffort) : 'Varsayılan', onOpen: () => { setPickerOpen(false); setTimeout(() => setEffortOpen(true), SHEET_SWAP_MS); } } : undefined}
       agentEfforts={(agent) => nativeAgentEfforts(agent, catalogs.accounts, catalogs.agentCatalogs)} />}
@@ -371,7 +426,7 @@ export function NewChatView({ config, place, project, agentId, onNewChat }: { co
     return next.agent === picked.agent && next.effort === picked.effort ? picked : next;
   }, [picked, agents, catalogs.accounts, catalogs.agentCatalogs]);
   if (status === 'loading') return <Waiting />;
-  if (status === 'error') return <Waiting><LoadFailed title="Ajanlar yüklenemedi" onRetry={retry} /></Waiting>;
+  if (status === 'error') return <Waiting><LoadFailed title={placeOfConfig(config) === 'mac' ? 'Bilgisayarına ulaşılamıyor' : 'Ajanlar yüklenemedi'} onRetry={retry} /></Waiting>;
   const target: ChatTarget | null = reconciled ?? (firstAgent ? { kind: 'agent', agent: firstAgent } : null);
   // A changed target is a new conversation object (it is baked into the session), so the draft lives out here.
   return <Conversation key={targetKey(target)} config={config} record={null} history={[]} target={target}
@@ -403,7 +458,7 @@ export function StoredChatView({ config, sessionId, title: routeTitle, placeName
   const answers = agent ? { name: agent.name } : targetWords({ kind: 'brand', brand: record.brand, ...(record.model ? { model: record.model } : {}),
     ...(record.effort ? { effort: record.effort } : {}) }, null);
   return <Conversation key={sessionId} config={config} record={record} workdir={stored.workdir} history={stored.items} target={null}
-    agents={agents} agentsReady={agentsStatus !== 'loading'} agentsFailed={agentsStatus === 'error'} agentCheck={agentCheck ?? undefined} title={title} answers={answers} place={placeName} composer={composer}
+    agents={agents} agentsReady={agentsStatus !== 'loading'} agentsFailed={agentsStatus === 'error'} agentCheck={agentCheck ?? undefined} title={title} answers={answers} place={placeName} composer={composer} onReload={stored.retry}
     onNewChat={() => router.dismissTo(`/?fresh=${Date.now()}` as never)} />;
 }
 

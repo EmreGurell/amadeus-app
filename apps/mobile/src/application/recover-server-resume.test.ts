@@ -225,7 +225,7 @@ test('leaving the chat while the server turn streams lets it run: no cancel, not
   assert.equal(await recover(), 'attached');
   await flush();
   assert.ok(ids(session.getState().transcript.items).includes(`turn:${FIRED}:2`));
-  session.detach();
+  session.detachWatched();
   // The half copy is taken off the screen; nothing of it was stored.
   assert.deepEqual(ids(session.getState().transcript.items), ids(limitedChat()));
   assert.equal(session.getState().streaming, false);

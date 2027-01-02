@@ -27,7 +27,7 @@ function scripted(turns: Array<(signal?: AbortSignal) => AsyncIterable<ChatStrea
     async resume(_config, turnId, afterSeq) {
       resumeCalls.push({ turnId, afterSeq });
       const next = resumes[resumeCalls.length - 1];
-      if (!next) throw new Error('Sunucu yanıtı: 404');
+      if (!next) throw Object.assign(new Error('Sunucu yanıtı: 404'), { status: 404 });
       return { turnId, events: next() };
     },
   };
@@ -410,7 +410,8 @@ test('every ended turn hands the transcript and CLI session id to persist; failu
   let failNext = false;
   const { transport } = scripted([() => events(turn), () => events(turn)]);
   const session = createChatSession({ transport, getConfig: () => config, newId,
-    persist: async ({ items, cliSessionId }) => {
+    persist: async ({ items, cliSessionId, openTurn }) => {
+      if (openTurn) return;
       saved.push({ kinds: items.map(i => i.kind), cli: cliSessionId });
       if (failNext) throw new Error('kaydedilemedi');
     } });
@@ -444,7 +445,8 @@ test('a bridged turn that moved to another account keeps the last session id and
   session.send('bir');
   await idle(session);
   await new Promise((resolve) => setTimeout(resolve, 5));
-  assert.deepEqual(saved, ['cli-second']);
+  // Once as the answer begins, once at its end.
+  assert.deepEqual(saved, ['cli-second', 'cli-second']);
   assert.ok(kinds(session).includes('fast_warning'));
   session.send('iki');
   await idle(session);

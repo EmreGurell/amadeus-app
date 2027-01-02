@@ -13,7 +13,7 @@ export interface SidebarGroups {
 }
 
 // The last activity, newest first; the id settles equal times so the order is stable (matches the backend and desktop).
-const newestFirst = (left: ChatSessionSummary, right: ChatSessionSummary) =>
+export const newestFirst = (left: ChatSessionSummary, right: ChatSessionSummary) =>
   activityOf(right).localeCompare(activityOf(left)) || right.id - left.id;
 
 // Ported from apps/dashboard-v2's sidebarReposForSessions; moves to chat-core
@@ -21,20 +21,38 @@ const newestFirst = (left: ChatSessionSummary, right: ChatSessionSummary) =>
 // here it stays visible as a loose chat so nothing disappears from the drawer.
 export function groupSidebar(sessions: ChatSessionSummary[], projects: ChatProjectSummary[]): SidebarGroups {
   const known = new Set(projects.map((project) => project.id));
-  const sorted = [...sessions].sort(newestFirst);
+  const sorted = sessions.filter((session) => !session.archivedAt).sort(newestFirst);
   return {
     projects: projects.map((project) => ({ project, sessions: sorted.filter((session) => session.chatProjectId === project.id) })),
     loose: sorted.filter((session) => session.chatProjectId === null || !known.has(session.chatProjectId)),
   };
 }
 
-// The chats of both places in one list. Projects are the active place's; the other place's numbers mean other projects,
-// so its chats stand loose.
-export function chatsOfPlaces(active: Place, chats: Record<Place, ChatSessionSummary[]>): ChatSessionSummary[] {
-  return (['server', 'mac'] as const).flatMap((place) => chats[place].map((chat) => ({
-    ...chat, id: appChatId(place, chat.id), chatProjectId: place === active ? chat.chatProjectId : null,
-  })));
+/** The chats that were put away, newest first. */
+export const archivedChats = (sessions: ChatSessionSummary[]): ChatSessionSummary[] => sessions.filter((session) => session.archivedAt).sort(newestFirst);
+
+// One place's chats under the ids they have in this app.
+export const chatsOfPlace = (place: Place, chats: ChatSessionSummary[]): ChatSessionSummary[] => chats.map((chat) => ({ ...chat, id: appChatId(place, chat.id) }));
+
+export interface ChatDay { title: 'Bugün' | 'Dün' | 'Son 7 gün' | 'Daha eski'; chats: ChatSessionSummary[] }
+
+const dayOf = (date: Date): number => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000;
+
+/** Chats, newest first, under the day they were last used on. */
+export function chatDays(chats: readonly ChatSessionSummary[], now: number): ChatDay[] {
+  const days: ChatDay[] = [];
+  for (const chat of chats) {
+    const ago = dayOf(new Date(now)) - dayOf(new Date(activityOf(chat)));
+    const title = ago <= 0 ? 'Bugün' : ago === 1 ? 'Dün' : ago < 7 ? 'Son 7 gün' : 'Daha eski';
+    const last = days.at(-1);
+    if (last?.title === title) last.chats.push(chat);
+    else days.push({ title, chats: [chat] });
+  }
+  return days;
 }
+
+/** Every chat, in projects or not, newest first. */
+export const allChats = (groups: SidebarGroups): ChatSessionSummary[] => [...groups.projects.flatMap((group) => group.sessions), ...groups.loose].sort(newestFirst);
 
 // The drawer's search: chats whose title contains the query (Turkish-aware,
 // case-insensitive). A project stays when its name matches (with all its

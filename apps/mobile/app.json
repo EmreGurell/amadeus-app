@@ -26,6 +26,7 @@
       "expo-router",
       "expo-notifications",
       "expo-font",
+      ["expo-local-authentication", { "faceIDPermission": "Bir bota sormadan iş yapma izni verirken sen olduğunu doğrulamak için." }],
       "./plugins/with-scene.cjs",
       "./plugins/with-theme-borders.cjs"
     ]

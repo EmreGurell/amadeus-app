@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { ChatSearchHit, VaultSearchResult } from '../domain/entities.ts';
+import type { ChatSearchHit, ChatSessionSummary, VaultSearchResult } from '../domain/entities.ts';
 import type { SidebarStatus } from './hooks/use-sidebar-data.ts';
 import type { SidebarGroups } from './sidebar-model.ts';
 
@@ -8,6 +8,10 @@ export interface SidebarActions {
   refresh: () => void;
   // The lists the side menu, the projects page and the search page share.
   groups: SidebarGroups;
+  // The chats that were put away.
+  archived: ChatSessionSummary[];
+  // Opens what can be done with a chat (ids as in this app) beside the finger at `y`; `after` runs when something was.
+  chatMenu: (chat: ChatSessionSummary, y: number, after?: () => void) => void;
   status: SidebarStatus;
   createProject: () => void;
   // Server-side search over titles and message text.
@@ -17,7 +21,7 @@ export interface SidebarActions {
 }
 
 export const SidebarContext = createContext<SidebarActions>({
-  refresh: () => {}, groups: { projects: [], loose: [] }, status: 'loading', createProject: () => {}, onSearch: async () => [], onVaultSearch: async () => null,
+  refresh: () => {}, groups: { projects: [], loose: [] }, archived: [], chatMenu: () => {}, status: 'loading', createProject: () => {}, onSearch: async () => [], onVaultSearch: async () => null,
 });
 
 export function useSidebarActions(): SidebarActions {

@@ -7,6 +7,9 @@ const ID = '[^/]+';
 const ALLOWED: ReadonlyArray<readonly [string, RegExp]> = [
   ['GET', /^\/chat\/sessions(?:\/search)?$/],
   ['POST', /^\/chat\/sessions$/],
+  // A chat's project, archive and approval mode; and deleting it.
+  ['PATCH', new RegExp(`^/chat/sessions/${ID}$`)],
+  ['DELETE', new RegExp(`^/chat/sessions/${ID}$`)],
   ['GET', new RegExp(`^/chat/sessions/${ID}/messages(?:/snapshot)?$`)],
   ['PATCH', new RegExp(`^/chat/sessions/${ID}/messages$`)],
   ['GET', /^\/chat-projects$/],
@@ -18,6 +21,12 @@ const ALLOWED: ReadonlyArray<readonly [string, RegExp]> = [
   ['GET', /^\/accounts(?:\/providers)?$/],
   ['GET', /^\/(?:agents|skills|projects|tasks)$/],
   ['GET', new RegExp(`^/agents/${ID}/avatar$`)],
+  // Bots: make, change and delete one, give it a skill or take it back.
+  ['POST', /^\/agents$/],
+  ['PUT', new RegExp(`^/agents/${ID}$`)],
+  ['DELETE', new RegExp(`^/agents/${ID}$`)],
+  ['POST', new RegExp(`^/agents/${ID}/skills/${ID}$`)],
+  ['DELETE', new RegExp(`^/agents/${ID}/skills/${ID}$`)],
   ['GET', new RegExp(`^/tasks/${ID}$`)],
   ['GET', /^\/harness\/events$/],
   // Automations: read them, turn one on or off, run one now. What a rule does

@@ -36,10 +36,11 @@ function nodes(root: any): Element[] {
 }
 const sections = renderModule('./components/sidebar/SidebarSections.tsx', {
   react: { useSyncExternalStore: (_subscribe: unknown, snapshot: () => unknown) => snapshot() },
-  'react-native': native, '../Icon.tsx': { Icon: 'Icon' }, '../Section.tsx': { Section: 'Section' },
+  'react-native': native, '../Icon.tsx': { Icon: 'Icon' }, '../AgentAvatar.tsx': { AgentAvatar: 'AgentAvatar' }, '../ProviderLogo.tsx': { ProviderLogo: 'ProviderLogo' }, '../Section.tsx': { Section: 'Section' },
   '../../../application/chat-activity.ts': activity, '../../../domain/places.ts': places,
-  '../../font.ts': { font: {}, sans }, '../../theme.ts': theme, '../../navigation.ts': { icons: { computer: 'Laptop' } },
-  '../../sidebar-model.ts': sidebarModel,
+  '../../font.ts': { font: {}, sans }, '../../theme.ts': theme, '../../navigation.ts': navigation,
+  '../../sidebar-model.ts': sidebarModel, '../Motion.tsx': { tick() {} },
+  '../../container.ts': { unread: { subscribe: () => () => {}, getSnapshot: () => null, isUnread: (chat: { title?: string }) => chat.title === 'Yeni yanıt' } },
   './ChatActivity.tsx': { ChatStatusIndicator: 'Indicator', ProjectActivityBadge: 'Badge' },
 });
 
@@ -47,7 +48,7 @@ test('a chat row is its title with what goes on in it on the right; the label sa
   for (const status of ['idle', 'running', 'awaiting'] as const) {
     activity.chatActivity.set(7, status);
     let href = '';
-    const row = sections.SessionRow({ session: { id: 7, title: 'Sohbet', brand: 'codex' }, active: true, onOpen: (value: string) => { href = value; } });
+    const row = sections.SessionRow({ session: { id: 7, title: 'Sohbet', brand: 'codex' }, avatar: null, active: true, onOpen: (value: string) => { href = value; } });
     assert.ok(flatten(row.props.style).minHeight >= 44);
     assert.equal(flatten(row.props.style).backgroundColor, theme.colors.sidebarActive);
     assert.equal(nodes(row).find((node) => node.type === 'Text')!.props.children, 'Sohbet');
@@ -59,13 +60,22 @@ test('a chat row is its title with what goes on in it on the right; the label sa
   activity.chatActivity.set(7, 'idle');
 });
 
-test('a chat on the computer is marked and says so; one on the server is not', () => {
-  const row = (id: number) => sections.SessionRow({ session: { id, title: 'Sohbet' }, active: false, onOpen() {} });
-  const marks = (root: any) => nodes(root).filter((node) => typeof node.type === 'function').map((node) => node.type(node.props)?.type);
-  const far = row(places.appChatId('mac', 7));
-  assert.equal(far.props.accessibilityLabel, 'Sohbet, Bilgisayarda');
-  assert.ok(marks(far).includes('Icon'));
-  assert.ok(!marks(row(7)).includes('Icon'));
+test('a chat row shows its bot and names it, or the provider of a chat without one', () => {
+  const row = (avatar: object | null) => sections.SessionRow({ session: { id: 7, title: 'Sohbet', brand: 'codex' }, avatar, active: false, onOpen() {} });
+  const bot = row({ kind: 'portrait', name: 'Coder', portrait: 'yazilimci' });
+  assert.equal(bot.props.accessibilityLabel, 'Sohbet, Coder');
+  assert.ok(nodes(bot).some((node) => node.type === 'AgentAvatar'));
+  assert.equal(nodes(row(null)).find((node) => node.type === 'ProviderLogo')!.props.brand, 'codex');
+});
+
+test('an unread chat says so, but not the one on screen; holding a row opens its menu', () => {
+  const session = { id: 8, title: 'Yeni yanıt', brand: 'codex' };
+  const held: unknown[] = [];
+  const row = (active: boolean) => sections.SessionRow({ session, avatar: null, active, onOpen() {}, onMenu: (chat: unknown) => held.push(chat) });
+  assert.equal(row(false).props.accessibilityLabel, 'Yeni yanıt, Okunmamış yanıt');
+  assert.equal(row(true).props.accessibilityLabel, 'Yeni yanıt');
+  row(false).props.onLongPress({ nativeEvent: { pageY: 300 } });
+  assert.deepEqual(held, [session]);
 });
 
 test('a project row counts all its chats once and includes the activity in its label', () => {
@@ -226,15 +236,15 @@ function sidebarHarness(loose: object[] = []) {
   const state: any[] = [];
   let cursor = 0;
   const { Sidebar } = renderModule('./components/sidebar/Sidebar.tsx', {
-    react: { useState: (initial: any) => { const index = cursor++; if (!(index in state)) state[index] = initial; return [state[index], (value: any) => { state[index] = value; }]; } },
+    react: { useEffect() {}, useSyncExternalStore: (_subscribe: unknown, snapshot: () => unknown) => snapshot(), useState: (initial: any) => { const index = cursor++; if (!(index in state)) state[index] = initial; return [state[index], (value: any) => { state[index] = value; }]; } },
     'react-native': { ...native, ScrollView: 'ScrollView' },
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 50, bottom: 34 }) },
-    '../Icon.tsx': { Icon: 'Icon' }, '../Floating.tsx': { FloatingButtons: 'FloatingButtons' }, '../Motion.tsx': { Press: 'Press' },
+    '../Icon.tsx': { Icon: 'Icon' }, '../Floating.tsx': { FloatingButtons: 'FloatingButtons' }, '../Motion.tsx': { Press: 'Press', lift: {} }, '../PopMenu.tsx': { PopMenu: 'PopMenu' }, '../../drawer-context.ts': { useDrawer: () => ({ isOpen: true }) }, '../../../application/chat-activity.ts': activity,
     '../Section.tsx': { Section: 'Section' }, '../Segments.tsx': { Segments: 'Segments' },
-    '../../font.ts': { font: {}, sans }, '../../theme.ts': theme, '../../navigation.ts': navigation, './SidebarSections.tsx': { SessionRow: 'SessionRow', ProjectRow: 'ProjectRow' },
+    '../../font.ts': { font: {}, sans }, '../../theme.ts': theme, '../../navigation.ts': navigation, '../../sidebar-model.ts': sidebarModel, '../../agent-avatar-model.ts': { chatRowAvatar: () => null }, './SidebarSections.tsx': { SessionRow: 'SessionRow', ProjectRow: 'ProjectRow' },
   });
   const went: string[] = [];
-  const props: Record<string, any> = { pathname: '/', groups: { projects: [{ project: { id: 4, name: 'Proje' }, sessions: [] }], loose }, status: 'ready', onClose() {}, onNavigate: (href: string) => went.push(href), onRetry() {}, onCreateProject() {} };
+  const props: Record<string, any> = { pathname: '/', groups: { projects: [{ project: { id: 4, name: 'Proje' }, sessions: [] }], loose }, status: 'ready', onClose() {}, onNavigate: (href: string) => went.push(href), onRetry() {}, onCreateProject() {}, onChatMenu() {}, onRename() {}, onMarkUnread() {}, onArchive: async () => [], onDelete: async () => [] };
   return { props, went, render: () => { cursor = 0; return nodes(Sidebar(props)); } };
 }
 const pressOf = (all: Element[], label: string) => all.find((node) => (node.props.label ?? node.props.accessibilityLabel) === label)!;
@@ -245,7 +255,7 @@ test('the menu leads to settings, search, a new chat and the other pages; its bu
   h.props.onClose = () => { closed += 1; };
   const all = h.render();
   for (const label of ['Ayarlar', 'Ara', 'Yeni sohbet', 'Odalar', 'Notlar', 'Bellek']) pressOf(all, label).props.onPress();
-  assert.deepEqual(h.went, ['/ayarlar', '/ara', '/', '/odalar', '/notlar', '/bellek']);
+  assert.deepEqual(h.went, ['/ayarlar', '/sohbetler?ara=1', '/', '/odalar', '/notlar', '/bellek']);
   const [close] = all.find((node) => node.type === 'FloatingButtons')!.props.actions;
   assert.equal(close.label, 'Kenar çubuğunu kapat');
   close.onPress();
@@ -253,14 +263,50 @@ test('the menu leads to settings, search, a new chat and the other pages; its bu
   assert.equal(all.find((node) => node.type === 'Section')!.props.action.label, 'Yeni proje');
 });
 
-test('a long list shows its first chats, and all of them when asked', () => {
-  const h = sidebarHarness(Array.from({ length: 60 }, (_, id) => ({ id: id + 1, title: `S${id}` })));
+test('a long list shows its first chats, and more at a touch', () => {
+  const h = sidebarHarness(Array.from({ length: 60 }, (_, id) => ({ id: id + 1, title: `S${id}`, createdAt: '2026-01-01T00:00:00Z' })));
   const count = () => h.render().filter((node) => node.type === 'SessionRow').length;
   const first = count();
   assert.ok(first > 0 && first < 60);
-  const more = h.render().find((node) => typeof node.type === 'function' && /Tüm sohbetler/.test(node.props.label))!;
-  more.props.onPress();
+  const more = () => h.render().find((node) => typeof node.type === 'function' && node.props.label === 'Daha fazla göster');
+  more()!.props.onPress();
+  assert.ok(count() > first);
+  while (more()) more()!.props.onPress();
   assert.equal(count(), 60);
+});
+
+test('several chats are chosen and deleted inside the menu; one at work stays out, one that could not go stays chosen', async () => {
+  const h = sidebarHarness([1, 2, 3, 4].map((id) => ({ id, title: `S${id}`, createdAt: '2026-01-01T00:00:00Z' })));
+  activity.chatActivity.set(4, 'running');
+  const rows = () => h.render().filter((node) => node.type === 'SessionRow');
+  const says = (text: string) => h.render().some((node) => node.type === 'Text' && node.props.children === text);
+  const item = (label: string) => h.render().find((node) => node.type === 'PopMenu')!.props.items.find((entry: { label: string }) => entry.label === label);
+  assert.equal(rows()[0]!.props.picked, undefined);
+  let pick!: () => void;
+  h.props.onChatMenu = (_chat: unknown, _y: number, start: () => void) => { pick = start; };
+  rows()[1]!.props.onMenu({ id: 2 }, 300);
+  pick();
+  assert.deepEqual(rows().map((row) => row.props.picked), [false, true, false, false]);
+  assert.ok(says('1 seçili'));
+  assert.equal(pressOf(h.render(), 'Ayarlar'), undefined, 'the bar gives way to the bin');
+  assert.equal(item('Yeniden adlandır').disabled, false);
+  item('Tümünü seç').onPress();
+  assert.deepEqual(rows().map((row) => row.props.picked), [true, true, true, false]);
+  assert.equal(item('Yeniden adlandır').disabled, true);
+  rows()[0]!.props.onPick(1);
+  let asked: number[] = [];
+  h.props.onDelete = async (ids: number[]) => { asked = ids; return null; };
+  pressOf(h.render(), '2 sohbeti sil').props.onPress();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(asked, [2, 3]);
+  assert.ok(says('2 seçili'), 'a changed mind keeps the choice');
+  h.props.onDelete = async () => [3];
+  pressOf(h.render(), '2 sohbeti sil').props.onPress();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(rows().map((row) => row.props.picked), [false, false, true, false]);
+  pressOf(h.render(), 'Seçimi bitir').props.onPress();
+  assert.ok(pressOf(h.render(), 'Ayarlar'));
+  activity.chatActivity.set(4, 'idle');
 });
 
 test('nothing to show is said once it is known, and a failed load can be tried again', () => {
@@ -309,7 +355,7 @@ test('AppDrawer is as wide as the window and tracks size changes', () => {
 const chatRows = renderModule('./components/ChatListRow.tsx', {
   react: { useSyncExternalStore: (_subscribe: unknown, snapshot: () => unknown) => snapshot() }, 'react-native': native,
   '../../application/chat-activity.ts': activity, '../chat-list-row-model.ts': chatListModel,
-  '../font.ts': { font: {}, sans }, '../theme.ts': theme, './SheetRow.tsx': { SheetRow: 'SheetRow' },
+  '../font.ts': { font: {}, sans }, '../theme.ts': theme, './Motion.tsx': { tick() {} }, './SheetRow.tsx': { SheetRow: 'SheetRow' },
   './sidebar/ChatActivity.tsx': { ChatStatusIndicator: 'Indicator' },
 });
 

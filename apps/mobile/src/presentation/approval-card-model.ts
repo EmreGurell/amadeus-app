@@ -1,12 +1,10 @@
 import { approvalDecision } from '../application/chat-activity.ts';
 import {
-  approvalPartRows, approvalSummaryWithoutParts, filesystemPermission, visibleText,
+  approvalPartRows, approvalSummaryWithoutParts, filesystemPermission, permissionLabel, visibleText,
   type ApprovalDecision, type ApprovalPartRow, type TranscriptItem,
 } from '@amadeus/chat-core';
 
-// What an approval card shows, derived from the transcript item. Mirrors the
-// desktop card (message-parts.tsx) with one difference: a phone may only answer
-// "once" or "deny", so there is no "always" action or its coverage note.
+// What an approval card shows, derived from the transcript item, as the desktop card does (message-parts.tsx).
 export interface ApprovalCardModel {
   approvalId: string;
   title: string;
@@ -16,6 +14,8 @@ export interface ApprovalCardModel {
   // Full tool input, behind "Ayrıntılar".
   details: string | null;
   onceOnlyNote: boolean;
+  // What "Her zaman izin ver" would cover; null when the gateway does not offer it.
+  always: { note: string | null } | null;
   // A Bash chain's commands with their state (K2); empty for everything else.
   parts: ApprovalPartRow[];
   // Why the chain can only be approved once, when the gateway said so.
@@ -101,6 +101,15 @@ function decisionText(decision: ApprovalDecision): string {
   }
 }
 
+// A mail is approved one by one (desktop lib/mail-approval.ts).
+const isMail = (tool: string | undefined): boolean => /_gmail_(?:send_reply|send_new|trash_senders|untrash)$/.test(tool ?? '');
+
+function alwaysNote(item: TranscriptItem): string | null {
+  // A chain keeps only the parts that wait for approval, so listing every signature would be wrong.
+  if (item.parts) return 'Her zaman izin ver yalnız onay bekleyen parçaları kaydeder.';
+  return item.signatures?.length ? `Her zaman izin ver şunu kapsar: ${item.signatures.map(permissionLabel).join(', ')}` : null;
+}
+
 export function approvalCardModel(item: TranscriptItem): ApprovalCardModel | null {
   if (item.kind !== 'approval' || !item.approvalId) return null;
   const folder = item.tool === 'fs_access' ? filesystemPermission(item.signatures?.[0] ?? '') : null;
@@ -115,6 +124,7 @@ export function approvalCardModel(item: TranscriptItem): ApprovalCardModel | nul
   return {
     approvalId: item.approvalId, title: title(item.risk, item.tool), target, description,
     details: inputText(item.input), onceOnlyNote: item.onceOnly === true,
+    always: item.onceOnly === false && !isMail(item.tool) ? { note: alwaysNote(item) } : null,
     parts: approvalPartRows(item),
     alwaysUnavailableReason: item.alwaysUnavailableReason ? visibleText(item.alwaysUnavailableReason) : null,
     decision, decisionText: decision ? decisionText(decision) : null,

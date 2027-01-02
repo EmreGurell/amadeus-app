@@ -6,13 +6,19 @@ import { font, sans } from '../font.ts';
 import type { CatalogStatus } from '../hooks/use-model-catalogs.ts';
 import { AGENTS_TAB, filterPickerRows, initialPickerTab, PICKER_BRANDS } from '../model-picker.ts';
 import { colors, spacing, typography } from '../theme.ts';
+import type { AgentAvatarModel } from '../agent-avatar-model.ts';
+import { AgentAvatar } from './AgentAvatar.tsx';
 import { BottomSheet } from './BottomSheet.tsx';
 import { ProviderLogo } from './ProviderLogo.tsx';
 import { SheetGroup, SheetRow } from './SheetRow.tsx';
 import { Icon } from './Icon.tsx';
 
 // Desktop ModelPickerPanel adapted to horizontal tabs; only the list scrolls vertically.
-export function TargetSheet({ visible, onClose, agents, accounts, accountsFailed, catalogs, status, ensure, ensureAccounts, current, onSelect, agentEfforts, effort }: {
+export function TargetSheet({ visible, onClose, agents, accounts, accountsFailed, catalogs, status, ensure, ensureAccounts, current, onSelect, agentEfforts, effort, avatarOf, brandsOnly = false }: {
+  // A bot's face in the list.
+  avatarOf?: (agentId: string) => AgentAvatarModel;
+  // A bot's own model: other bots are no choice.
+  brandsOnly?: boolean;
   visible: boolean;
   onClose: () => void;
   agents: Agent[];
@@ -31,7 +37,8 @@ export function TargetSheet({ visible, onClose, agents, accounts, accountsFailed
   agentEfforts?: (agent: Agent) => readonly string[] | null;
 }) {
   const usableBrands = SELECTABLE_BRANDS.filter((brand) => accounts?.some((account) => account.brand === brand && account.active));
-  const [tab, setTab] = useState(() => initialPickerTab(current, usableBrands));
+  const firstTab = () => { const first = initialPickerTab(current, usableBrands); return brandsOnly && first === AGENTS_TAB ? usableBrands[0] ?? SELECTABLE_BRANDS[0] : first; };
+  const [tab, setTab] = useState(firstTab);
   const [query, setQuery] = useState('');
   const listRef = useRef<ScrollView>(null);
   const tabsRef = useRef<ScrollView>(null);
@@ -39,13 +46,13 @@ export function TargetSheet({ visible, onClose, agents, accounts, accountsFailed
   const pendingInitialTab = useRef(false);
   useEffect(() => {
     if (visible && !opening.current) {
-      setTab(initialPickerTab(current, usableBrands));
+      setTab(firstTab());
       setQuery('');
       pendingInitialTab.current = accounts === null;
       ensureAccounts();
     }
     if (visible && pendingInitialTab.current && accounts !== null) {
-      setTab(initialPickerTab(current, usableBrands));
+      setTab(firstTab());
       pendingInitialTab.current = false;
     }
     opening.current = visible;
@@ -60,7 +67,7 @@ export function TargetSheet({ visible, onClose, agents, accounts, accountsFailed
   const catalogFailed = brand && (status[brand] === 'error' || status[brand] === 'session-invalid');
   const base: BrandChatTarget | null = brand ? current?.kind === 'brand' && current.brand === brand ? current : { kind: 'brand', brand } : null;
   const account = brand && accounts ? firstActiveAccount(accounts, brand) : undefined;
-  const rows = filterPickerRows<{ key: string; label: string; search: string[]; detail?: string; selected: boolean; pick: () => void }>(brand && base ? [
+  const rows = filterPickerRows<{ key: string; label: string; search: string[]; detail?: string; face?: AgentAvatarModel; selected: boolean; pick: () => void }>(brand && base ? [
     { key: '__default', label: 'Varsayılan', search: [], selected: base === current && !base.model,
       pick: () => choose(withModel(base, undefined, undefined, catalog)) },
     ...(catalog?.models ?? []).filter((model) => model.id !== 'default').map((model) => ({
@@ -69,12 +76,12 @@ export function TargetSheet({ visible, onClose, agents, accounts, accountsFailed
     })),
   ] : agents.filter((agent) => agent.brand !== 'ollama').map((agent) => ({
     key: agent.id, label: agent.name, search: [agent.brand], selected: current?.kind === 'agent' && current.agent.id === agent.id,
-    detail: agent.task, pick: () => choose(pickAgent(agent, current, agentEfforts?.(agent) ?? null)),
+    detail: agent.task, face: avatarOf?.(agent.id), pick: () => choose(pickAgent(agent, current, agentEfforts?.(agent) ?? null)),
   })), query);
   const header = <View style={styles.header}>
     <ScrollView ref={tabsRef} horizontal accessibilityRole="tablist" accessibilityLabel="Kaynak"
       style={styles.tabs} contentContainerStyle={styles.tabContent} keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false}>
-      {[...PICKER_BRANDS, AGENTS_TAB].map((id) => {
+      {(brandsOnly ? PICKER_BRANDS : [...PICKER_BRANDS, AGENTS_TAB]).map((id) => {
         const selected = tab === id;
         const disabled = id !== AGENTS_TAB && !usableBrands.includes(id as typeof SELECTABLE_BRANDS[number]);
         return <Pressable key={`${id}:${selected}`} accessibilityRole="tab" accessibilityState={{ selected, disabled }} disabled={disabled}
@@ -88,7 +95,7 @@ export function TargetSheet({ visible, onClose, agents, accounts, accountsFailed
     </ScrollView>
     <View style={styles.search}>
       <Icon name="Search" size={20} color={colors.textDim} strokeWidth={2} />
-      <TextInput selectionColor={colors.foreground} accessibilityLabel="Ajan veya model ara" placeholder="Ajan veya model ara…" placeholderTextColor={colors.textDim}
+      <TextInput selectionColor={colors.foreground} accessibilityLabel={brandsOnly ? 'Model ara' : 'Ajan veya model ara'} placeholder={brandsOnly ? 'Model ara' : 'Ajan veya model ara…'} placeholderTextColor={colors.textDim}
         value={query} onChangeText={setQuery} autoCorrect={false} autoCapitalize="none" style={styles.input} />
     </View>
   </View>;
@@ -102,7 +109,7 @@ export function TargetSheet({ visible, onClose, agents, accounts, accountsFailed
     {brand && !catalogFailed && !catalog && <Text style={styles.note}>Modeller yükleniyor…</Text>}
     <SheetGroup>{rows.map((row) => <View key={`${tab}:${row.key}`} onLayout={(event) => {
       if (row.selected) listRef.current?.scrollTo({ y: event.nativeEvent.layout.y, animated: false });
-    }}><SheetRow label={row.label} detail={row.detail} selected={row.selected} onPress={row.pick} /></View>)}</SheetGroup>
+    }}><SheetRow leading={row.face && <AgentAvatar avatar={row.face} size={36} shape="circle" />} label={row.label} detail={row.detail} selected={row.selected} onPress={row.pick} /></View>)}</SheetGroup>
     {effort && query === '' && <View style={styles.effort}><SheetGroup><SheetRow label="Akıl yürütme" value={effort.value} chevron onPress={effort.onOpen} /></SheetGroup></View>}
     {rows.length === 0 && (!brand || catalog) && <Text accessibilityRole="text" accessibilityLiveRegion="polite" style={styles.empty}>Sonuç yok</Text>}
   </BottomSheet>;

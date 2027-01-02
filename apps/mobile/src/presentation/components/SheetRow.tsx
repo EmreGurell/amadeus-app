@@ -12,16 +12,18 @@ export function SheetGroup({ children }: { children: ReactNode }) {
 }
 
 // One row: an optional icon, its words, a muted second line, and on the right a value, a check or the way further.
-export function SheetRow({ label, detail, value, icon, leading, trailing, selected = false, chevron = false, danger = false, onPress }: {
-  label: string; detail?: string; value?: string; icon?: IconName; leading?: ReactNode; trailing?: ReactNode; selected?: boolean; chevron?: boolean; danger?: boolean;
+export function SheetRow({ label, detail, detailLines = 2, value, icon, leading, trailing, selected = false, chevron = false, danger = false, disabled = false, onPress, onLongPress }: {
+  label: string; detail?: string; detailLines?: number; value?: string; icon?: IconName; leading?: ReactNode; trailing?: ReactNode; selected?: boolean; chevron?: boolean; danger?: boolean; disabled?: boolean;
   // Without it the row is plain information (the read-only approval mode line).
   onPress?: () => void;
+  // `y`: where on the window the finger is.
+  onLongPress?: (y: number) => void;
 }) {
   const content = <>
     {leading ?? (icon && <Icon name={icon} size={22} color={danger ? colors.destructive : colors.foreground} />)}
     <View style={styles.text}>
       <Text numberOfLines={1} style={[styles.label, danger && styles.danger]}>{label}</Text>
-      {detail ? <Text numberOfLines={2} style={styles.detail}>{detail}</Text> : null}
+      {detail ? <Text numberOfLines={detailLines} style={styles.detail}>{detail}</Text> : null}
     </View>
     {value ? <Text numberOfLines={1} style={styles.value}>{value}</Text> : null}
     {trailing}
@@ -29,7 +31,9 @@ export function SheetRow({ label, detail, value, icon, leading, trailing, select
     {chevron && <Icon name="ChevronRight" size={18} color={colors.mutedForeground} />}
   </>;
   return onPress
-    ? <TouchableOpacity accessibilityRole="button" accessibilityState={{ selected }} style={styles.row} onPress={onPress}>{content}</TouchableOpacity>
+    ? <TouchableOpacity accessibilityRole="button" accessibilityState={{ selected, disabled }} disabled={disabled}
+      // What is inside a row cannot be reached by VoiceOver on its own; its menu can.
+      accessibilityActions={onLongPress ? [{ name: 'longpress', label: 'Seçenekler' }] : undefined} onAccessibilityAction={onLongPress && (() => onLongPress(120))} style={[styles.row, disabled && styles.off]} onPress={onPress} onLongPress={onLongPress && ((event) => onLongPress(event.nativeEvent.pageY))}>{content}</TouchableOpacity>
     : <View style={styles.row}>{content}</View>;
 }
 
@@ -37,6 +41,7 @@ const styles = StyleSheet.create({
   group: { backgroundColor: colors.surface, borderRadius: radius['2xl'], paddingHorizontal: 18, paddingVertical: 2 },
   line: { height: StyleSheet.hairlineWidth, backgroundColor: colors.input },
   row: { minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: spacing.sm },
+  off: { opacity: 0.45 },
   text: { flex: 1, minWidth: 0 },
   label: { color: colors.foreground, ...sans('500'), fontSize: typography.fontSize.base, lineHeight: typography.lineHeight.base },
   danger: { color: colors.destructive },

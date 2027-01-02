@@ -20,15 +20,15 @@ function groupOf(items: TranscriptItem[], active: boolean) {
   return row;
 }
 
-test('thinking between tools joins their group in order, and the group needs two tools', () => {
+test('thinking between tools joins their group in order, and one tool with a thought is a group too', () => {
   const group = groupOf([tool('a'), think('t'), tool('b')], false);
   assert.equal(toChatRows([tool('a'), think('t'), tool('b')], false).length, 1);
   assert.deepEqual(group.parts.map((part) => [part.kind, part.key]), [['tool', 'a'], ['thinking', 't'], ['tool', 'b']]);
   assert.equal(group.entries.length, 2);
   assert.equal(group.label, '2 araç tamamlandı');
-  // One tool plus thinking is not a group: both stay separate rows, in order.
-  assert.deepEqual(toChatRows([think('t'), tool('a')], false).map((r) => r.kind), ['thinking', 'tool']);
-  assert.deepEqual(toChatRows([tool('a'), think('t'), text('x')], false).map((r) => r.kind), ['tool', 'thinking', 'text']);
+  // Everything between two texts is one line on the phone.
+  assert.deepEqual(toChatRows([think('t'), tool('a')], false).map((r) => r.kind), ['tools']);
+  assert.deepEqual(toChatRows([tool('a'), think('t'), text('x')], false).map((r) => r.kind), ['tools', 'text']);
   // Leading thinking belongs to the run when two tools follow.
   assert.deepEqual(groupOf([think('t'), tool('a'), tool('b')], false).parts.map((part) => part.kind), ['thinking', 'tool', 'tool']);
   // An empty thinking item draws nothing and does not split the run.

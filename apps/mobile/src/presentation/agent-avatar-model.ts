@@ -1,11 +1,13 @@
 import { EXPLORE_WORKER_NAME, isExploreWorkerId } from '@amadeus/chat-core';
 import { authorizationHeader } from '../data/http-client.ts';
 import type { Agent, MobileConnectionConfig } from '../domain/entities.ts';
+import { portraitOf, type PortraitName } from './bot-portrait-model.ts';
 
-// What an agent's avatar slot draws. Every variant carries the display name: it is the accessibility label, and the
-// image variant falls back to its initial when the PNG cannot be loaded.
+// What an agent's avatar slot draws. Every variant carries the display name: it is the accessibility label. A picture
+// that cannot be loaded gives way to the bot's ready-made portrait.
 export type AgentAvatarModel =
-  | { kind: 'image'; name: string; uri: string; headers: Record<string, string>; rev: string }
+  | { kind: 'image'; name: string; uri: string; headers: Record<string, string>; rev: string; portrait: PortraitName }
+  | { kind: 'portrait'; name: string; portrait: PortraitName }
   | { kind: 'logo'; name: string; brand: 'claude' | 'codex' }
   // A project search's worker (H6.3b): no agent record, a neutral search icon.
   | { kind: 'search'; name: string }
@@ -18,8 +20,8 @@ const BRAND_PARTICIPANTS: Record<string, { brand: 'claude' | 'codex'; name: stri
 };
 
 // Resolution order from the M12 contract (desktop brand-agent.ts + agent-avatar.tsx): a registered agent with a
-// rendered avatar shows the backend PNG; a registered agent without one shows its initial, even if its id looks like
-// a brand; an unregistered brand participant shows the provider logo; anything else its initial.
+// rendered avatar shows the backend PNG; a registered agent without one shows its ready-made portrait, even if its
+// id looks like a brand; an unregistered brand participant shows the provider logo; anything else its initial.
 export function avatarFor({ agents, config, agentId }: {
   agents: readonly Agent[];
   config: Pick<MobileConnectionConfig, 'baseUrl' | 'deviceToken'>;
@@ -27,9 +29,10 @@ export function avatarFor({ agents, config, agentId }: {
 }): AgentAvatarModel {
   const agent = agents.find((candidate) => candidate.id === agentId);
   if (agent) {
-    if (!agent.avatarRev) return { kind: 'initial', name: agent.name };
+    const portrait = portraitOf(agent.id);
+    if (!agent.avatarRev) return { kind: 'portrait', name: agent.name, portrait };
     return {
-      kind: 'image', name: agent.name, rev: agent.avatarRev,
+      kind: 'image', name: agent.name, rev: agent.avatarRev, portrait,
       uri: agentAvatarUrl(config.baseUrl, agent.id, agent.avatarRev), headers: authorizationHeader(config),
     };
   }
@@ -44,13 +47,11 @@ export function agentAvatarUrl(baseUrl: string, agentId: string, rev: string): s
   return `${baseUrl}/agents/${encodeURIComponent(agentId)}/avatar?rev=${encodeURIComponent(rev)}`;
 }
 
-// Chat rows (sidebar, project chat list) keep the provider logo unless the chat's agent has a rendered avatar: an
-// initial there would hide which provider runs the chat without adding a picture.
-export function chatRowAvatar(
-  agentId: string | null | undefined,
-  avatarOf: ((agentId: string) => AgentAvatarModel) | undefined,
-): Extract<AgentAvatarModel, { kind: 'image' }> | null {
-  if (!agentId || !avatarOf) return null;
-  const avatar = avatarOf(agentId);
-  return avatar.kind === 'image' ? avatar : null;
+/** A chat row's picture: its bot's, or null for a chat with no bot (the row then shows the provider's logo). A bot that
+ *  is not in the list (not read yet, or deleted) keeps its ready-made portrait: a bot's chat never looks like a brand's. */
+export function chatRowAvatar(agentId: string | null | undefined, avatarOf: (agentId: string) => AgentAvatarModel): AgentAvatarModel | null {
+  const avatar = agentId ? avatarOf(agentId) : null;
+  if (!agentId || !avatar) return null;
+  if (avatar.kind === 'initial') return { kind: 'portrait', name: avatar.name, portrait: portraitOf(agentId) };
+  return avatar.kind === 'image' || avatar.kind === 'portrait' ? avatar : null;
 }

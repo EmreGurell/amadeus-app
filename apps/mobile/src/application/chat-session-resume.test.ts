@@ -196,7 +196,7 @@ test('leaving the chat (detach, reset) while the attached turn is still opening 
     const { session, canceled, acks, saved, signals, late } = openingTurn();
     const taken = session.attach(SERVER_TURN, OPENER);
     await flush();
-    if (leave === 'detach') session.detach(); else session.reset([{ id: 'u1', kind: 'user', text: 'a' }]);
+    if (leave === 'detach') session.detachWatched(); else session.reset([{ id: 'u1', kind: 'user', text: 'a' }]);
     // Settled at once, as not taken: a later recovery brings the turn in.
     assert.equal(await now(taken), false);
     assert.equal(signals[0]?.aborted, true);
@@ -211,25 +211,53 @@ test('leaving the chat (detach, reset) while the attached turn is still opening 
   }
 });
 
-test('leaving the chat ends the chat\'s own turn as before: cancelled on the gateway and stored as stopped', async () => {
+test('leaving the chat leaves its own turn running: nothing cancelled, the answer arrives and is stored', async () => {
   let release!: () => void;
   const gate = new Promise<void>((resolve) => { release = resolve; });
   const canceled: string[] = [];
   const transport: ChatTransport = {
-    async start() { return { turnId: TURN, events: (async function* () { yield { type: 'text', seq: 1, delta: 'x' } as ChatStreamEvent; await gate; })() }; },
+    async start() { return { turnId: TURN, events: (async function* () {
+      yield { type: 'session', seq: 1, session_id: 'g', cli_session_id: 'cli' } as ChatStreamEvent;
+      yield { type: 'text', seq: 2, delta: 'x' } as ChatStreamEvent; await gate; yield { type: 'done', seq: 3 } as ChatStreamEvent; })() }; },
     async cancel(_c, turnId) { canceled.push(turnId); }, async decideApproval() {}, async resume() { throw new Error('no'); },
   };
-  const saved: string[][] = [];
+  const saved: Array<{ kinds: string[]; openTurn?: string }> = [];
   const session = createChatSession({ transport, getConfig: () => config, newId,
-    persist: async (settled) => { saved.push(settled.items.map((item) => item.kind)); } });
+    persist: async ({ items, openTurn }) => { saved.push({ kinds: items.map((item) => item.kind), openTurn }); } });
   session.send('yaz');
   await flush();
-  session.detach();
+  assert.equal(session.detachWatched(), false);
+  // The question is stored as soon as the turn has its first content, without the unfinished answer.
+  assert.deepEqual(saved, [{ kinds: ['user'], openTurn: TURN }]);
   release();
   await flush();
-  assert.deepEqual(canceled, [TURN]);
-  assert.equal(saved.length, 1);
-  assert.equal(saved[0]!.at(-1), 'stopped');
+  assert.deepEqual(canceled, []);
+  assert.deepEqual(saved.slice(1), [{ kinds: ['user', 'text', 'done'], openTurn: undefined }]);
+});
+
+test('a phone without a connection keeps trying and never cancels its turn; a refusal ends it', async () => {
+  let tries = 0;
+  const canceled: string[] = [];
+  const waits: number[] = [];
+  const transport = (last: () => Promise<ChatTurnStream>): ChatTransport => ({
+    async start() { return { turnId: TURN, events: (async function* () { yield { type: 'text', seq: 1, delta: 'x' } as ChatStreamEvent; throw new Error('kesildi'); })() }; },
+    async cancel(_c, turnId) { canceled.push(turnId); }, async decideApproval() {},
+    async resume() { tries += 1; if (tries < 12) throw new Error('offline'); return last(); },
+  });
+  const run = async (last: () => Promise<ChatTurnStream>) => {
+    tries = 0;
+    const session = createChatSession({ transport: transport(last), getConfig: () => config, newId, sleep: async (ms) => { waits.push(ms); } });
+    session.send('yaz');
+    for (let i = 0; i < 20; i += 1) await flush();
+    return session;
+  };
+  const back = await run(async () => ({ turnId: TURN, events: (async function* () { yield { type: 'done', seq: 2 } as ChatStreamEvent; })() }));
+  assert.deepEqual(back.getState().transcript.items.map((item) => item.kind), ['user', 'text', 'done']);
+  assert.deepEqual(canceled, []);
+  assert.equal(Math.max(...waits), 30_000);
+  const gone = await run(async () => { throw Object.assign(new Error('Sunucu yanıtı: 404'), { status: 404 }); });
+  assert.equal(gone.getState().streaming, false);
+  assert.equal(gone.getState().transcript.items.at(-1)?.kind, 'error');
 });
 
 test('a first read with no answer is given up after ATTACH_FIRST_READ_TIMEOUT_MS; the turn is not cancelled', async () => {
@@ -408,7 +436,7 @@ test('a first read that never answers, not even to its abort: every way out sett
       assert.equal(clock.pending(), 1);
       if (leave === 'timeout') clock.tick(ATTACH_FIRST_READ_TIMEOUT_MS);
       else if (leave === 'stop') session.stop();
-      else if (leave === 'detach') session.detach();
+      else if (leave === 'detach') session.detachWatched();
       else session.reset([{ id: 'u1', kind: 'user', text: 'a' }]);
       // attach() is its worker's own answer: settled means the worker is no longer waiting on the read.
       assert.equal(await now(taken), leave === 'stop', leave);
@@ -441,8 +469,8 @@ test('a first read that answers clears its timeout', async () => {
   }
 });
 
-test('the new chat\'s wait for its row leaves no timer after a stop, a detach, a reset or the save answering', async () => {
-  for (const way of ['stop', 'detach', 'reset', 'saved'] as const) {
+test('the new chat\'s wait for its row leaves no timer after a stop, a reset or the save answering', async () => {
+  for (const way of ['stop', 'reset', 'saved'] as const) {
     const clock = countingClock();
     try {
       const { session, requests, finishFirst, created } = newChat();
@@ -453,7 +481,6 @@ test('the new chat\'s wait for its row leaves no timer after a stop, a detach, a
       await flush();
       assert.equal(clock.pending(), 1, way);
       if (way === 'stop') session.stop();
-      else if (way === 'detach') session.detach();
       else if (way === 'reset') session.reset();
       else { created(); await flush(); }
       assert.equal(clock.pending(), 0, way);

@@ -16,7 +16,8 @@ describe("botPortrait", () => {
     ["qa", "test"], ["devops", "sistem"], ["designer", "tasarimci"], ["product", "urun"], ["researcher", "arastirmaci"],
     ["librarian", "kutuphaneci"], ["marketer", "pazarlamaci"], ["copywriter", "metin"], ["chief-of-staff", "ozelkalem"],
     ["companion", "sohbet"], ["influencer", "sosyal"], ["satis-elemani", "satis"], ["ik-uzmani", "ik"],
-    ["kisisel-asistan", "asistan"],
+    ["kisisel-asistan", "asistan"], ["gelistirici", "yazilimci"], ["kontrolcu", "denetci"], ["kariyer", "ik"],
+    ["youtube", "sosyal"], ["firsatlar", "satis"],
   ])("maps %s to %s", (id, name) => {
     expect(botPortrait(id)).toContain(`/${name}.webp`);
   });

@@ -112,7 +112,7 @@ const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
 const never = <T,>() => new Promise<T>(() => {});
 const record = (extra: Partial<ChatSessionRecord>): ChatSessionRecord => ({
   id: 7, title: 't', createdAt: '', chatProjectId: null, parentSessionId: null, agentId: 'n1', brand: 'deepseek',
-  model: null, accountId: null, effort: 'high', fast: false, cliSessionId: 'c', projectId: null, adhocWorkdir: null, ...extra,
+  model: null, accountId: null, effort: 'high', fast: false, cliSessionId: 'c', projectId: null, adhocWorkdir: null, approvalMode: null, ...extra,
 });
 const nativeAgent: Agent = { id: 'n1', name: 'N', brand: 'deepseek', task: '', model: 'ds-r1' };
 const accounts: BrandAccount[] = [{ id: 'acc', brand: 'deepseek', active: true }];

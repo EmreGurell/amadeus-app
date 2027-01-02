@@ -2,9 +2,13 @@ import { Redirect, Stack, usePathname, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { ChatSessionSummary } from '../../src/domain/entities.ts';
+import { ownChatId } from '../../src/domain/places.ts';
+import { ChatSheet } from '../../src/presentation/components/ChatSheet.tsx';
 import { ProjectFormSheet } from '../../src/presentation/components/ProjectFormSheet.tsx';
 import { searchPlaces } from '../../src/application/search-places.ts';
-import { connections, container } from '../../src/presentation/container.ts';
+import { archiveChats, deleteChats } from '../../src/presentation/chat-actions.ts';
+import { connections, container, unread } from '../../src/presentation/container.ts';
 import { SidebarContext } from '../../src/presentation/sidebar-context.ts';
 import { AppDrawer } from '../../src/presentation/components/AppDrawer.tsx';
 import { Header } from '../../src/presentation/components/Header.tsx';
@@ -14,12 +18,13 @@ import { useGatewayCompat } from '../../src/presentation/hooks/use-gateway-compa
 import { Sidebar } from '../../src/presentation/components/sidebar/Sidebar.tsx';
 import { useConnectionConfig } from '../../src/presentation/hooks/use-connection-config.ts';
 import { useSidebarData } from '../../src/presentation/hooks/use-sidebar-data.ts';
-import { chatsOfPlaces, groupSidebar } from '../../src/presentation/sidebar-model.ts';
+import { avatarFor } from '../../src/presentation/agent-avatar-model.ts';
+import { archivedChats, chatsOfPlace, groupSidebar } from '../../src/presentation/sidebar-model.ts';
 import { startPushRegistration } from '../../src/presentation/push.ts';
 import { colors } from '../../src/presentation/theme.ts';
 
 // The bottom menu's places and the search page change in place; only pages that open from a row slide in.
-const STILL = ['projeler', 'ajanlar', 'otomasyonlar', 'ara'];
+const STILL = ['projeler', 'ajanlar', 'otomasyonlar', 'sohbetler'];
 
 export default function AppLayout() {
   const insets = useSafeAreaInsets();
@@ -33,8 +38,12 @@ export default function AppLayout() {
   const gateway = useGatewayCompat(server);
   const [compatDismissed, setCompatDismissed] = useState(false);
   useEffect(() => (server ? startPushRegistration(server) : undefined), [server]);
-  const groups = useMemo(() => groupSidebar(chatsOfPlaces(active, { server: onServer.sessions, mac: onMac.sessions }), sidebar.projects),
-    [active, onServer.sessions, onMac.sessions, sidebar.projects]);
+  const chats = useMemo(() => chatsOfPlace(active, sidebar.sessions), [active, sidebar.sessions]);
+  const groups = useMemo(() => groupSidebar(chats, sidebar.projects), [chats, sidebar.projects]);
+  const archived = useMemo(() => archivedChats(chats), [chats]);
+  const [menu, setMenu] = useState<{ chat: ChatSessionSummary; y?: number; after?: () => void; pick?: () => void; rename?: boolean; open: boolean } | null>(null);
+  const chatMenu = useCallback((chat: ChatSessionSummary, y: number, after?: () => void) => setMenu({ chat, y, after, open: true }), []);
+  const pickMenu = useCallback((chat: ChatSessionSummary, y: number, pick: () => void) => setMenu({ chat, y, pick, open: true }), []);
   const refresh = useCallback(() => { void onServer.refresh(); void onMac.refresh(); }, [onServer.refresh, onMac.refresh]);
 
   // Stable, so the drawer's search effect does not restart on every render.
@@ -42,7 +51,7 @@ export default function AppLayout() {
   const onVaultSearch = useCallback((query: string, signal: AbortSignal) => config ? container.vaultSearch.search(config, query, signal) : Promise.resolve(null), [config]);
   const createProject = useCallback(() => setCreating(true), []);
   const status = sidebar.status;
-  const sidebarActions = useMemo(() => ({ refresh, groups, status, createProject, onSearch, onVaultSearch }), [refresh, groups, status, createProject, onSearch, onVaultSearch]);
+  const sidebarActions = useMemo(() => ({ refresh, groups, archived, chatMenu, status, createProject, onSearch, onVaultSearch }), [refresh, groups, archived, chatMenu, status, createProject, onSearch, onVaultSearch]);
   if (config === undefined) {
     return <Screen><Header /></Screen>;
   }
@@ -50,11 +59,20 @@ export default function AppLayout() {
   const compat = gateway.check?.status === 'reachable' ? gateway.check.compat : null;
   if (compat?.level === 'block') return <GatewayCompatBlock compat={compat} busy={gateway.busy} onRetry={() => void gateway.retry()} />;
 
+  // Several chats went away: the lists are read again, and a fresh chat takes the place of one that was on screen.
+  const gone = async (ids: number[], work: Promise<number[] | null>) => {
+    const kept = await work;
+    if (!kept) return null;
+    refresh();
+    if (ids.some((id) => !kept.includes(id) && pathname === `/sohbet/${id}`)) router.dismissTo(`/?fresh=${Date.now()}` as never);
+    return kept;
+  };
   return <AppDrawer
     onOpened={refresh}
     renderSidebar={(close) => <Sidebar
-        pathname={pathname} groups={groups} status={status}
-        onRetry={refresh}
+        pathname={pathname} groups={groups} status={status} avatarOf={(agentId) => avatarFor({ agents: sidebar.agents, config, agentId })}
+        onRetry={refresh} onChatMenu={pickMenu} onRename={(chat) => setMenu({ chat, rename: true, open: true })} onMarkUnread={unread.markUnread}
+        onArchive={(ids) => gone(ids, archiveChats(config, ids))} onDelete={(ids) => gone(ids, deleteChats(config, ids))} archivedCount={archived.length}
         onClose={close}
         onCreateProject={() => { close(); createProject(); }}
         places={mac ? { active, computerName: mac.name, computerAway: onMac.status === 'error', onChange: (place) => {
@@ -72,6 +90,13 @@ export default function AppLayout() {
       />}
   >
     <SidebarContext.Provider value={sidebarActions}>
+      {menu && <ChatSheet visible={menu.open} onClose={() => setMenu({ ...menu, open: false })} config={config} title={menu.chat.title}
+        chat={{ ...menu.chat, id: ownChatId(menu.chat.id) }} at={menu.y} start={menu.rename ? 'rename' : 'menu'} onPick={menu.pick} onMoved={menu.after} onRenamed={menu.after}
+        onGone={() => {
+          menu.after?.();
+          // The chat under the side menu went away: a fresh one takes its place.
+          if (pathname === `/sohbet/${menu.chat.id}`) router.dismissTo(`/?fresh=${Date.now()}` as never);
+        }} />}
       <ProjectFormSheet visible={creating} title="Yeni proje" submitLabel="Oluştur" initial={{ name: '', instructions: '' }}
         onClose={() => setCreating(false)}
         onSubmit={async (values) => {

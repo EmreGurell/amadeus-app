@@ -17,7 +17,7 @@ describe("Bellek → Uzun süreli bellek", () => {
   const files = () => ({ files: [
     { layer: "shared", file: "MEMORY", text: "- kısa bilgi" },
     { layer: "shared", file: "ARCHIVE", text },
-    { layer: "agent", id: "b1", name: "Cımbıl", file: "ARCHIVE", text: "Bot kaydı" },
+    { layer: "agent", id: "b1", name: "Asistan", file: "ARCHIVE", text: "Bot kaydı" },
   ] });
 
   beforeEach(() => {
@@ -41,7 +41,7 @@ describe("Bellek → Uzun süreli bellek", () => {
     expect(rows).toHaveLength(3);
     expect(rows[0]).toContain("Yeni kayıt");
     expect(rows[1]).toContain("Eski kayıt");
-    expect(rows[2]).toContain("Cımbıl");
+    expect(rows[2]).toContain("Asistan");
     expect(container.textContent).not.toContain("kısa bilgi");
   });
 

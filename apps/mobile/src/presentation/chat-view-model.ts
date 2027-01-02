@@ -221,6 +221,12 @@ function todoCard(item: TranscriptItem, active: boolean): TodoCard | null {
   };
 }
 
+function isGivenYes(item: TranscriptItem): boolean {
+  if (item.kind !== 'approval' || !item.approvalId || questionCardModel(item) || pluginInstallCardModel(item) || planApprovalModel(item)) return false;
+  const card = approvalCardModel(item);
+  return Boolean(card?.decision && card.accepted);
+}
+
 // What the chat screen draws: the transcript minus bookkeeping items (done
 // receipts, approvals, account waits), with consecutive tool calls folded into
 // one quiet line. `active` is whether the last turn is still streaming, so an
@@ -239,6 +245,8 @@ export function toChatRows(items: TranscriptItem[], active: boolean): ChatRow[] 
     .filter(({ item }) => !(item.kind === 'tool' && isExitPlanMode(item.tool) && item.callId && planCalls.has(item.callId)))
     .filter(({ item }) => !(item.kind === 'tool' && item.callId && questionCalls.has(item.callId)))
     .filter(({ item }) => !hiddenTodos.has(item.id))
+    // A yes that was given: the command it let through is among the steps, and the line would cut their run in two.
+    .filter(({ item }) => !isGivenYes(item))
     // An empty thinking item draws nothing, so it must not split a run of tools either.
     .filter(({ item }) => item.kind === 'user' || item.kind === 'text' || (item.kind === 'thinking' && Boolean(item.text?.trim()))
       || (item.kind === 'user_notice' && Boolean(stringOf(item.text)))
@@ -246,13 +254,11 @@ export function toChatRows(items: TranscriptItem[], active: boolean): ChatRow[] 
       || (item.kind === 'user_artifact' && pageRow(item) !== null)
       || item.kind === 'error' || item.kind === 'stopped' || item.kind === 'tool' || (item.kind === 'approval' && Boolean(item.approvalId)));
   const rows: ChatRow[] = [];
-  // Desktop message-parts.tsx:1220-1226: thinking and tools share a run; a run needs at least two TOOLS to be a group,
-  // otherwise its items stay separate rows.
+  // Thinking and tools share a run. Unlike the desktop's (message-parts.tsx:1220-1226), a run with one tool is a group
+  // too: on the phone everything between two texts is one line.
   // Desktop isGroupableTool: TodoWrite keeps its own row, so it never joins (or splits into) a group.
   const segments = segmentToolRuns(visible, (item) => (item.kind === 'tool' && !isTodoWrite(item.tool) && !questionCardModel(item) && !pluginInstallCardModel(item))
-    || item.kind === 'thinking')
-    .flatMap((segment) => segment.kind === 'group' && segment.entries.filter(({ item }) => item.kind === 'tool').length < 2
-      ? segment.entries.map((entry) => ({ kind: 'single' as const, entry })) : [segment]);
+    || item.kind === 'thinking');
   for (const segment of segments) {
     if (segment.kind === 'group') {
       const group = segment.entries.map(({ item }) => item);

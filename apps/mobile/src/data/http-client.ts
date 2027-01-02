@@ -82,6 +82,20 @@ export function authorizedPatch<T>(
   );
 }
 
+export function authorizedPut<T>(
+  config: MobileConnectionConfig,
+  path: string,
+  body: unknown,
+  fetcher: typeof fetch,
+): Promise<T> {
+  return authorizedRequest<T>(
+    config,
+    path,
+    { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) },
+    fetcher,
+  );
+}
+
 export function authorizedDelete<T>(
   config: MobileConnectionConfig,
   path: string,

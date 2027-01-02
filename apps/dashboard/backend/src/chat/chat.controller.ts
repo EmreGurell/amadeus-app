@@ -63,7 +63,7 @@ export class ChatController {
   }
 
   @Patch('chat/sessions/:id')
-  updateSession(@Param('id') id: string, @Body() body: { chat_project_id?: unknown; approval_mode?: unknown; account_id?: unknown; archived?: unknown }) {
+  updateSession(@Param('id') id: string, @Body() body: { title?: unknown; chat_project_id?: unknown; approval_mode?: unknown; account_id?: unknown; archived?: unknown }) {
     return this.chat.updateSession(parseChatSessionId(id), body ?? {});
   }
 

@@ -18,14 +18,14 @@ function partsOf(items: TranscriptItem[], active = false): GroupPart[] {
 }
 
 test('a finished run is counted; the files it changed are told once each', () => {
-  assert.equal(stepSummary(partsOf([read('a'), read('b')])).text, '2 adım');
-  assert.equal(stepSummary(partsOf([read('a'), edit('b', 'x.ts'), edit('c', 'x.ts'), edit('d', 'y.ts')])).text, '4 adım, 2 dosya düzenlendi');
+  assert.equal(stepSummary(partsOf([read('a'), read('b')])).text, '2 dosya okundu');
+  assert.equal(stepSummary(partsOf([read('a'), edit('b', 'x.ts'), edit('c', 'x.ts'), edit('d', 'y.ts')])).text, '2 dosya düzenlendi, 1 dosya okundu');
   assert.equal(stepSummary(partsOf([item('t', 'thinking', { text: 'x' })])).text, 'Düşündü');
 });
 
 test('failures stand beside the count, and a failed edit is not a changed file', () => {
   const summary = stepSummary(partsOf([read('a'), edit('b', 'x.ts', { isError: true })]));
-  assert.deepEqual([summary.text, summary.failed], ['2 adım', '1 hata']);
+  assert.deepEqual([summary.text, summary.failed], ['1 düzenleme olmadı, 1 dosya okundu', '1 hata']);
   assert.equal(stepSummary(partsOf([read('a', { isError: true })])).failed, 'Hata');
   assert.equal(stepSummary(partsOf([read('a'), read('b')])).failed, null);
 });
@@ -75,4 +75,19 @@ test('only the last finished answer to a question can be asked again', async () 
   assert.equal(retryOf([ask('1'), say('2'), ask('3')], false), null);
   assert.equal(retryOf([say('1')], false), null);
   assert.equal(retryOf([ask('1'), say('2'), say('3', 'Sabah özeti')], false), null);
+});
+
+test('the sheet tells each kind in one line with what it was for; a yes that was given does not cut a run in two', async () => {
+  const { saidAbove, stepGroups } = await import('./step-summary.ts');
+  const run = (id: string, description: string, extra: Partial<TranscriptItem> = {}) => item(id, 'tool', { tool: 'Bash', input: { command: 'x', description }, completed: true, output: 'ok', ...extra });
+  const yes = item('p', 'approval', { approvalId: 'ap', tool: 'Bash', input: { command: 'x' }, decision: 'once' } as Partial<TranscriptItem>);
+  const rows = toChatRows([user('u'), text('t', 'Testlere bakıyorum.'), run('a', 'Derle'), yes, read('r', { input: { file_path: '/x/a.ts' } }), run('b', 'Testleri çalıştır', { code: '1' }), item('h', 'thinking', { text: 'hm' })], false);
+  assert.deepEqual(rows.map((row) => row.kind), ['user', 'text', 'tools']);
+  const group = rows[2]!;
+  assert.ok(group.kind === 'tools');
+  assert.deepEqual(stepGroups(group.parts).map(({ title, hint, failed }) => [title, hint, failed]),
+    [['2 komut çalıştırıldı', 'Derle, Testleri çalıştır', '1 hata'], ['1 dosya okundu', 'a.ts', null], ['Düşündü', null, null]]);
+  assert.equal(saidAbove(rows, group.key), 'Testlere bakıyorum.');
+  const no = { ...yes, decision: 'deny' } as TranscriptItem;
+  assert.deepEqual(toChatRows([run('a', 'Derle'), no, run('b', 'Dene')], false).map((row) => row.kind), ['tool', 'approval', 'tool']);
 });

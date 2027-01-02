@@ -30,7 +30,7 @@ function Body({ config }: { config: Config }) {
   const now = useNow(false);
   const { automations, status, error, retry, turn, turnError } = useAutomations(config);
   return <Screen tabs>
-    <ScreenHeader title="Otomasyonlar" actions={[{ icon: icons.search, label: 'Ara', onPress: () => router.push('/ara' as never) }]} />
+    <ScreenHeader title="Otomasyonlar" actions={[{ icon: icons.search, label: 'Ara', onPress: () => router.push('/sohbetler?ara=1' as never) }]} />
     {status === 'error' ? <LoadFailed title={readFailure(error, 'otomasyonlar')} onRetry={retry} />
       : status === 'loading' ? <View style={styles.fill} />
         : automations.length === 0 ? <EmptyState icon="Clock" title={'Otomasyon yok.\nMasaüstünde kurduğun burada görünür.'} />

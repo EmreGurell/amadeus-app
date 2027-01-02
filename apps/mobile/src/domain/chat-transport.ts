@@ -1,4 +1,4 @@
-import type { MobileConnectionConfig } from './entities.ts';
+import type { ApprovalMode, MobileConnectionConfig } from './entities.ts';
 
 export type ChatStreamEvent = { type: string; seq?: number } & Record<string, unknown>;
 export type ChatTurnRequest = {
@@ -11,8 +11,8 @@ export type ChatTurnRequest = {
   cli_session_id?: string;
   model?: string;
   brand?: string;
-  // Always "ask" from a phone: the proxy refuses any other mode, and an explicit "ask" also overrides an agent's own auto policy.
-  approval_mode?: 'ask';
+  // Always sent: it is what the screen shows, and overrides the agent's own.
+  approval_mode?: ApprovalMode;
   account_id?: string;
   effort?: string;
   fast?: boolean;
@@ -42,7 +42,9 @@ export type ChatTurnStream = { turnId?: string; events: AsyncIterable<ChatStream
 // points only with "deny".
 export type PlanContinueMode = 'default' | 'acceptEdits';
 export interface ApprovalAnswerOptions { mode?: PlanContinueMode; message?: string }
-export type DecideApproval = (approvalId: string, decision: 'once' | 'deny', answer?: ApprovalAnswerOptions) => void | Promise<void>;
+// "always" also lets the bot do the same thing later without asking.
+export type ApprovalDecisionChoice = 'once' | 'always' | 'deny';
+export type DecideApproval = (approvalId: string, decision: ApprovalDecisionChoice, answer?: ApprovalAnswerOptions) => void | Promise<void>;
 // The answer to the model's question (AskUserQuestion, H2.9b): answers keyed by question text (a label or free text; a
 // list of them for a multi-select question), or a dismissal. Sent to POST /v1/harness/approvals/{id}/answer.
 export type QuestionReplyBody = { answers: Record<string, string | string[]> } | { dismissed: true };
@@ -51,9 +53,11 @@ export interface ChatTransport {
   start(config: MobileConnectionConfig, request: ChatTurnRequest, signal?: AbortSignal): Promise<ChatTurnStream>;
   // Stops the turn on the gateway; closing the stream alone only unsubscribes. An already finished turn is not an error.
   cancel(config: MobileConnectionConfig, turnId: string): Promise<void>;
-  // Answers a pending approval. Devices may only allow once or deny; there is no "always" here.
+  // Answers a pending approval.
   // `options.mode` rides only with "once", `options.message` (trimmed, 1..2000 characters) only with "deny".
-  decideApproval(config: MobileConnectionConfig, approvalId: string, decision: 'once' | 'deny', options?: ApprovalAnswerOptions): Promise<void>;
+  decideApproval(config: MobileConnectionConfig, approvalId: string, decision: ApprovalDecisionChoice, options?: ApprovalAnswerOptions): Promise<void>;
+  // Changes the mode of the chat that runs as this CLI session, for a turn already going; absent on the replay fixture.
+  setApprovalMode?(config: MobileConnectionConfig, cliSessionId: string, mode: ApprovalMode): Promise<void>;
   resume(config: MobileConnectionConfig, turnId: string, afterSeq: number, signal?: AbortSignal): Promise<ChatTurnStream>;
   // Answers a pending question. Absent on a transport that cannot (the replay fixture): the card then reports it.
   answerQuestion?(config: MobileConnectionConfig, approvalId: string, body: QuestionReplyBody): Promise<void>;

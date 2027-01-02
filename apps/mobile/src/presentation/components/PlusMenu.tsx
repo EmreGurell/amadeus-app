@@ -11,7 +11,7 @@ import { lift, tick, useStill } from './Motion.tsx';
 export function PlusMenu({ bottom, onClose, onPhoto, onFile, onSkills, plan, approval }: {
   bottom: number; onClose: () => void; onPhoto: () => void; onFile: () => void; onSkills?: () => void;
   plan?: { on: boolean; onChange: (on: boolean) => void };
-  approval: string;
+  approval: { label: string; onPress: () => void };
 }) {
   const quiet = useStill();
   const shown = useRef(new Animated.Value(0)).current;
@@ -35,10 +35,11 @@ export function PlusMenu({ bottom, onClose, onPhoto, onFile, onSkills, plan, app
         <Icon name="ListChecks" size={24} color={colors.foreground} /><Text style={styles.label}>Plan modu</Text>
         <Toggle style={styles.toggle} label="Plan modu" value={plan.on} onChange={(on) => { tick(); plan.onChange(on); }} />
       </View>}
-      <View style={styles.row}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Onay modu, ${approval.label}`} style={styles.row} onPress={() => { tick(); onClose(); approval.onPress(); }}>
         <Icon name="ShieldCheck" size={24} color={colors.foreground} />
-        <View style={styles.fill}><Text style={styles.label}>Onay modu</Text><Text style={styles.detail}>{approval}</Text></View>
-      </View>
+        <View style={styles.fill}><Text style={styles.label}>Onay modu</Text><Text style={styles.detail}>{approval.label}</Text></View>
+        <Icon name="ChevronRight" size={18} color={colors.mutedForeground} />
+      </Pressable>
     </Animated.View>
   </View>;
 }

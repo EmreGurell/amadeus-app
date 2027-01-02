@@ -48,7 +48,7 @@ function harness(item: TranscriptItem, onDecide: (...args: any[]) => any, onReve
     './Icon.tsx': { Icon: 'Icon' }, './Button.tsx': { Button: 'Button' },
     '../font.ts': { font: { mono: 'Menlo', sans: 'System' }, sans },
     '../plan-approval-model.ts': model, '../theme.ts': theme,
-    './BottomSheet.tsx': { BottomSheet: 'BottomSheet' }, './MarkdownText.tsx': { MarkdownText: 'MarkdownText' }, './SheetRow.tsx': { SheetRow: 'SheetRow', SheetGroup: 'SheetGroup' }, './Motion.tsx': { Press: 'Press' },
+    './BottomSheet.tsx': { BottomSheet: 'BottomSheet' }, './LiveText.tsx': { LiveText: 'LiveText' }, './MarkdownText.tsx': { MarkdownText: 'MarkdownText' }, './SheetRow.tsx': { SheetRow: 'SheetRow', SheetGroup: 'SheetGroup' }, './Motion.tsx': { Press: 'Press' },
   };
   const code = ts.transpileModule(readFileSync(new URL('./components/PlanApprovalCard.tsx', import.meta.url), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },

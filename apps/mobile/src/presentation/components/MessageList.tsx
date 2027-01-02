@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { FlatList, StyleSheet, View, type ScrollView, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { FlatList, StyleSheet, type ScrollView, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import type { AnswerQuestion, DecideApproval } from '../../domain/chat-transport.ts';
 import type { ChatRow } from '../chat-view-model.ts';
-import { answerEnds, retryOf, waitsQuietly, type UserRow } from '../step-summary.ts';
+import { answerEnds, retryOf, saidAbove, waitsQuietly, type UserRow } from '../step-summary.ts';
 import { spacing } from '../theme.ts';
 import { AnswerActions } from './AnswerActions.tsx';
 import { MessageRow } from './MessageRow.tsx';
@@ -17,6 +17,9 @@ const SCROLL_RETRY_MS = 120;
 // reader is at the bottom: expanding a row higher up must not yank the list away.
 // A plain FlatList is enough at chat lengths.
 export interface ScrollTarget { key: string; nonce: number }
+
+// A lone step keeps its row (and its open sheet) when more steps join it.
+const keyOf = (row: ChatRow) => (row.kind === 'tool' || row.kind === 'thinking' ? `group-${row.key}` : row.key);
 
 export function MessageList({ rows, busy = false, top = 0, onDecide, onAnswer, onRetry, scrollTo }: {
   rows: ChatRow[];
@@ -40,6 +43,11 @@ export function MessageList({ rows, busy = false, top = 0, onDecide, onAnswer, o
   const retries = useRef(0);
   // The rows a chat opens with are simply there; only what comes later rises.
   const opened = useRef(new Set(rows.map((row) => row.key)));
+  // Texts already written out word by word.
+  const written = useRef(new Set<string>());
+  // A short turn's last text may come together with its end.
+  const wasBusy = useRef(busy);
+  useEffect(() => { wasBusy.current = busy; }, [busy]);
   const ends = useMemo(() => answerEnds(rows, busy), [rows, busy]);
   const again = useMemo(() => retryOf(rows, busy), [rows, busy]);
   const onScroll = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -67,11 +75,13 @@ export function MessageList({ rows, busy = false, top = 0, onDecide, onAnswer, o
     list.current?.scrollToIndex({ index, animated: true, viewPosition: 1 });
   };
   return <FlatList
-    ref={list} data={rows} keyExtractor={(row) => row.key} style={styles.list} contentContainerStyle={[styles.content, { paddingTop: top + spacing.lg }]}
+    ref={list} data={rows} keyExtractor={keyOf} style={styles.list} contentContainerStyle={[styles.content, { paddingTop: top + spacing.lg }]}
     renderItem={({ item }) => {
-      const row = <MessageRow row={item} onDecide={onDecide} onAnswer={onAnswer} onReveal={() => reveal(item.key)} />;
       const answer = ends.get(item.key);
-      const body = answer ? <View style={styles.answer}>{row}<AnswerActions text={answer} onRetry={onRetry && again?.at === item.key ? () => onRetry(again.question) : undefined} /></View> : row;
+      const body = <MessageRow row={item} onDecide={onDecide} onAnswer={onAnswer} onReveal={() => reveal(item.key)}
+        said={item.kind === 'tools' || item.kind === 'tool' || item.kind === 'thinking' ? saidAbove(rows, item.key) : undefined}
+        live={(busy || wasBusy.current) && !opened.current.has(item.key) && !written.current.has(item.key)} onWritten={() => { written.current.add(item.key); }}
+        after={answer ? <AnswerActions text={answer} onRetry={onRetry && again?.at === item.key ? () => onRetry(again.question) : undefined} /> : undefined} />;
       return opened.current.has(item.key) ? body : <Rise>{body}</Rise>;
     }}
     ListFooterComponent={waitsQuietly(rows, busy) ? <Shine text="Düşünüyor" /> : null}
@@ -95,5 +105,4 @@ export function MessageList({ rows, busy = false, top = 0, onDecide, onAnswer, o
 const styles = StyleSheet.create({
   list: { flex: 1 },
   content: { gap: spacing.xl, paddingHorizontal: SIDE, paddingBottom: spacing.xl },
-  answer: { gap: spacing.sm },
 });

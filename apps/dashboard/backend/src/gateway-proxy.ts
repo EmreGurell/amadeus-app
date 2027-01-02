@@ -53,8 +53,8 @@ const GATEWAY_TURN_ID = 'turn-ap-(?:[0-9a-f]{16}|[0-9]{1,20})';
 const RESUME_PATH = new RegExp(`^/v1/chat/resumes/${GATEWAY_TURN_ID}$`);
 
 // Method and path (without the query) a paired device may call. Segment
-// wildcards match exactly one non-empty segment; approval-mode and every other
-// gateway route stay owner-only.
+// wildcards match exactly one non-empty segment; every other gateway route
+// stays owner-only.
 const DEVICE_ALLOWLIST: ReadonlyArray<readonly [string, RegExp]> = [
   ['POST', /^\/v1\/chat\/stream$/],
   ['GET', /^\/v1\/chat\/turns$/],
@@ -63,6 +63,11 @@ const DEVICE_ALLOWLIST: ReadonlyArray<readonly [string, RegExp]> = [
   ['POST', /^\/v1\/harness\/approvals\/[^/]+$/],
   // Answering the model's question (AskUserQuestion); checked by deviceAnswerBody.
   ['POST', /^\/v1\/harness\/approvals\/[^/]+\/answer$/],
+  // A chat's approval mode while a turn runs (the owner's choice, 2027-01-02:
+  // the phone may do what the desktop does). GET resolves the chat's gateway
+  // id; the POST body is checked by deviceApprovalModeBody.
+  ['GET', /^\/v1\/chat\/approval-mode$/],
+  ['POST', /^\/v1\/chat\/approval-mode$/],
   ['GET', /^\/v1\/chat\/subagents$/],
   // Stopping one sub-agent from the phone: scoped to a sub-agent room and its invited agent (the gateway
   // answers 404 for anything else). The general turn interrupt route stays owner-only.
@@ -293,9 +298,11 @@ function hasAmbiguousKey(parsed: Record<string, unknown>, guarded: string) {
 const MAX_PLAN_NOTE_CHARS = 2000;
 
 /**
- * A device answers one approval at a time: "once" or "deny". "session" and
- * "always" widen what the agent may do later without asking, which is the
- * owner's call. For a plan approval the owner chose (2026-11-01) to let a
+ * A device answers an approval as the desktop does: "once", "always" or
+ * "deny". "always" widens what the agent may do later without asking; the
+ * owner opened it to devices (2027-01-02): the phone asks for Face ID first,
+ * and a lost device can be revoked. "session" is sent by no client and stays
+ * closed. For a plan approval the owner chose (2026-11-01) to let a
  * device send what the desktop sends, since a lost device can be revoked: a
  * "mode" (default | acceptEdits) with "once", a note in "message" (at most
  * 2000 code points, as the gateway counts them) with "deny". Nothing else is
@@ -314,7 +321,9 @@ export function deviceDecisionBody(body: Buffer): Buffer | null {
     return null;
   }
   const { decision, mode, message } = parsed;
-  if (decision !== 'once' && decision !== 'deny') return null;
+  if (decision !== 'once' && decision !== 'always' && decision !== 'deny') {
+    return null;
+  }
   if (mode !== undefined) {
     if (decision !== 'once') return null;
     if (mode !== 'default' && mode !== 'acceptEdits') return null;
@@ -436,10 +445,26 @@ const STREAM_GUARDED_KEYS = [
   'client_message_id',
 ];
 
+// The gateway's approval modes (internal/agents ValidApprovalMode).
+const APPROVAL_MODES: readonly unknown[] = ['ask', 'auto_risky', 'full_auto'];
+
 /**
- * A device's chat turn may run in the gateway's default mode only: an
- * approval_mode other than empty or "ask" is the same change as POST
- * /v1/chat/approval-mode and stays closed. The automatic-resume fields
+ * A device changes a chat's approval mode with exactly {"session_id": <id>,
+ * "mode": "ask" | "auto_risky" | "full_auto"}. Returns the body to forward,
+ * or null.
+ */
+export function deviceApprovalModeBody(body: Buffer): Buffer | null {
+  const parsed = parseObject(body);
+  if (!parsed || Object.keys(parsed).length !== 2) return null;
+  const { session_id: session, mode } = parsed;
+  if (typeof session !== 'string' || session === '') return null;
+  if (!APPROVAL_MODES.includes(mode)) return null;
+  return Buffer.from(JSON.stringify({ session_id: session, mode }));
+}
+
+/**
+ * A device's chat turn runs in one of the gateway's approval modes, or in its
+ * default when none is named. The automatic-resume fields
  * (VPS-3) are let through only in their own shape: auto_resume a boolean,
  * conversation_id chat-<number>, client_message_id a journal id that is not
  * the gateway's own resume:<turn>. Unparseable bodies are refused rather than
@@ -452,7 +477,10 @@ export function deviceStreamBody(body: Buffer): Buffer | null {
     return null;
   }
   const mode = parsed.approval_mode;
-  if (!(mode === undefined || mode === null || mode === '' || mode === 'ask')) {
+  if (
+    !(mode === undefined || mode === null || mode === '') &&
+    !APPROVAL_MODES.includes(mode)
+  ) {
     return null;
   }
   const {
@@ -600,8 +628,15 @@ function deviceBodyRule(method: string, rest: string): BodyRule | null {
   if (path === '/v1/chat/stream') {
     return {
       check: deviceStreamBody,
+      reason: 'turn_body',
+      message: 'this chat turn carries something a device may not send',
+    };
+  }
+  if (path === '/v1/chat/approval-mode') {
+    return {
+      check: deviceApprovalModeBody,
       reason: 'approval_mode',
-      message: 'devices cannot change the approval mode',
+      message: 'the approval mode must be ask, auto_risky or full_auto',
     };
   }
   if (path === '/v1/vault/search') {
@@ -623,7 +658,7 @@ function deviceBodyRule(method: string, rest: string): BodyRule | null {
     return {
       check: deviceDecisionBody,
       reason: 'decision',
-      message: 'devices may only answer once or deny',
+      message: 'devices may only answer once, always or deny',
     };
   }
   return null;

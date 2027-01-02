@@ -2,12 +2,15 @@ import { StyleSheet, Text, TextInput, useColorScheme, View } from 'react-native'
 import { font, sans } from '../font.ts';
 import { icons } from '../navigation.ts';
 import { colors, typography, tokenHex } from '../theme.ts';
+import type { AgentAvatarModel } from '../agent-avatar-model.ts';
+import { AgentAvatar } from './AgentAvatar.tsx';
 import { Icon } from './Icon.tsx';
 import { Beam, Press } from './Motion.tsx';
+import { ProviderLogo } from './ProviderLogo.tsx';
 
 const MAX_INPUT_HEIGHT = 140;
 
-export interface ComposerModel { name: string; effort?: string; onPress?: () => void }
+export interface ComposerModel { name: string; brand?: string; /** The bot's face; without one the provider's mark. */ avatar?: AgentAvatarModel | null; effort?: string; onPress?: () => void }
 
 // The message box (Penpot 2.1): the text above, its tools below; a light circles it while a turn runs.
 export function Composer({ value, onChangeText, onSubmit, onStop, onPlus, plusOpen = false, model, planMode = false, onPlanOff, sendBlocked = false, streaming = false, disabled = false, placeholder = 'Mesaj yaz' }: {
@@ -33,6 +36,7 @@ export function Composer({ value, onChangeText, onSubmit, onStop, onPlus, plusOp
   const stopping = streaming && onStop !== undefined && value.trim().length === 0;
   const blocked = !stopping && (disabled || sendBlocked || value.trim().length === 0);
   const label = model && <>
+    {model.avatar ? <AgentAvatar avatar={model.avatar} size={24} shape="circle" /> : model.brand ? <ProviderLogo brand={model.brand} size={18} plain /> : null}
     <Text numberOfLines={1} style={styles.modelName}>{model.name}</Text>
     {model.effort ? <Text numberOfLines={1} style={styles.effort}>{model.effort}</Text> : null}
   </>;

@@ -1,6 +1,7 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import type { AgentAvatarModel } from '../agent-avatar-model.ts';
+import { PORTRAITS } from '../bot-portraits.ts';
 import { sans } from '../font.ts';
 import { useImageUri } from '../hooks/use-image-uri.ts';
 import { initialOf } from '../subagent-model.ts';
@@ -10,9 +11,8 @@ import { ProviderLogo } from './ProviderLogo.tsx';
 
 // Desktop agent-avatar.tsx: a rounded square (rounded-md). `circle` is for slots the desktop clips round (the sidebar's
 // SidebarChatLeading), so a chat row keeps the same silhouette whether it shows an avatar or a provider logo.
-// `fallback` replaces the initial when there is no picture or it fails to load: chat rows pass their provider logo.
-export function AgentAvatar({ avatar, size = 28, shape = 'square', fallback }: {
-  avatar: AgentAvatarModel; size?: number; shape?: 'square' | 'circle'; fallback?: ReactNode;
+export function AgentAvatar({ avatar, size = 28, shape = 'square' }: {
+  avatar: AgentAvatarModel; size?: number; shape?: 'square' | 'circle';
 }) {
   // The uri that failed, not a boolean: a new rev is a new uri and gets its own attempt without a reset effect.
   const [failedUri, setFailedUri] = useState<string | null>(null);
@@ -31,8 +31,10 @@ export function AgentAvatar({ avatar, size = 28, shape = 'square', fallback }: {
       source={shown === avatar.uri ? { uri: shown, headers: avatar.headers, cache: 'force-cache' } : { uri: shown }}
       style={[styles.image, box]} resizeMode="cover" onError={() => setFailedUri(avatar.uri)} />;
   }
-  // No avatar, or it failed to load (404, network): the caller's fallback, else the agent's initial on the avatar colour.
-  if (fallback !== undefined) return fallback;
+  // No picture of its own, or not (yet) here: the ready-made one.
+  if (avatar.kind === 'image' || avatar.kind === 'portrait') {
+    return <Image accessible accessibilityRole="image" accessibilityLabel={avatar.name} source={PORTRAITS[avatar.portrait]} style={[styles.image, box]} resizeMode="cover" />;
+  }
   return <View accessible accessibilityRole="image" accessibilityLabel={avatar.name} style={[styles.initial, box]}>
     <Text style={[styles.letter, { fontSize: Math.round(size * 0.46) }]}>{initialOf(avatar.name)}</Text>
   </View>;

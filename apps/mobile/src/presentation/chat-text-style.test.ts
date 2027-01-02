@@ -39,11 +39,11 @@ test('what the person wrote stands in a soft bubble in the reading size (Penpot 
     'react-native-svg': { __esModule: true, default: 'Svg', Line: 'Line' },
     './sidebar/ChatActivity.tsx': { useActivityMotion: () => ({ interpolate: () => 1 }) },
     '../font.ts': fonts,
-    '../theme.ts': theme, './MarkdownText.tsx': { MarkdownText: 'MarkdownText' },
+    '../theme.ts': theme, './LiveText.tsx': { LiveText: 'LiveText' }, './MarkdownText.tsx': { MarkdownText: 'MarkdownText' },
     './ContextGauge.tsx': { ContextGauge: 'ContextGauge' }, './PlanApprovalCard.tsx': { PlanApprovalCard: 'PlanApprovalCard' },
     './QuestionCard.tsx': { QuestionCard: 'QuestionCard' },
     './PluginInstallCard.tsx': { PluginInstallCard: 'PluginInstallCard' },
-    './Steps.tsx': { Steps: 'Steps' },
+    './Steps.tsx': { Steps: 'Steps' }, '../confirm-owner.ts': { confirmOwner: async () => true },
   });
   const all = nodes(MessageRow({ row: { key: 'u', kind: 'user', text: 'selam' } }));
   const words = all.find((n) => n.type === 'Text' && n.props.children === 'selam')!;
